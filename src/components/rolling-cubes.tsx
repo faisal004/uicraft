@@ -27,7 +27,8 @@ import {
 /*  Config                                                                    */
 /* -------------------------------------------------------------------------- */
 
-const LOOP_SECONDS = 5.2;
+const LOOP_SECONDS = 8.5;
+const ROLL_PHASE_SPAN = 0.25;
 const STATIC_PHASE = 0.3; // frame shown when reduced motion is on
 const MAX_DELTA = 0.1; // clamp so tab/scroll resumes don't jump the animation
 
@@ -39,7 +40,8 @@ const DARK = "#555555";
 
 const LEVEL_MIN = -7;
 const LEVEL_MAX = 2;
-const CUBES_PER_LEVEL = 18;
+const LANES = 9;
+const CUBES_PER_LEVEL = LANES * 2;
 
 // Camera sits on the small end of the field and looks toward the big end.
 const CAMERA_POSITION: [number, number, number] = [6, 11, 9];
@@ -64,21 +66,20 @@ function random(seed: number) {
   return value - Math.floor(value);
 }
 
-const AXIS_X = new Vector3(1, 0, 0);
 const AXIS_Z = new Vector3(0, 0, 1);
+const ROLL_DIRECTION = new Vector3(1, 0, 0.4).normalize();
+const ROLL_ORIENTATION = new Quaternion().setFromAxisAngle(
+  new Vector3(0, 1, 0),
+  -Math.atan2(ROLL_DIRECTION.z, ROLL_DIRECTION.x),
+);
 
 type Cube = {
   level: number;
   x: number;
   z: number;
   size: number;
-  delay: number;
+  start: number;
   turns: number;
-  lift: number;
-  alongX: boolean;
-  sign: 1 | -1;
-  rollAxis: Vector3;
-  rollSign: 1 | -1;
   color: string;
 };
 
@@ -89,23 +90,19 @@ const CUBES: Cube[] = Array.from(
   const scale = 2 ** level;
   return Array.from({ length: CUBES_PER_LEVEL }, (_, index): Cube => {
     const r = (n: number) => random(index * 13 + n);
-    const direction = Math.floor(r(6) * 4);
-    const alongX = direction < 2;
-    const sign = direction % 2 === 0 ? 1 : -1;
+    const row = Math.floor(index / LANES);
+    const lane = index % LANES;
+    const along = (-16 + row * 5 + (r(1) - 0.5) * 0.2) * scale;
+    const across = (-6.4 + lane * 1.6 + (r(2) - 0.5) * 0.16) * scale;
     const colorRoll = random(index * 17 + 11);
 
     return {
       level,
-      x: (-9 + r(1) * 8) * scale,
-      z: (-9 + r(2) * 7) * scale,
+      x: ROLL_DIRECTION.x * along - ROLL_DIRECTION.z * across,
+      z: ROLL_DIRECTION.z * along + ROLL_DIRECTION.x * across,
       size: scale * (0.4 + 0.85 * r(4)),
-      delay: -0.45 + r(3) * 0.9,
-      turns: 1 + Math.floor(r(5) * 3),
-      lift: 0.4 + r(7) * 1.2,
-      alongX,
-      sign,
-      rollAxis: alongX ? AXIS_Z : AXIS_X,
-      rollSign: alongX ? (sign === 1 ? -1 : 1) : sign,
+      start: r(3) * (1 - ROLL_PHASE_SPAN),
+      turns: 1 + Math.floor(r(5) * 2),
       color: colorRoll < 0.43 ? RED : colorRoll < 0.9 ? LIGHT : DARK,
     };
   });
@@ -254,27 +251,26 @@ function CubeField({ animate }: { animate: boolean }) {
       const full = cube.size;
       const size = Math.max(full * window, 1e-5);
 
-      // Rolling: each cube tips over `turns` quarter-turns, hopping slightly.
-      const progress = MathUtils.clamp((u + cube.delay + 0.7) / 2.25, 0, 1);
+      // Each quarter-turn pivots around the cube's bottom edge.
+      const progress = MathUtils.clamp((u - cube.start) / ROLL_PHASE_SPAN, 0, 1);
       const eased = progress * progress * (3 - 2 * progress);
       const travel = cube.turns * eased;
       const step = Math.min(Math.floor(travel), cube.turns - 1);
       const angle = (travel - step) * Math.PI * 0.5;
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
-      const { sign, alongX } = cube;
-
-      const startOffset = (cube.turns - step) * full * sign;
+      const startOffset = (cube.turns - step) * full;
       const centerAlong =
-        -startOffset + sign * full * (0.5 - 0.5 * cos + 0.5 * sin);
+        -startOffset + full * (0.5 - 0.5 * cos + 0.5 * sin);
+      const contactHeight = size * 0.5 * (cos + sin);
 
       object.position.set(
-        cube.x + (alongX ? centerAlong : 0),
-        size * (0.5 * cos + 0.5 * sin + cube.lift * Math.sin(Math.PI * eased)),
-        cube.z + (alongX ? 0 : centerAlong),
+        cube.x + ROLL_DIRECTION.x * centerAlong,
+        contactHeight,
+        cube.z + ROLL_DIRECTION.z * centerAlong,
       );
-      roll.setFromAxisAngle(cube.rollAxis, cube.rollSign * angle);
-      object.quaternion.copy(roll);
+      roll.setFromAxisAngle(AXIS_Z, -angle);
+      object.quaternion.copy(ROLL_ORIENTATION).multiply(roll);
       object.scale.setScalar(size);
       object.updateMatrix();
       field.setMatrixAt(i, object.matrix);
