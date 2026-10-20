@@ -27,8 +27,7 @@ import {
 /*  Config                                                                    */
 /* -------------------------------------------------------------------------- */
 
-const LOOP_SECONDS = 8.5;
-const ROLL_PHASE_SPAN = 0.25;
+const LOOP_SECONDS = 6.5;
 const STATIC_PHASE = 0.3; // frame shown when reduced motion is on
 const MAX_DELTA = 0.1; // clamp so tab/scroll resumes don't jump the animation
 
@@ -38,10 +37,46 @@ const RED = "#a81008";
 const LIGHT = "#bdbdbd";
 const DARK = "#555555";
 
-const LEVEL_MIN = -7;
+const LEVEL_MIN = -9;
 const LEVEL_MAX = 2;
-const LANES = 9;
-const CUBES_PER_LEVEL = LANES * 2;
+// Scattered paths, checked against one another across the visible zoom levels.
+// Each tuple is [distance along motion, distance across, size, roll offset].
+const CUBE_LAYOUT: ReadonlyArray<readonly [number, number, number, number]> = [
+  [-26.418, 0.930, 1.041, -0.114],
+  [-12.118, -8.283, 0.721, -0.067],
+  [-12.042, 6.884, 0.894, 0.249],
+  [-26.852, -7.135, 1.019, 0.130],
+  [-24.808, 8.978, 0.931, 0.108],
+  [-15.388, -0.833, 0.568, 0.042],
+  [-19.531, -5.739, 0.704, 0.014],
+  [-19.299, 5.279, 0.535, -0.156],
+  [-23.787, -2.850, 0.562, -0.065],
+  [-20.878, 0.735, 0.815, 0.139],
+  [-17.475, 8.685, 0.966, 0.030],
+  [-25.062, 5.137, 0.684, 0.205],
+  [-14.929, 3.727, 0.702, -0.006],
+  [-16.925, -8.935, 0.497, -0.005],
+  [-18.844, -2.733, 0.535, -0.085],
+  [-21.959, -8.231, 0.859, 0.169],
+  [-21.940, 3.284, 1.016, -0.023],
+  [-26.912, -4.169, 0.530, -0.153],
+  [-24.006, -5.231, 0.958, 0.151],
+  [-16.123, 5.996, 1.118, 0.030],
+  [-17.611, 1.118, 0.490, -0.019],
+  [-20.739, 8.550, 0.737, -0.234],
+  [-16.709, -6.514, 0.510, -0.028],
+  [-13.739, 8.957, 0.500, 0.105],
+  [-21.417, -4.090, 0.924, -0.054],
+  [-23.113, -0.770, 0.637, -0.150],
+  [-24.673, 3.223, 0.434, -0.041],
+  [-12.220, -6.376, 0.537, 0.235],
+  [-17.619, 3.772, 0.408, 0.105],
+  [-24.191, -7.539, 1.137, 0.194],
+  [-13.906, 7.317, 0.649, -0.152],
+  [-14.489, -7.294, 0.998, 0.097],
+  [-13.753, 5.534, 0.748, -0.152],
+  [-12.431, 1.158, 0.382, 0.155],
+];
 
 // Camera sits on the small end of the field and looks toward the big end.
 const CAMERA_POSITION: [number, number, number] = [6, 11, 9];
@@ -50,15 +85,24 @@ const LENS_SHIFT_X = -0.35;
 const LENS_SHIFT_Y = 0.3;
 
 const SHADOW_EXTENT = 35; // half-width of the shadow frustum at zoom = 1
+const CAMERA_RADIUS = Math.hypot(...CAMERA_POSITION);
+const SQUARE_FOV = 40;
+
+export const ROLLING_CUBES_DEFAULTS = {
+  cameraAzimuth: 26,
+  cameraElevation: 20,
+  cubeSpeed: 2.5,
+  smallCubeBoost: 3,
+} as const;
 
 /* -------------------------------------------------------------------------- */
 /*  Cube data (deterministic -> identical on server and client)               */
 /* -------------------------------------------------------------------------- */
 /*
  * The field is self-similar: every "level" is the same arrangement at 2x the
- * size, stretching away from the camera. The camera zooms by exactly 2x per
- * loop and every animated value depends on u = phase + level, so the frame at
- * phase 1 equals the frame at phase 0 and the loop is seamless.
+ * size, stretching away from the camera. The camera zooms by exactly 4x per
+ * loop and every animated value depends on u = 2 * phase + level, so the frame
+ * at phase 1 equals the frame at phase 0 and the loop is seamless.
  */
 
 function random(seed: number) {
@@ -78,8 +122,8 @@ type Cube = {
   x: number;
   z: number;
   size: number;
-  start: number;
-  turns: number;
+  relativeSize: number;
+  phaseOffset: number;
   color: string;
 };
 
@@ -88,25 +132,40 @@ const CUBES: Cube[] = Array.from(
   (_, i) => i + LEVEL_MIN,
 ).flatMap((level) => {
   const scale = 2 ** level;
-  return Array.from({ length: CUBES_PER_LEVEL }, (_, index): Cube => {
-    const r = (n: number) => random(index * 13 + n);
-    const row = Math.floor(index / LANES);
-    const lane = index % LANES;
-    const along = (-16 + row * 5 + (r(1) - 0.5) * 0.2) * scale;
-    const across = (-6.4 + lane * 1.6 + (r(2) - 0.5) * 0.16) * scale;
-    const colorRoll = random(index * 17 + 11);
+  return CUBE_LAYOUT.map(
+    ([along, across, relativeSize, phaseOffset], index): Cube => {
+      const distanceAlong = along * scale;
+      const distanceAcross = across * scale;
+      const colorRoll = random(index * 17 + 11);
 
-    return {
-      level,
-      x: ROLL_DIRECTION.x * along - ROLL_DIRECTION.z * across,
-      z: ROLL_DIRECTION.z * along + ROLL_DIRECTION.x * across,
-      size: scale * (0.4 + 0.85 * r(4)),
-      start: r(3) * (1 - ROLL_PHASE_SPAN),
-      turns: 1 + Math.floor(r(5) * 2),
-      color: colorRoll < 0.43 ? RED : colorRoll < 0.9 ? LIGHT : DARK,
-    };
-  });
+      return {
+        level,
+        x: ROLL_DIRECTION.x * distanceAlong - ROLL_DIRECTION.z * distanceAcross,
+        z: ROLL_DIRECTION.z * distanceAlong + ROLL_DIRECTION.x * distanceAcross,
+        size: scale * relativeSize,
+        relativeSize,
+        phaseOffset,
+        color: colorRoll < 0.43 ? RED : colorRoll < 0.9 ? LIGHT : DARK,
+      };
+    },
+  );
 });
+
+function octaveRate(level: number, smallCubeBoost: number) {
+  return 1 + ((smallCubeBoost - 1) * Math.min(Math.max(-level, 0), 3)) / 3;
+}
+
+// Continuous across octave boundaries, so the zoom reset never resets a roll.
+function rollDistance(u: number, smallCubeBoost: number) {
+  const level = Math.floor(u);
+  let distance = 0;
+  if (level < 0) {
+    for (let i = level; i < 0; i++) distance -= octaveRate(i, smallCubeBoost);
+  } else {
+    for (let i = 0; i < level; i++) distance += octaveRate(i, smallCubeBoost);
+  }
+  return distance + (u - level) * octaveRate(level, smallCubeBoost);
+}
 
 /* -------------------------------------------------------------------------- */
 /*  Infinite grid floor                                                       */
@@ -183,14 +242,35 @@ function GridFloor() {
 /*  Scene                                                                     */
 /* -------------------------------------------------------------------------- */
 
-function CubeField({ animate }: { animate: boolean }) {
+function CubeField({
+  animate,
+  reducedMotion,
+  cameraAzimuth,
+  cameraElevation,
+  cubeSpeed,
+  smallCubeBoost,
+}: {
+  animate: boolean;
+  reducedMotion: boolean;
+  cameraAzimuth: number;
+  cameraElevation: number;
+  cubeSpeed: number;
+  smallCubeBoost: number;
+}) {
   const mesh = useRef<InstancedMesh>(null);
   const light = useRef<DirectionalLight>(null);
-  const time = useRef(animate ? 0 : STATIC_PHASE * LOOP_SECONDS);
+  const time = useRef(0);
   const scratch = useMemo(
-    () => ({ object: new Object3D(), roll: new Quaternion() }),
+    () => ({
+      object: new Object3D(),
+      roll: new Quaternion(),
+    }),
     [],
   );
+  const levelData = useRef({
+    distances: new Float32Array(LEVEL_MAX - LEVEL_MIN + 1),
+    windows: new Float32Array(LEVEL_MAX - LEVEL_MIN + 1),
+  });
 
   useLayoutEffect(() => {
     const field = mesh.current;
@@ -202,19 +282,29 @@ function CubeField({ animate }: { animate: boolean }) {
     if (field.instanceColor) field.instanceColor.needsUpdate = true;
   }, []);
 
-  useFrame(({ camera }, delta) => {
-    if (animate) {
+  useFrame(({ camera, size }, delta) => {
+    if (reducedMotion) {
+      time.current = STATIC_PHASE * LOOP_SECONDS;
+    } else if (animate) {
       time.current = (time.current + Math.min(delta, MAX_DELTA)) % LOOP_SECONDS;
     }
     const phase = time.current / LOOP_SECONDS;
-    const zoom = 2 ** -phase;
+    const zoom = 2 ** (-2 * phase);
 
     // Camera dolly toward the origin, plus off-axis lens shift.
     const cam = camera as PerspectiveCamera;
+    // Keep the square reference's horizontal view range on wide and tall screens.
+    const aspect = size.width / Math.max(size.height, 1);
+    cam.fov = MathUtils.radToDeg(
+      2 * Math.atan(Math.tan(MathUtils.degToRad(SQUARE_FOV) / 2) / aspect),
+    );
+    const azimuth = MathUtils.degToRad(cameraAzimuth);
+    const elevation = MathUtils.degToRad(cameraElevation);
+    const horizontal = CAMERA_RADIUS * Math.cos(elevation) * zoom;
     cam.position.set(
-      CAMERA_POSITION[0] * zoom,
-      CAMERA_POSITION[1] * zoom,
-      CAMERA_POSITION[2] * zoom,
+      horizontal * Math.sin(azimuth),
+      CAMERA_RADIUS * Math.sin(elevation) * zoom,
+      horizontal * Math.cos(azimuth),
     );
     cam.lookAt(0, 0, 0);
     cam.updateProjectionMatrix();
@@ -239,29 +329,33 @@ function CubeField({ animate }: { animate: boolean }) {
     const field = mesh.current;
     if (!field) return;
     const { object, roll } = scratch;
+    const { distances, windows } = levelData.current;
+
+    for (let level = LEVEL_MIN; level <= LEVEL_MAX; level++) {
+      const index = level - LEVEL_MIN;
+      const u = 2 * phase + level;
+      distances[index] = cubeSpeed * rollDistance(u, smallCubeBoost);
+      windows[index] =
+        MathUtils.smoothstep(u, LEVEL_MIN + 2, LEVEL_MIN + 3.5) *
+        (1 - MathUtils.smoothstep(u, 1, 3));
+    }
 
     for (let i = 0; i < CUBES.length; i++) {
       const cube = CUBES[i];
-      const u = phase + cube.level;
-
-      // Grow in from nothing at the small end, shrink away at the big end.
-      const window =
-        MathUtils.smoothstep(u, LEVEL_MIN, LEVEL_MIN + 1.5) *
-        (1 - MathUtils.smoothstep(u, 1, 3));
+      const levelIndex = cube.level - LEVEL_MIN;
       const full = cube.size;
-      const size = Math.max(full * window, 1e-5);
+      const size = Math.max(full * windows[levelIndex], 1e-5);
 
-      // Each quarter-turn pivots around the cube's bottom edge.
-      const progress = MathUtils.clamp((u - cube.start) / ROLL_PHASE_SPAN, 0, 1);
-      const eased = progress * progress * (3 - 2 * progress);
-      const travel = cube.turns * eased;
-      const step = Math.min(Math.floor(travel), cube.turns - 1);
-      const angle = (travel - step) * Math.PI * 0.5;
+      // Equal ground speed per octave makes small cubes turn faster.
+      const travel =
+        (distances[levelIndex] + cube.phaseOffset) / cube.relativeSize;
+      const step = Math.floor(travel);
+      const turn = travel - step;
+      const angle = turn * Math.PI * 0.5;
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
-      const startOffset = (cube.turns - step) * full;
       const centerAlong =
-        -startOffset + full * (0.5 - 0.5 * cos + 0.5 * sin);
+        full * (step + 0.5 - 0.5 * cos + 0.5 * sin);
       const contactHeight = size * 0.5 * (cos + sin);
 
       object.position.set(
@@ -316,14 +410,20 @@ function CubeField({ animate }: { animate: boolean }) {
 
 const REDUCED_QUERY = "(prefers-reduced-motion: reduce)";
 
+function subscribeReducedMotion(onChange: () => void) {
+  const mq = window.matchMedia(REDUCED_QUERY);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+
+function getReducedMotion() {
+  return window.matchMedia(REDUCED_QUERY).matches;
+}
+
 function usePrefersReducedMotion() {
   return useSyncExternalStore(
-    (onChange) => {
-      const mq = window.matchMedia(REDUCED_QUERY);
-      mq.addEventListener("change", onChange);
-      return () => mq.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia(REDUCED_QUERY).matches,
+    subscribeReducedMotion,
+    getReducedMotion,
     () => false,
   );
 }
@@ -352,11 +452,19 @@ class SceneBoundary extends Component<
 type InfiniteRollingCubesProps = {
   className?: string;
   style?: CSSProperties;
+  cameraAzimuth?: number;
+  cameraElevation?: number;
+  cubeSpeed?: number;
+  smallCubeBoost?: number;
 };
 
 export default function InfiniteRollingCubes({
   className,
   style,
+  cameraAzimuth = ROLLING_CUBES_DEFAULTS.cameraAzimuth,
+  cameraElevation = ROLLING_CUBES_DEFAULTS.cameraElevation,
+  cubeSpeed = ROLLING_CUBES_DEFAULTS.cubeSpeed,
+  smallCubeBoost = ROLLING_CUBES_DEFAULTS.smallCubeBoost,
 }: InfiniteRollingCubesProps) {
   const wrapper = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
@@ -393,12 +501,19 @@ export default function InfiniteRollingCubes({
           shadows
           dpr={[1, 1.75]}
           frameloop={reducedMotion ? "demand" : visible ? "always" : "never"}
-          camera={{ fov: 50, near: 0.1, far: 1500, position: CAMERA_POSITION }}
+          camera={{ fov: SQUARE_FOV, near: 0.1, far: 1500, position: CAMERA_POSITION }}
           gl={{ antialias: true, powerPreference: "high-performance" }}
         >
           <color attach="background" args={[BACKGROUND]} />
           <ambientLight intensity={2.1} />
-          <CubeField animate={animate} />
+          <CubeField
+            animate={animate}
+            reducedMotion={reducedMotion}
+            cameraAzimuth={cameraAzimuth}
+            cameraElevation={cameraElevation}
+            cubeSpeed={cubeSpeed}
+            smallCubeBoost={smallCubeBoost}
+          />
         </Canvas>
       </SceneBoundary>
     </div>

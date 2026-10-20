@@ -1,16 +1,12 @@
 import type { Metadata } from "next";
-import RollingCubes from "@/components/rolling-cubes";
+import RollingCubesDemo from "@/components/rolling-cubes-demo";
 
 export const metadata: Metadata = {
   title: "Rolling Cubes",
-  description: "A rolling cube field in React Three Fiber.",
+  description: "Control the camera and cube motion in a React Three Fiber scene.",
   robots: { index: false, follow: false },
 };
 
 export default function Page() {
-  return (
-    <main style={{ width: "100vw", height: "100vh", overflow: "hidden" }}>
-      <RollingCubes />
-    </main>
-  );
+  return <RollingCubesDemo />;
 }

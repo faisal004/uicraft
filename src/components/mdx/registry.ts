@@ -30,6 +30,8 @@ import {
   AsciiWaveFieldPlayground,
   AsciiWaveFieldStep,
 } from "@/components/mdx/ascii-wave-field";
+import { RollingCubesCraftDemo } from "@/components/mdx/rolling-cubes";
+import { RollingCubesSource } from "@/components/mdx/rolling-cubes-source";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { DotMatrixTickerThumbnail } from "@/components/mdx/thumbnails/dot-matrix-ticker";
 import { TastefulButtonThumbnail } from "@/components/mdx/thumbnails/tasteful-button";
@@ -42,6 +44,7 @@ import { BitmapDeviceThumbnail } from "@/components/mdx/thumbnails/bitmap-device
 import { WorldClockBoardThumbnail } from "@/components/mdx/thumbnails/world-clock-board";
 import { ViewTransitionThumbnail } from "@/components/mdx/thumbnails/view-transition";
 import { AsciiWaveFieldThumbnail } from "@/components/mdx/thumbnails/ascii-wave-field";
+import { RollingCubesThumbnail } from "@/components/mdx/thumbnails/rolling-cubes";
 
 export const mdxComponents = {
   TastefulButtonDemo,
@@ -68,6 +71,8 @@ export const mdxComponents = {
   AsciiWaveFieldDemo,
   AsciiWaveFieldPlayground,
   AsciiWaveFieldStep,
+  RollingCubesCraftDemo,
+  RollingCubesSource,
   ThemeToggle,
 };
 
@@ -83,4 +88,5 @@ export const previewCrafts: Record<string, React.ComponentType> = {
   "bitmap-device": BitmapDeviceThumbnail,
   "view-transition": ViewTransitionThumbnail,
   "ascii-wave-field": AsciiWaveFieldThumbnail,
+  "rolling-cubes": RollingCubesThumbnail,
 };

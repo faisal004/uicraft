@@ -1,0 +1,151 @@
+---
+title: Rolling cubes
+description: Build a field of grounded cubes that roll at different scales while the camera moves through a seamless zoom.
+publishedAt: 2026-10-20
+category: Animation
+preview: rolling-cubes
+kind: craft
+order: 12
+---
+
+<RollingCubesCraftDemo />
+
+## Implementation
+
+Install `@react-three/fiber` and `three` in a React project. TypeScript projects also need `@types/three`. Copy this entire file as `rolling-cubes.tsx` and render `<InfiniteRollingCubes />` inside a container with a height. The live scene above renders this exact component. It uses no image assets or site styles.
+
+<RollingCubesSource />
+
+## How it works
+
+### 01 — Give the scene a visible place to live
+
+Start with an ordinary HTML `div`. It gives the scene a width, a height, and a pale background. A browser's `canvas` element is a rectangle whose pixels can be drawn by JavaScript. React Three Fiber creates that canvas for us when we add `Canvas`; nothing 3D can appear until the parent has a measurable size.
+
+```tsx title="01-container.tsx"
+<div style={{ width: "100%", height: 500, background: "#eeeeee" }}>
+  <Canvas camera={{ fov: 40, near: 0.1, far: 1500 }}>
+    <color attach="background" args={["#eeeeee"]} />
+  </Canvas>
+</div>
+```
+
+**On screen:** a plain light rectangle. The `fov` is the camera's vertical field of view in degrees. The `near` and `far` values are distances in 3D world units: objects outside that range are clipped.
+
+### 02 — Put one cube on a floor
+
+In this scene, x and z run along the ground, and y points upward. A box with side length 1 rests on a floor at y = 0 when its centre is at y = 0.5. A `mesh` pairs geometry (the box's shape) with a material (how its surface reacts to light). Ambient light fills every face; directional light gives the faces a readable difference in brightness.
+
+```tsx title="02-one-cube.tsx"
+<Canvas camera={{ fov: 40, position: [6, 11, 9] }}>
+  <ambientLight intensity={2.1} />
+  <directionalLight position={[-8, 16, 8]} intensity={2.3} />
+  <mesh position={[0, 0.5, 0]}>
+    <boxGeometry args={[1, 1, 1]} />
+    <meshStandardMaterial color="#a81008" roughness={1} />
+  </mesh>
+  <mesh rotation={[-Math.PI / 2, 0, 0]}>
+    <planeGeometry args={[100, 100]} />
+    <meshBasicMaterial color="#eeeeee" />
+  </mesh>
+</Canvas>
+```
+
+**On screen:** one red cube. The finished component adds a grid under it and uses shadows to show exactly where each cube touches the floor.
+
+### 03 — Roll around the bottom edge
+
+Rotating a cube around its centre would push a corner through the ground. Each quarter-turn instead follows the position of a bottom edge. `turn` runs from 0 to just under 1; multiplying it by half of pi gives an angle from 0 to 90 degrees. JavaScript's `Math.sin` and `Math.cos` use radians, where pi radians equals 180 degrees.
+
+```ts title="03-edge-pivot.ts"
+const step = Math.floor(travel)
+const turn = travel - step
+const angle = turn * Math.PI * 0.5
+const cos = Math.cos(angle)
+const sin = Math.sin(angle)
+const centerAlong = full * (step + 0.5 - 0.5 * cos + 0.5 * sin)
+const contactHeight = size * 0.5 * (cos + sin)
+```
+
+`centerAlong` moves the centre forward as it tips. `contactHeight` lifts the centre only as much as the cube's rotated shape requires; its lowest edge still touches y = 0. When `turn` reaches 1, the next edge takes over. The cube's identical faces make that 90-degree handoff visually continuous.
+
+### 04 — Scatter copies without making hundreds of meshes
+
+The finished component stores one set of scattered positions and repeats it at powers of two. A position has a distance along the travel direction and a distance across it, so the paths can be spread out without making cubes change direction. Each copy also has a size and a small roll offset.
+
+```ts title="04-scattered-layout.ts"
+// [along, across, relative size, roll offset]
+const CUBE_LAYOUT = [
+  [-26.418, 0.930, 1.041, -0.114],
+  [-12.118, -8.283, 0.721, -0.067],
+  [-20.878, 0.735, 0.815, 0.139],
+]
+
+const scale = 2 ** level
+const distanceAlong = along * scale
+const distanceAcross = across * scale
+```
+
+React Three Fiber's `instancedMesh` asks WebGL to draw one box geometry many times. Every frame, `setMatrixAt` supplies the position, rotation, and scale of each copy. That uses one instanced mesh instead of one React mesh component per cube. The full source contains all 34 checked positions for each scale; this short list only shows the data shape.
+
+### 05 — Make the smaller cubes turn faster
+
+`useFrame` is React Three Fiber's callback before each rendered frame. Its `delta` is elapsed time in seconds. The component advances a loop clock, computes a travel distance for each size level, and divides that distance by a cube's relative size. A smaller cube therefore completes more quarter-turns while moving in the same direction.
+
+```ts title="05-roll-speed.ts"
+const u = 2 * phase + level
+const distance = cubeSpeed * rollDistance(u, smallCubeBoost)
+const travel = (distance + cube.phaseOffset) / cube.relativeSize
+```
+
+`rollDistance` adds the speed of each preceding size level. This accumulation matters: the motion stays continuous when the camera crosses from one scale to the next. The shipped settings are 2.5 for `cubeSpeed` and 3 for `smallCubeBoost`.
+
+### 06 — Zoom through a repeating field
+
+The camera moves toward the origin by a factor of four over one loop. Every level is twice the size of the previous one, so four times closer is exactly two levels of scale. At the end of the loop, level L occupies the same view as level L + 2 did at the start. The roll calculation uses the same two-level shift, which lets the camera reset without a visible jump.
+
+```ts title="06-seamless-zoom.ts"
+const phase = time.current / LOOP_SECONDS
+const zoom = 2 ** (-2 * phase)
+const u = 2 * phase + cube.level
+
+cam.position.set(
+  horizontal * Math.sin(azimuth),
+  CAMERA_RADIUS * Math.sin(elevation) * zoom,
+  horizontal * Math.cos(azimuth),
+)
+```
+
+The component also adjusts the camera's field of view for the container's aspect ratio. That keeps the horizontal view close to the square reference even when the demo sits in a wide or tall page.
+
+### 07 — Draw a grid that survives the zoom
+
+The floor is a single plane with a small WebGL shader. In the fragment shader, `vWorld` is the ground position under a pixel. `fract` repeats a line pattern at regular world-space intervals. `fwidth` estimates how much ground one screen pixel covers; the shader uses it to fade lines that would otherwise flicker when they become too fine.
+
+```glsl title="07-grid-lines.glsl"
+float wp = max(max(fwidth(vWorld.x), fwidth(vWorld.y)), 1e-7);
+float cell = exp2(ceil(log2(wp * 6.0)));
+float line = gridLevel(vWorld, cell, cell / wp);
+```
+
+The cell size is always a power of two. That matches the repeated cube scales and keeps the grid looking consistent through the zoom.
+
+### 08 — Stop work when the scene is not in view
+
+`IntersectionObserver` is a browser API that reports whether an element intersects the viewport. The component observes its wrapper and disconnects the observer when React removes it. Offscreen, React Three Fiber stops its frame loop. The browser's `matchMedia` API reads the user's reduced-motion preference; when requested, the scene shows one still frame instead of moving.
+
+```tsx title="08-cleanup-and-accessibility.tsx"
+useEffect(() => {
+  const el = wrapper.current
+  if (!el || typeof IntersectionObserver === "undefined") return
+  const observer = new IntersectionObserver(([entry]) =>
+    setVisible(entry.isIntersecting),
+  )
+  observer.observe(el)
+  return () => observer.disconnect()
+}, [])
+
+const animate = visible && !reducedMotion
+```
+
+The canvas wrapper has `aria-hidden="true"` because the cubes are decorative. The Craft's live result stays focused on the animation.
