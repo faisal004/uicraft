@@ -55,6 +55,7 @@ import { PullCordThumbnail } from "@/components/mdx/thumbnails/pull-cord";
 import { LanyardBadgeDemo } from "@/components/mdx/lanyard-badge";
 import { LanyardBadgeThumbnail } from "@/components/mdx/thumbnails/lanyard-badge";
 import { MainCharacterDemo } from "@/components/mdx/main-character";
+import { MissedTrain, MissedTrainThumbnail } from "@/components/mdx/missed-train";
 import { MainCharacterThumbnail } from "@/components/mdx/thumbnails/main-character";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { DotMatrixTickerThumbnail } from "@/components/mdx/thumbnails/dot-matrix-ticker";
@@ -110,6 +111,7 @@ export const mdxComponents = {
   ConstraintExplainer,
   LanyardBadgeDemo,
   MainCharacterDemo,
+  MissedTrain,
 };
 
 export const previewCrafts: Record<string, React.ComponentType> = {
@@ -122,6 +124,7 @@ export const previewCrafts: Record<string, React.ComponentType> = {
   "pull-cord": PullCordThumbnail,
   "lanyard-badge": LanyardBadgeThumbnail,
   "main-character": MainCharacterThumbnail,
+  "missed-train": MissedTrainThumbnail,
   "tasteful-button": TastefulButtonThumbnail,
   "dot-matrix-ticker": DotMatrixTickerThumbnail,
   "waving-flag": WavingFlagThumbnail,

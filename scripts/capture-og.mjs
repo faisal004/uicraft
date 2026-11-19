@@ -27,7 +27,7 @@ const HEIGHT = 630;
 const CLIP_SECONDS = 4;
 
 // How long to let a craft settle before the screenshot, in ms.
-const SETTLE = { "text-to-particles": 4500, "world-clock-board": 3500, "svg-claw": 3200, "word-swap-claw": 4200 };
+const SETTLE = { "text-to-particles": 4500, "world-clock-board": 3500, "svg-claw": 3200, "word-swap-claw": 4200, "missed-train": 4450 };
 
 // Small crafts get a close-up: the demo is enlarged with CSS zoom, so it renders sharp at the bigger
 // size while the stage's grid stays at its usual scale.
@@ -96,6 +96,7 @@ function crafts() {
 }
 
 async function capture(browser, { slug, concept }, tmp) {
+  const clipSeconds = slug === "missed-train" ? 22.4 : CLIP_SECONDS;
   const context = await browser.newContext({
     viewport: { width: SIDEBAR + WIDTH, height: HEIGHT },
     colorScheme: "dark",
@@ -121,7 +122,7 @@ async function capture(browser, { slug, concept }, tmp) {
   const clipStart = Math.max(0, (Date.now() - started) / 1000 - 0.2);
 
   await ACTIONS[slug]?.(page);
-  await page.waitForTimeout(CLIP_SECONDS * 1000);
+  await page.waitForTimeout(clipSeconds * 1000);
 
   const video = page.video();
   await context.close();
@@ -129,7 +130,7 @@ async function capture(browser, { slug, concept }, tmp) {
 
   execFileSync("ffmpeg", [
     "-y", "-loglevel", "error",
-    "-ss", clipStart.toFixed(2), "-i", webm, "-t", String(CLIP_SECONDS),
+    "-ss", clipStart.toFixed(2), "-i", webm, "-t", String(clipSeconds),
     "-vf", `crop=${WIDTH}:${HEIGHT}:${SIDEBAR}:0,fps=30`,
     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "30", "-preset", "slow",
     "-movflags", "+faststart", "-an",
