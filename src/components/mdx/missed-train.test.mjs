@@ -22,6 +22,10 @@ test("each train arrives, narrowly misses a runner, and leaves room for the next
   assert.ok(storyAt(4.8).y < DECK);
   assert.ok(storyAt(5.74).train > storyAt(5.5).train);
   assert.ok(Math.abs(storyAt(5.74).y - DECK) < 1e-8);
+  assert.equal(storyAt(3.2).doors, 0);
+  assert.equal(storyAt(4.3).doors, 1);
+  assert.equal(storyAt(5.4).doors, 0);
+  assert.ok(storyAt(DURATION - 0.5).train < storyAt(0).train);
   assert.equal(storyAt(12).seated, true);
   assert.equal(storyAt(14.5).seated, false);
   assert.equal(storyAt(DURATION - 0.1).visible, false);
