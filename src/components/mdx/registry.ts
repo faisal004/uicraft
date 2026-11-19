@@ -56,6 +56,7 @@ import { LanyardBadgeDemo } from "@/components/mdx/lanyard-badge";
 import { LanyardBadgeThumbnail } from "@/components/mdx/thumbnails/lanyard-badge";
 import { MainCharacterDemo } from "@/components/mdx/main-character";
 import { MissedTrain, MissedTrainThumbnail } from "@/components/mdx/missed-train";
+import { AgainstTheEscalator, AgainstTheEscalatorThumbnail } from "@/components/mdx/against-the-escalator";
 import { MainCharacterThumbnail } from "@/components/mdx/thumbnails/main-character";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { DotMatrixTickerThumbnail } from "@/components/mdx/thumbnails/dot-matrix-ticker";
@@ -112,6 +113,7 @@ export const mdxComponents = {
   LanyardBadgeDemo,
   MainCharacterDemo,
   MissedTrain,
+  AgainstTheEscalator,
 };
 
 export const previewCrafts: Record<string, React.ComponentType> = {
@@ -125,6 +127,7 @@ export const previewCrafts: Record<string, React.ComponentType> = {
   "lanyard-badge": LanyardBadgeThumbnail,
   "main-character": MainCharacterThumbnail,
   "missed-train": MissedTrainThumbnail,
+  "against-the-escalator": AgainstTheEscalatorThumbnail,
   "tasteful-button": TastefulButtonThumbnail,
   "dot-matrix-ticker": DotMatrixTickerThumbnail,
   "waving-flag": WavingFlagThumbnail,

@@ -27,7 +27,10 @@ const HEIGHT = 630;
 const CLIP_SECONDS = 4;
 
 // How long to let a craft settle before the screenshot, in ms.
-const SETTLE = { "text-to-particles": 4500, "world-clock-board": 3500, "svg-claw": 3200, "word-swap-claw": 4200, "missed-train": 4450 };
+const SETTLE = { "text-to-particles": 4500, "world-clock-board": 3500, "svg-claw": 3200, "word-swap-claw": 4200, "missed-train": 4450, "against-the-escalator": 7400 };
+
+// Looping scenes record one whole loop instead of the usual short clip, in seconds.
+const CLIP = { "missed-train": 22.4, "against-the-escalator": 16.8 };
 
 // Small crafts get a close-up: the demo is enlarged with CSS zoom, so it renders sharp at the bigger
 // size while the stage's grid stays at its usual scale.
@@ -96,7 +99,7 @@ function crafts() {
 }
 
 async function capture(browser, { slug, concept }, tmp) {
-  const clipSeconds = slug === "missed-train" ? 22.4 : CLIP_SECONDS;
+  const clipSeconds = CLIP[slug] ?? CLIP_SECONDS;
   const context = await browser.newContext({
     viewport: { width: SIDEBAR + WIDTH, height: HEIGHT },
     colorScheme: "dark",
