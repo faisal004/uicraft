@@ -18,30 +18,25 @@ void main() {
   vec2 grid = uv * vec2(20., 15.);
   vec2 tile = floor(grid);
   vec2 cell = fract(grid);
-  float ripple = sin(tile.y * .419 + .65) * .16 + sin(tile.y * .92 + tile.x * .21) * .045;
   float stagger = mod(tile.x * 41. + tile.y * 67. + tile.x * tile.y * 13., 23.) / 23.;
-  float clock = time - tile.x / 20. * .98 - ripple - stagger * .095;
+  float row = tile.y / 15.;
+  float flow = time / count * 2.;
+  // Vary when each tile changes, while sampling both portraits at the same coordinates.
+  float ripple = sin((row + flow) * 6.283185) * .23
+               + sin((row * 2. - flow) * 6.283185) * .065;
+  float delay = tile.x / 20. * .83 + ripple + stagger * .12;
+  float clock = time - delay;
   float current = mod(floor(clock), count);
   float next = mod(current + 1., count);
   float phase = fract(clock);
-  float mixAmount = smoothstep(.55, 1., phase);
-  float crest = sin(mixAmount * 3.141593);
   float facet = step(cell.y, cell.x) * (1. - step(.5, mod(tile.x + tile.y, 3.)));
-  float blend = mixAmount + facet * mixAmount * (1. - mixAmount) * .65;
+  float blend = smoothstep(.77 - facet * .085, 1. - facet * .085, phase);
 
-  vec2 eyeA = vec2(.38333, .425);
-  vec2 eyeB = vec2(.61667, .425);
-  float eyeDistance = min(distance(uv, eyeA), distance(uv, eyeB));
-  float stretch = mix(.25, 1., smoothstep(.023, .12, eyeDistance));
-  float flowing = sin(uv.x * 44. + uv.y * 9.) * .5 + sin(uv.x * 71. - uv.y * 13.) * .24;
-  vec2 drip = vec2(
-    sin(uv.y * 27. + uv.x * 15.) * .018 + (stagger - .5) * .009,
-    (.055 + flowing * .061 + facet * .013) * (.72 + uv.y * .55)
-  ) * crest * stretch;
-
-  vec3 a = texture(portraits, vec3(uv - drip, current)).rgb;
-  vec3 b = texture(portraits, vec3(uv + drip * .65, next)).rgb;
-  float gridShade = (mod(tile.x + tile.y, 2.) - .5) * .09 * crest;
+  vec3 a = texture(portraits, vec3(uv, current)).rgb;
+  vec3 b = texture(portraits, vec3(uv, next)).rgb;
+  float edge = smoothstep(.16, .49, distance((tile + .5) / vec2(20., 15.), vec2(.5, .43)));
+  float pulse = smoothstep(.38, .73, phase) * (1. - smoothstep(.76, 1., phase));
+  float gridShade = (stagger - .5) * .17 * pulse * mix(.18, 1., edge);
   color = vec4(mix(a, b, blend) + gridShade, 1.);
 }
 `;

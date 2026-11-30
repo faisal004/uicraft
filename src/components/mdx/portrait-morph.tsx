@@ -55,12 +55,11 @@ const rows = HEIGHT / TILE;
 const tiles = Array.from({ length: columns * rows }, (_, index) => {
   const column = index % columns;
   const row = Math.floor(index / columns);
-  const wave = Math.sin((row / rows) * Math.PI * 2 + 0.65) * 0.16;
   const jitter = ((column * 41 + row * 67 + column * row * 13) % 23) / 23;
   return {
     x: column * TILE,
     y: row * TILE,
-    delay: (column / columns) * 0.98 + wave + jitter * 0.105,
+    delay: (column / columns) * 0.83 + jitter * 0.12,
     split: (row + column) % 3 === 0,
     glint: (row + column) % 2 === 0 ? "#fff" : "#000",
   };
@@ -71,12 +70,16 @@ function draw(canvas: HTMLCanvasElement, layers: HTMLCanvasElement[], progress: 
   if (!ctx) return;
   const time = progress * layers.length;
   for (const { x, y, delay, split, glint } of tiles) {
-    const local = time - delay;
+    const row = y / HEIGHT;
+    const flow = progress * 2;
+    const ripple = Math.sin((row + flow) * Math.PI * 2) * 0.23
+      + Math.sin((row * 2 - flow) * Math.PI * 2) * 0.065;
+    const local = time - delay - ripple;
     const whole = Math.floor(local);
     const current = (whole + layers.length) % layers.length;
     const next = (current + 1) % layers.length;
     const phase = local - whole;
-    const amount = clamp((phase - 0.68) / 0.32);
+    const amount = clamp((phase - 0.77) / 0.23);
     const blend = amount * amount * (3 - 2 * amount);
 
     ctx.globalAlpha = 1;
@@ -230,7 +233,7 @@ export function PortraitMorph({ thumbnail = false }: { thumbnail?: boolean }) {
           width={WIDTH}
           height={HEIGHT}
           role="img"
-          aria-label="Black-and-white portraits merging in a continuous mosaic wave"
+          aria-label="Black-and-white portraits changing in a rolling wave of mosaic tiles"
           style={{ display: "block", width: "100%", background: "#151515", borderRadius: 8 }}
         />
         {!thumbnail && (
