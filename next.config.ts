@@ -34,7 +34,14 @@ function legacyCraftRedirects() {
 
 const nextConfig: NextConfig = {
   async redirects() {
-    return legacyCraftRedirects();
+    return [
+      ...legacyCraftRedirects(),
+      {
+        source: "/craft/canvas/portrait-morph/:rest*",
+        destination: "/craft/webgl/portrait-morph/:rest*",
+        permanent: true,
+      },
+    ];
   },
 };
 

@@ -1,4 +1,5 @@
 import { createElement } from "react";
+import { PortraitMorph } from "@/components/mdx/portrait-morph";
 import {
   DotMatrixTickerDemo,
   DotMatrixTickerPlayground,
@@ -84,6 +85,7 @@ import { ViewTransitionThumbnail } from "@/components/mdx/thumbnails/view-transi
 import { AsciiWaveFieldThumbnail } from "@/components/mdx/thumbnails/ascii-wave-field";
 
 export const mdxComponents = {
+  PortraitMorph,
   TastefulButtonDemo,
   TastefulButtonPlayground,
   TastefulButtonProgression,
@@ -137,6 +139,7 @@ export const mdxComponents = {
 };
 
 export const previewCrafts: Record<string, React.ComponentType> = {
+  "portrait-morph": () => createElement(PortraitMorph, { thumbnail: true }),
   "svg-claw": SvgClawThumbnail,
   "line-landscapes": () => createElement(LineLandscapes, { thumbnail: true }),
   "tear-off-ticket": () => createElement(TearOffTicket, { thumbnail: true }),
