@@ -88,6 +88,11 @@ const ACTIONS = {
   },
   "thanos-snap": (page) => page.getByRole("button", { name: "Snap" }).click(),
   "view-transition": (page) => page.getByRole("button", { name: /A week of grey water/ }).click(),
+  "zigzag-fold": async (page) => {
+    await page.getByRole("button", { name: "Fold across" }).click();
+    await page.waitForTimeout(1500);
+    await page.getByRole("button", { name: "Fold down" }).click();
+  },
   "genie-video": async (page) => {
     await page.mouse.move(SIDEBAR + WIDTH / 2, HEIGHT / 2);
     for (let i = 0; i < 12; i++) {

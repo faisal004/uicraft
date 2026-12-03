@@ -33,6 +33,7 @@ import { WeatherBitmap } from "@/components/mdx/weather-bitmap";
 import { ImageBitmap } from "@/components/mdx/image-bitmap";
 import { BitmapDevice } from "@/components/bitmap-device";
 import { ViewTransitionDemo } from "@/components/mdx/view-transition-demo";
+import { ZigzagFold } from "@/components/mdx/zigzag-fold";
 import {
   AsciiWaveFieldDemo,
   AsciiWaveFieldPlayground,
@@ -110,6 +111,7 @@ export const mdxComponents = {
   ImageBitmap,
   BitmapDevice,
   ViewTransitionDemo,
+  ZigzagFold,
   AsciiWaveFieldDemo,
   AsciiWaveFieldPlayground,
   AsciiWaveFieldStep,
@@ -167,5 +169,6 @@ export const previewCrafts: Record<string, React.ComponentType> = {
   "image-bitmap": ImageBitmapThumbnail,
   "bitmap-device": BitmapDeviceThumbnail,
   "view-transition": ViewTransitionThumbnail,
+  "zigzag-fold": () => createElement(ZigzagFold, { thumbnail: true }),
   "ascii-wave-field": AsciiWaveFieldThumbnail,
 };

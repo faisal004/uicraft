@@ -271,6 +271,171 @@ figure[data-rehype-pretty-code-figure] [data-highlighted-line] {
   from { opacity: 0; }
 }
 
+@property --fold-depth {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+:root[data-theme-fold]::view-transition-group(root) {
+  background: #0c0c0d;
+}
+
+:root[data-theme-fold]::view-transition-old(root),
+:root[data-theme-fold]::view-transition-new(root) {
+  height: 100%;
+  mix-blend-mode: normal;
+  animation-duration: 1100ms;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  mask-image: repeating-linear-gradient(
+      90deg,
+      #000 0%,
+      rgb(0 0 0 / calc(1 - var(--fold-depth) * 0.45)) 12.5%,
+      rgb(0 0 0 / calc(1 - var(--fold-depth) * 0.8)) 12.5%,
+      rgb(0 0 0 / calc(1 - var(--fold-depth) * 0.25)) 25%
+    );
+  clip-path: polygon(0 0, 12.5% calc(var(--fold-depth) * 7%), 25% 0, 37.5% calc(var(--fold-depth) * 7%), 50% 0, 62.5% calc(var(--fold-depth) * 7%), 75% 0, 87.5% calc(var(--fold-depth) * 7%), 100% 0, 100% 100%, 87.5% calc(100% - calc(var(--fold-depth) * 7%)), 75% 100%, 62.5% calc(100% - calc(var(--fold-depth) * 7%)), 50% 100%, 37.5% calc(100% - calc(var(--fold-depth) * 7%)), 25% 100%, 12.5% calc(100% - calc(var(--fold-depth) * 7%)), 0% 100%);
+}
+
+:root[data-theme-fold]::view-transition-old(root) {
+  animation-name: theme-crush-close-x;
+}
+
+:root[data-theme-fold]::view-transition-new(root) {
+  animation-name: theme-crush-open-x;
+}
+
+:root[data-theme-fold="right"]::view-transition-old(root),
+:root[data-theme-fold="left"]::view-transition-new(root) {
+  transform-origin: left center;
+}
+
+:root[data-theme-fold="left"]::view-transition-old(root),
+:root[data-theme-fold="right"]::view-transition-new(root) {
+  transform-origin: right center;
+}
+
+@media (max-width: 640px) {
+  :root[data-theme-fold]::view-transition-old(root),
+  :root[data-theme-fold]::view-transition-new(root) {
+    mask-image: repeating-linear-gradient(
+      180deg,
+      #000 0%,
+      rgb(0 0 0 / calc(1 - var(--fold-depth) * 0.45)) 12.5%,
+      rgb(0 0 0 / calc(1 - var(--fold-depth) * 0.8)) 12.5%,
+      rgb(0 0 0 / calc(1 - var(--fold-depth) * 0.25)) 25%
+    );
+    clip-path: polygon(0 0%, calc(var(--fold-depth) * 7%) 12.5%, 0 25%, calc(var(--fold-depth) * 7%) 37.5%, 0 50%, calc(var(--fold-depth) * 7%) 62.5%, 0 75%, calc(var(--fold-depth) * 7%) 87.5%, 0 100%, 100% 100%, calc(100% - calc(var(--fold-depth) * 7%)) 87.5%, 100% 75%, calc(100% - calc(var(--fold-depth) * 7%)) 62.5%, 100% 50%, calc(100% - calc(var(--fold-depth) * 7%)) 37.5%, 100% 25%, calc(100% - calc(var(--fold-depth) * 7%)) 12.5%, 100% 0%);
+  }
+
+  :root[data-theme-fold]::view-transition-old(root) {
+    transform-origin: center bottom;
+    animation-name: theme-crush-close-y;
+  }
+
+  :root[data-theme-fold]::view-transition-new(root) {
+    transform-origin: center top;
+    animation-name: theme-crush-open-y;
+  }
+}
+
+@keyframes theme-crush-close-x {
+  0% { transform: scaleX(1.0000) scaleY(1.0000); --fold-depth: 0.0000; }
+  5% { transform: scaleX(0.9995) scaleY(0.9984); --fold-depth: 0.0316; }
+  10% { transform: scaleX(0.9960) scaleY(0.9955); --fold-depth: 0.0894; }
+  15% { transform: scaleX(0.9865) scaleY(0.9918); --fold-depth: 0.1638; }
+  20% { transform: scaleX(0.9680) scaleY(0.9875); --fold-depth: 0.2510; }
+  25% { transform: scaleX(0.9375) scaleY(0.9826); --fold-depth: 0.3480; }
+  30% { transform: scaleX(0.8920) scaleY(0.9774); --fold-depth: 0.4520; }
+  35% { transform: scaleX(0.8285) scaleY(0.9720); --fold-depth: 0.5600; }
+  40% { transform: scaleX(0.7440) scaleY(0.9666); --fold-depth: 0.6682; }
+  45% { transform: scaleX(0.6355) scaleY(0.9614); --fold-depth: 0.7721; }
+  50% { transform: scaleX(0.5000) scaleY(0.9567); --fold-depth: 0.8660; }
+  55% { transform: scaleX(0.3645) scaleY(0.9534); --fold-depth: 0.9312; }
+  60% { transform: scaleX(0.2560) scaleY(0.9517); --fold-depth: 0.9667; }
+  65% { transform: scaleX(0.1715) scaleY(0.9507); --fold-depth: 0.9852; }
+  70% { transform: scaleX(0.1080) scaleY(0.9503); --fold-depth: 0.9942; }
+  75% { transform: scaleX(0.0625) scaleY(0.9501); --fold-depth: 0.9980; }
+  80% { transform: scaleX(0.0320) scaleY(0.9500); --fold-depth: 0.9995; }
+  85% { transform: scaleX(0.0135) scaleY(0.9500); --fold-depth: 0.9999; }
+  90% { transform: scaleX(0.0040) scaleY(0.9500); --fold-depth: 1.0000; }
+  95% { transform: scaleX(0.0005) scaleY(0.9500); --fold-depth: 1.0000; }
+  100% { transform: scaleX(0.0000) scaleY(0.9500); --fold-depth: 1.0000; }
+}
+
+@keyframes theme-crush-open-x {
+  0% { transform: scaleX(0.0000) scaleY(0.9500); --fold-depth: 1.0000; }
+  5% { transform: scaleX(0.0005) scaleY(0.9500); --fold-depth: 1.0000; }
+  10% { transform: scaleX(0.0040) scaleY(0.9500); --fold-depth: 1.0000; }
+  15% { transform: scaleX(0.0135) scaleY(0.9500); --fold-depth: 0.9999; }
+  20% { transform: scaleX(0.0320) scaleY(0.9500); --fold-depth: 0.9995; }
+  25% { transform: scaleX(0.0625) scaleY(0.9501); --fold-depth: 0.9980; }
+  30% { transform: scaleX(0.1080) scaleY(0.9503); --fold-depth: 0.9942; }
+  35% { transform: scaleX(0.1715) scaleY(0.9507); --fold-depth: 0.9852; }
+  40% { transform: scaleX(0.2560) scaleY(0.9517); --fold-depth: 0.9667; }
+  45% { transform: scaleX(0.3645) scaleY(0.9534); --fold-depth: 0.9312; }
+  50% { transform: scaleX(0.5000) scaleY(0.9567); --fold-depth: 0.8660; }
+  55% { transform: scaleX(0.6355) scaleY(0.9614); --fold-depth: 0.7721; }
+  60% { transform: scaleX(0.7440) scaleY(0.9666); --fold-depth: 0.6682; }
+  65% { transform: scaleX(0.8285) scaleY(0.9720); --fold-depth: 0.5600; }
+  70% { transform: scaleX(0.8920) scaleY(0.9774); --fold-depth: 0.4520; }
+  75% { transform: scaleX(0.9375) scaleY(0.9826); --fold-depth: 0.3480; }
+  80% { transform: scaleX(0.9680) scaleY(0.9875); --fold-depth: 0.2510; }
+  85% { transform: scaleX(0.9865) scaleY(0.9918); --fold-depth: 0.1638; }
+  90% { transform: scaleX(0.9960) scaleY(0.9955); --fold-depth: 0.0894; }
+  95% { transform: scaleX(0.9995) scaleY(0.9984); --fold-depth: 0.0316; }
+  100% { transform: scaleX(1.0000) scaleY(1.0000); --fold-depth: 0.0000; }
+}
+
+@keyframes theme-crush-close-y {
+  0% { transform: scaleY(1.0000) scaleX(1.0000); --fold-depth: 0.0000; }
+  5% { transform: scaleY(0.9995) scaleX(0.9984); --fold-depth: 0.0316; }
+  10% { transform: scaleY(0.9960) scaleX(0.9955); --fold-depth: 0.0894; }
+  15% { transform: scaleY(0.9865) scaleX(0.9918); --fold-depth: 0.1638; }
+  20% { transform: scaleY(0.9680) scaleX(0.9875); --fold-depth: 0.2510; }
+  25% { transform: scaleY(0.9375) scaleX(0.9826); --fold-depth: 0.3480; }
+  30% { transform: scaleY(0.8920) scaleX(0.9774); --fold-depth: 0.4520; }
+  35% { transform: scaleY(0.8285) scaleX(0.9720); --fold-depth: 0.5600; }
+  40% { transform: scaleY(0.7440) scaleX(0.9666); --fold-depth: 0.6682; }
+  45% { transform: scaleY(0.6355) scaleX(0.9614); --fold-depth: 0.7721; }
+  50% { transform: scaleY(0.5000) scaleX(0.9567); --fold-depth: 0.8660; }
+  55% { transform: scaleY(0.3645) scaleX(0.9534); --fold-depth: 0.9312; }
+  60% { transform: scaleY(0.2560) scaleX(0.9517); --fold-depth: 0.9667; }
+  65% { transform: scaleY(0.1715) scaleX(0.9507); --fold-depth: 0.9852; }
+  70% { transform: scaleY(0.1080) scaleX(0.9503); --fold-depth: 0.9942; }
+  75% { transform: scaleY(0.0625) scaleX(0.9501); --fold-depth: 0.9980; }
+  80% { transform: scaleY(0.0320) scaleX(0.9500); --fold-depth: 0.9995; }
+  85% { transform: scaleY(0.0135) scaleX(0.9500); --fold-depth: 0.9999; }
+  90% { transform: scaleY(0.0040) scaleX(0.9500); --fold-depth: 1.0000; }
+  95% { transform: scaleY(0.0005) scaleX(0.9500); --fold-depth: 1.0000; }
+  100% { transform: scaleY(0.0000) scaleX(0.9500); --fold-depth: 1.0000; }
+}
+
+@keyframes theme-crush-open-y {
+  0% { transform: scaleY(0.0000) scaleX(0.9500); --fold-depth: 1.0000; }
+  5% { transform: scaleY(0.0005) scaleX(0.9500); --fold-depth: 1.0000; }
+  10% { transform: scaleY(0.0040) scaleX(0.9500); --fold-depth: 1.0000; }
+  15% { transform: scaleY(0.0135) scaleX(0.9500); --fold-depth: 0.9999; }
+  20% { transform: scaleY(0.0320) scaleX(0.9500); --fold-depth: 0.9995; }
+  25% { transform: scaleY(0.0625) scaleX(0.9501); --fold-depth: 0.9980; }
+  30% { transform: scaleY(0.1080) scaleX(0.9503); --fold-depth: 0.9942; }
+  35% { transform: scaleY(0.1715) scaleX(0.9507); --fold-depth: 0.9852; }
+  40% { transform: scaleY(0.2560) scaleX(0.9517); --fold-depth: 0.9667; }
+  45% { transform: scaleY(0.3645) scaleX(0.9534); --fold-depth: 0.9312; }
+  50% { transform: scaleY(0.5000) scaleX(0.9567); --fold-depth: 0.8660; }
+  55% { transform: scaleY(0.6355) scaleX(0.9614); --fold-depth: 0.7721; }
+  60% { transform: scaleY(0.7440) scaleX(0.9666); --fold-depth: 0.6682; }
+  65% { transform: scaleY(0.8285) scaleX(0.9720); --fold-depth: 0.5600; }
+  70% { transform: scaleY(0.8920) scaleX(0.9774); --fold-depth: 0.4520; }
+  75% { transform: scaleY(0.9375) scaleX(0.9826); --fold-depth: 0.3480; }
+  80% { transform: scaleY(0.9680) scaleX(0.9875); --fold-depth: 0.2510; }
+  85% { transform: scaleY(0.9865) scaleX(0.9918); --fold-depth: 0.1638; }
+  90% { transform: scaleY(0.9960) scaleX(0.9955); --fold-depth: 0.0894; }
+  95% { transform: scaleY(0.9995) scaleX(0.9984); --fold-depth: 0.0316; }
+  100% { transform: scaleY(1.0000) scaleX(1.0000); --fold-depth: 0.0000; }
+}
+
 /* Craft demo block: many demos ship their own bordered frame. When one does,
    the preview panel becomes that frame instead of nesting a box in a box.
    `.craft-bleed` opts an unframed demo into filling the panel edge to edge. */
