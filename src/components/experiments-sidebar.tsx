@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, House } from "lucide-react";
+import { ArrowUpRight, CalendarDays } from "lucide-react";
 
 import { DotField } from "@/components/dot-field";
 import { SpinStar } from "@/components/spin-star";
@@ -185,10 +185,18 @@ export function ExperimentsSidebar({ groups }: { groups: ConceptGroup[] }) {
             <SpinStar size={16} />
             <span>Star</span>
           </a>
-          <Link href="/" onClick={closeMobileSidebar} className={footerAction}>
-            <House className="size-4" aria-hidden="true" />
-            <span>Home</span>
-          </Link>
+          <a
+            href={links.bookCall}
+            target="_blank"
+            rel="noreferrer"
+            onClick={closeMobileSidebar}
+            aria-label="Book a call"
+            title="Book a call"
+            className={footerAction}
+          >
+            <CalendarDays className="size-4" aria-hidden="true" />
+            <span>Call</span>
+          </a>
         </div>
       </SidebarFooter>
       <SidebarRail />

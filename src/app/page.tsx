@@ -60,8 +60,8 @@ export default function Home() {
                   Video templates
                 </a>{" "}
                 ·{" "}
-                <a href={links.contact} target="_blank" rel="noreferrer" className={barLinkClassName}>
-                  Say hi
+                <a href={links.bookCall} target="_blank" rel="noreferrer" className={barLinkClassName}>
+                  Book a call
                 </a>
               </span>
               {/* On phones this bar is the only one at the top, so the toggle lives here. */}

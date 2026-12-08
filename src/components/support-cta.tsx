@@ -20,7 +20,7 @@ export function SupportCta({ className }: { className?: string }) {
       </p>
       <p className="mt-2 max-w-xl text-pretty text-sm leading-6 text-(--craft-muted)">
         UICraft is free and open source. A star on GitHub helps more people find it, and if you
-        want something like this built, or just want to talk about it, say hi.
+        want something like this built, book a quick call.
       </p>
       <div className="mt-5 flex flex-wrap gap-2">
         <a
@@ -36,7 +36,7 @@ export function SupportCta({ className }: { className?: string }) {
           Star on GitHub
         </a>
         <a
-          href={links.contact}
+          href={links.bookCall}
           target="_blank"
           rel="noreferrer"
           className={cn(
@@ -44,7 +44,7 @@ export function SupportCta({ className }: { className?: string }) {
             focusRing,
           )}
         >
-          Get in touch
+          Book a call
           <ArrowUpRight className="size-4 text-(--craft-accent)" aria-hidden="true" />
         </a>
       </div>
@@ -65,9 +65,9 @@ export function SupportLinks() {
         <SpinStar size={14} />
         Star on GitHub
       </a>
-      <a href={links.contact} target="_blank" rel="noreferrer" className={link}>
+      <a href={links.bookCall} target="_blank" rel="noreferrer" className={link}>
         <ArrowUpRight className="size-3.5" aria-hidden="true" />
-        Get in touch
+        Book a call
       </a>
     </div>
   );
