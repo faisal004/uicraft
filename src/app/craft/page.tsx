@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 
 import { JsonLd } from "@/components/json-ld";
-import { MdxPage } from "@/components/mdx/mdx-page";
+import { CraftCanvas } from "@/components/craft-canvas";
 import { getContentBySlug, getCraftContent } from "@/lib/content";
+import { getConcept } from "@/lib/concepts";
 import { author, siteConfig, siteUrl } from "@/lib/site";
+
+const hiddenOnCanvas = new Set(["image-bitmap", "view-transition"]);
 
 const description =
   "Every UI animation and interaction rebuilt on UICraft, grouped by technique: design engineering, CSS, SVG, Canvas, and WebGL. Each one has source code and a tutorial.";
@@ -62,7 +65,14 @@ export default function CraftPage() {
           })),
         }}
       />
-      <MdxPage document={document} />
+      <CraftCanvas
+        crafts={crafts.filter((craft) => !hiddenOnCanvas.has(craft.slug)).map((craft) => ({
+          slug: craft.slug,
+          title: craft.title,
+          href: craft.href,
+          concept: (craft.concept && getConcept(craft.concept)?.title) ?? "",
+        }))}
+      />
     </>
   );
 }

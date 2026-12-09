@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# canvas clips live in R2 (npm run clips:push)
+/public/clips

@@ -62,7 +62,7 @@ export function ExperimentsSidebar({ groups }: { groups: ConceptGroup[] }) {
                   isActive={pathname === "/craft"}
                   className="h-8 rounded-none px-2 text-[13px] hover:bg-(--craft-accent-soft) data-active:bg-(--craft-accent-soft) data-active:font-medium data-active:text-(--craft-accent)"
                 >
-                  <span>Introduction</span>
+                  <span>Playground</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>

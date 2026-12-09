@@ -3,6 +3,7 @@
 //   npm run dev            # in another terminal
 //   npm run og             # every craft
 //   npm run og pull-cord   # just the crafts you name
+//   npm run clips          # the playground canvas loops: public/clips/<slug>-<theme>.mp4 and .jpg, then uploads them to R2 (--no-push skips that)
 //
 // Files land in public/og/<slug>.png and public/og/<slug>.mp4. The craft's opengraph-image route
 // serves the png when it exists, and its metadata adds the mp4 as og:video.
@@ -25,6 +26,57 @@ const SIDEBAR = 240;
 const WIDTH = 1200;
 const HEIGHT = 630;
 const CLIP_SECONDS = 4;
+
+const CLIPS = process.argv.includes("--clips");
+const CLIPS_OUT = path.join(ROOT, "public/clips");
+const CLIP_LOOP_SECONDS = 5;
+const CARDS = JSON.parse(fs.readFileSync(path.join(ROOT, "src/lib/canvas-cards.json"), "utf8"));
+
+const smoothScroll = async (page, distance, ms) => {
+  const box = await page.locator(".craft-stage").boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const steps = Math.round(ms / 16);
+  for (let i = 0; i < steps; i++) {
+    const eased = Math.sin((Math.PI * (i + 0.5)) / steps);
+    await page.mouse.wheel(0, (distance / steps) * eased * (Math.PI / 2));
+    await page.waitForTimeout(16);
+  }
+};
+const CLIP_ACTIONS = {
+  "genie-video": (page) => smoothScroll(page, 900, 3200),
+  "video-burst": (page) => smoothScroll(page, 2400, 3600),
+  "type-tunnel": async (page) => {
+    const box = await page.locator(".craft-stage").boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    for (let i = 0; i < 40; i++) {
+      await page.mouse.wheel(0, 60);
+      await page.waitForTimeout(60);
+    }
+  },
+  "hold-to-shatter": async (page) => {
+    const box = await page.getByRole("button", { name: /Delete forever/ }).boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(2200);
+    await page.mouse.up();
+  },
+  "lookbook-hover": async (page) => {
+    const box = await page.locator(".craft-stage").boundingBox();
+    const points = [[0.3, 0.32], [0.5, 0.32], [0.7, 0.32], [0.7, 0.68], [0.5, 0.68], [0.3, 0.68]];
+    for (const [px, py] of points) {
+      await page.mouse.move(box.x + box.width * px, box.y + box.height * py, { steps: 12 });
+      await page.waitForTimeout(550);
+    }
+  },
+};
+const clipSize = (slug) => {
+  const screen = slug in CARDS.screens;
+  const width = screen ? CARDS.screenClipWidth : CARDS.clipWidth;
+  const cardWidth = screen ? CARDS.screenWidth : CARDS.width;
+  const cardHeight = (screen ? CARDS.screens[slug] : CARDS.cards[slug]) ?? CARDS.defaultHeight;
+  const height = Math.round((width * (cardHeight - CARDS.titleHeight)) / cardWidth / 2) * 2;
+  return { width, height };
+};
 
 // How long to let a craft settle before the screenshot, in ms.
 const SETTLE = { "text-to-particles": 4500, "vault-card": 3300, "world-clock-board": 3500, "svg-claw": 3200, "word-swap-claw": 4200 };
@@ -123,6 +175,51 @@ function crafts() {
     .filter((craft) => craft.kind === "craft" && craft.concept);
 }
 
+async function captureClip(browser, { slug, concept }, tmp, theme) {
+  const { width, height } = clipSize(slug);
+  const context = await browser.newContext({
+    viewport: { width: SIDEBAR + width, height },
+    colorScheme: theme,
+    recordVideo: { dir: tmp, size: { width: SIDEBAR + width, height } },
+  });
+  await context.addInitScript((value) => localStorage.setItem("theme", value), theme);
+  const page = await context.newPage();
+  const started = Date.now();
+
+  await page.goto(`${BASE}/craft/${concept}/${slug}`, { waitUntil: "networkidle" });
+  await page.addStyleTag({ content: "nextjs-portal, [data-og-hide], .tp-dfwv, .tp-rotv, .craft-stage > p { display: none !important; }" });
+  if (ZOOM[slug]) {
+    await page.addStyleTag({ content: `.craft-stage > :not(h1) { zoom: ${ZOOM[slug] * 0.75}; }` });
+  }
+  await page.waitForTimeout(SETTLE[slug] ?? 2000);
+  const clipStart = Math.max(0, (Date.now() - started) / 1000 - 0.2);
+
+  const action = (CLIP_ACTIONS[slug] ?? ACTIONS[slug])?.(page);
+  await page.waitForTimeout(CLIP_LOOP_SECONDS * 1000);
+  await action;
+
+  const video = page.video();
+  await context.close();
+  const webm = await video.path();
+  const base = path.join(CLIPS_OUT, `${slug}-${theme}`);
+  const crop = `crop=${width}:${height}:${SIDEBAR}:0`;
+
+  execFileSync("ffmpeg", [
+    "-y", "-loglevel", "error",
+    "-ss", clipStart.toFixed(2), "-i", webm, "-t", String(CLIP_LOOP_SECONDS),
+    "-vf", `${crop},fps=30`,
+    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "28", "-preset", "slow",
+    "-movflags", "+faststart", "-an",
+    `${base}.mp4`,
+  ]);
+  execFileSync("ffmpeg", [
+    "-y", "-loglevel", "error",
+    "-ss", clipStart.toFixed(2), "-i", webm,
+    "-vf", crop, "-frames:v", "1", "-q:v", "4",
+    `${base}.jpg`,
+  ]);
+}
+
 async function capture(browser, { slug, concept }, tmp) {
   const context = await browser.newContext({
     viewport: { width: SIDEBAR + WIDTH, height: HEIGHT },
@@ -193,20 +290,26 @@ async function launch() {
   }
 }
 
-const only = process.argv.slice(2);
+const only = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 const list = crafts().filter((craft) => only.length === 0 || only.includes(craft.slug));
 if (list.length === 0) {
   console.error(`No crafts match: ${only.join(", ")}`);
   process.exit(1);
 }
 
-fs.mkdirSync(OUT, { recursive: true });
+fs.mkdirSync(CLIPS ? CLIPS_OUT : OUT, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "og-"));
 const browser = await launch();
 let failed = 0;
 
 for (const craft of list) {
   try {
+    if (CLIPS) {
+      for (const theme of ["dark", "light"]) await captureClip(browser, craft, tmp, theme);
+      const kb = (file) => Math.round(fs.statSync(path.join(CLIPS_OUT, file)).size / 1024);
+      console.log(`✓ ${craft.slug}  dark ${kb(`${craft.slug}-dark.mp4`)} KB  light ${kb(`${craft.slug}-light.mp4`)} KB`);
+      continue;
+    }
     await capture(browser, craft, tmp);
     const kb = (file) => Math.round(fs.statSync(path.join(OUT, file)).size / 1024);
     console.log(`✓ ${craft.slug}  png ${kb(`${craft.slug}.png`)} KB  mp4 ${kb(`${craft.slug}.mp4`)} KB`);
@@ -218,4 +321,8 @@ for (const craft of list) {
 
 await browser.close();
 fs.rmSync(tmp, { recursive: true, force: true });
+if (CLIPS && !process.argv.includes("--no-push")) {
+  const { pushClips } = await import("./push-clips.mjs");
+  await pushClips(list.map((craft) => craft.slug));
+}
 process.exit(failed ? 1 : 0);

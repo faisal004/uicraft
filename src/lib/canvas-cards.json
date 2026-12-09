@@ -1,0 +1,44 @@
+{
+  "width": 380,
+  "screenWidth": 780,
+  "titleHeight": 40,
+  "defaultHeight": 380,
+  "clipWidth": 640,
+  "screenClipWidth": 1120,
+  "lightOnly": [
+    "thanos-snap"
+  ],
+  "screens": {
+    "genie-minimize": 520,
+    "main-character": 600,
+    "genie-video": 500,
+    "liquid-glass": 500,
+    "lookbook-hover": 480
+  },
+  "cards": {
+    "ascii-wave-field": 440,
+    "bitmap-device": 620,
+    "dot-matrix-ticker": 240,
+    "golden-ball": 380,
+    "hold-to-shatter": 340,
+    "lanyard-badge": 380,
+    "line-landscapes": 340,
+    "portrait-morph": 520,
+    "pull-cord": 440,
+    "svg-claw": 300,
+    "tasteful-button": 320,
+    "tasteful-tabs": 340,
+    "tear-off-ticket": 380,
+    "text-to-particles": 380,
+    "thanos-snap": 440,
+    "type-tunnel": 380,
+    "vault-card": 340,
+    "video-burst": 440,
+    "wand-duel": 340,
+    "waving-flag": 340,
+    "weather-bitmap": 300,
+    "word-swap-claw": 440,
+    "world-clock-board": 300,
+    "zigzag-fold": 440
+  }
+}

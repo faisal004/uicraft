@@ -2,18 +2,15 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { ExperimentsSidebar } from "@/components/experiments-sidebar";
 import { ThemeToggle } from "@/components/theme-toggle";
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar";
+import { CraftSidebarProvider } from "@/components/craft-sidebar-provider";
+import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { getCraftsByConcept } from "@/lib/content";
 
 export default function CraftLayout({ children }: { children: ReactNode }) {
   const groups = getCraftsByConcept();
 
   return (
-    <SidebarProvider
+    <CraftSidebarProvider
       className="min-h-dvh bg-(--craft-sidebar)"
       style={{ "--sidebar-width": "15rem" } as CSSProperties}
     >
@@ -28,6 +25,6 @@ export default function CraftLayout({ children }: { children: ReactNode }) {
         </header>
         {children}
       </SidebarInset>
-    </SidebarProvider>
+    </CraftSidebarProvider>
   );
 }

@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "og": "node scripts/capture-og.mjs"
+    "og": "node scripts/capture-og.mjs",
+    "clips": "node scripts/capture-og.mjs --clips",
+    "clips:push": "node scripts/push-clips.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
