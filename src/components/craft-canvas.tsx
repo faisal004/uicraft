@@ -359,12 +359,36 @@ export function CraftCanvas({ crafts }: { crafts: CanvasCraft[] }) {
 
 const GUIDE = "pointer-events-none absolute top-0 left-0 border-dashed border-foreground/35 dark:border-foreground/25";
 
+const MERGE = 12;
+
+function gapLines(placed: Placed[]) {
+  const columns = new Map<number, { width: number; edges: number[] }>();
+  for (const cell of placed) {
+    const column = columns.get(cell.x) ?? { width: cell.width, edges: [] };
+    column.edges.push(cell.y, cell.y + cell.item.height);
+    columns.set(cell.x, column);
+  }
+  const sorted = [...columns].sort(([a], [b]) => a - b);
+  const lines: { x: number; y: number }[] = [];
+  for (let index = 1; index < sorted.length; index++) {
+    const [leftX, left] = sorted[index - 1];
+    const [rightX, right] = sorted[index];
+    if (rightX - (leftX + left.width) !== GAP) continue;
+    let last = -Infinity;
+    for (const y of [...left.edges, ...right.edges].sort((a, b) => a - b)) {
+      if (y - last < MERGE) continue;
+      lines.push({ x: leftX + left.width, y });
+      last = y;
+    }
+  }
+  return { columns: sorted, lines };
+}
+
 const CanvasGuides = memo(function CanvasGuides({ placed, view }: { placed: Placed[]; view: View }) {
-  const columns = new Map<number, number>();
-  for (const cell of placed) columns.set(cell.x, cell.width);
+  const { columns, lines } = gapLines(placed);
   return (
     <div aria-hidden="true">
-      {[...columns].map(([x, width]) => (
+      {columns.map(([x, { width }]) => (
         <div
           key={`c${x}`}
           style={{ width, height: view.bottom - view.top, transform: `translate(${x}px, ${view.top}px)` }}
@@ -374,9 +398,12 @@ const CanvasGuides = memo(function CanvasGuides({ placed, view }: { placed: Plac
       {placed.map((cell) => (
         <div
           key={`r${cell.key}`}
-          style={{ width: cell.width + GAP * 2, height: cell.item.height, transform: `translate(${cell.x - GAP}px, ${cell.y}px)` }}
+          style={{ width: cell.width, height: cell.item.height, transform: `translate(${cell.x}px, ${cell.y}px)` }}
           className={`${GUIDE} border-y`}
         />
+      ))}
+      {lines.map(({ x, y }) => (
+        <div key={`j${x}:${y}`} style={{ width: GAP, transform: `translate(${x}px, ${y}px)` }} className={`${GUIDE} h-0 border-t`} />
       ))}
     </div>
   );
