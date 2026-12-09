@@ -451,7 +451,6 @@ figure[data-rehype-pretty-code-figure] [data-highlighted-line] {
   align-items: center;
   justify-content: center;
   gap: 1.25rem;
-  min-height: 100%;
   padding: 2.5rem 1rem;
   overflow: hidden;
 }
