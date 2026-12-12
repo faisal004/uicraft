@@ -5,23 +5,23 @@ import { Camera, CameraOff, Eraser } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from "react";
 
-import { createFrameRenderer, type Layer, type ShaderEffect } from "./frame-renderer";
+import { createFrameRenderer, type Layer, type ShaderEffect } from "./pinch-frame-renderer";
 import {
   clamp, contains, frameBetween, inwardDirection, oneEuro, peelAt, peelProgress,
   type Frame, type Peel, type Point,
-} from "./peel";
+} from "./pinch-frame-peel";
 
 const WASM_ROOT = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32/wasm";
 const HAND_MODEL =
   "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 
 const EFFECTS = [
+  { value: "halftone", label: "Halftone" },
   { value: "foil", label: "Foil" },
   { value: "chrome", label: "Chrome" },
   { value: "plastic", label: "Plastic" },
   { value: "glass", label: "Glass" },
   { value: "fractal", label: "Fluted" },
-  { value: "halftone", label: "Halftone" },
   { value: "ascii", label: "ASCII" },
   { value: "prism", label: "Prism" },
 ] as const satisfies readonly { value: ShaderEffect; label: string }[];
@@ -35,7 +35,7 @@ type Grab = { id: number; owner: Owner; origin: Point; target: Point; finger: Po
 type Settle = { id: number; peel: Peel; from: number; to: number; start: number; duration: number; remove: boolean };
 type Connection = { start: number; end: number };
 
-const SAMPLE: Sticker = { id: 0, frame: { left: 0.3, top: 0.2, width: 0.4, height: 0.56 }, effect: "foil" };
+const SAMPLE: Sticker = { id: 0, frame: { left: 0.4, top: 0.06, width: 0.3, height: 0.5 }, effect: "halftone" };
 const MOVING = new Set<Effect>(["chrome", "foil", "prism", "plastic"]);
 const MAX_STICKERS = 8;
 
@@ -115,14 +115,14 @@ function drawHands(canvas: HTMLCanvasElement, hands: Point[][], pinches: (Point 
   });
 }
 
-export function PinchFrame() {
+export function PinchFrame({ thumbnail = false }: { thumbnail?: boolean }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const photoRef = useRef<HTMLImageElement>(null);
   const shaderRef = useRef<HTMLCanvasElement>(null);
   const handsRef = useRef<HTMLCanvasElement>(null);
   const readyRef = useRef(false);
-  const effectRef = useRef<Effect>("foil");
+  const effectRef = useRef<Effect>("halftone");
   const nextId = useRef(1);
   const pointerId = useRef<number | null>(null);
   const scene = useRef({
@@ -143,7 +143,7 @@ export function PinchFrame() {
     filters: [oneEuro(), oneEuro()],
   });
 
-  const [effect, setEffect] = useState<Effect>("foil");
+  const [effect, setEffect] = useState<Effect>("halftone");
   const [stickers, setStickers] = useState<Sticker[]>([SAMPLE]);
   const [phase, setPhase] = useState<Phase>("idle");
   const [cameraOn, setCameraOn] = useState(false);
@@ -594,11 +594,13 @@ export function PinchFrame() {
               : "Drag anywhere to draw a sticker";
 
   return (
-    <main className="relative h-dvh w-full overflow-hidden bg-zinc-950 text-zinc-50 select-none">
-      <h1 className="sr-only">Pinch Frame</h1>
+    <div
+      className={`relative w-full overflow-hidden bg-zinc-950 text-zinc-50 select-none ${thumbnail ? "aspect-4/3" : "craft-fill min-h-[560px]"}`}
+      inert={thumbnail}
+    >
       <div
         ref={stageRef}
-        className="absolute inset-0"
+        className={`absolute inset-0 ${thumbnail ? "pointer-events-none" : ""}`}
         style={{ touchAction: "none", cursor: "crosshair" }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -616,11 +618,11 @@ export function PinchFrame() {
         />
         <Image
           ref={photoRef}
-          src="/assets/paper-transitions/bahamas.jpg"
-          alt="Turquoise water around islands in the Bahamas"
+          src="/assets/pinch-frame/jason-lucia.jpg"
+          alt="Jason leaning into a car window with a pistol while Lucia walks up behind him"
           fill
-          priority
-          sizes="100vw"
+          priority={!thumbnail}
+          sizes={thumbnail ? "380px" : "100vw"}
           className="pointer-events-none object-cover transition-opacity duration-500"
           style={{ opacity: ready ? 0 : 1 }}
           draggable={false}
@@ -645,51 +647,55 @@ export function PinchFrame() {
         <canvas ref={handsRef} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" />
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center p-4 sm:p-6">
-        <p
-          role={error ? "alert" : "status"}
-          className={`rounded-full px-4 py-2 text-center text-sm text-pretty shadow-lg backdrop-blur-md ${error ? "bg-red-500/20 text-red-100 ring-1 ring-red-300/30" : "bg-zinc-950/55 text-zinc-100 ring-1 ring-white/10"}`}
-        >
-          {hint}
-        </p>
-      </div>
-
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 p-4 sm:p-6">
-        <div className="pointer-events-auto flex max-w-full items-center gap-1 rounded-full bg-zinc-950/60 p-1.5 shadow-2xl ring-1 ring-white/10 backdrop-blur-md">
-          <div className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Sticker effect">
-            {EFFECTS.map(({ value, label }) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={effect === value}
-                onClick={() => chooseEffect(value)}
-                className={`h-9 shrink-0 rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-lime-300 ${effect === value ? "bg-white text-zinc-950" : "text-zinc-300 hover:bg-white/10 hover:text-white"}`}
-              >
-                {label}
-              </button>
-            ))}
+      {!thumbnail && (
+        <>
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center p-4 sm:p-6">
+            <p
+              role={error ? "alert" : "status"}
+              className={`rounded-full px-4 py-2 text-center text-sm text-pretty shadow-lg backdrop-blur-md ${error ? "bg-red-500/20 text-red-100 ring-1 ring-red-300/30" : "bg-zinc-950/55 text-zinc-100 ring-1 ring-white/10"}`}
+            >
+              {hint}
+            </p>
           </div>
-          <span className="mx-1 h-6 w-px shrink-0 bg-white/15" aria-hidden="true" />
-          <button
-            type="button"
-            onClick={clearStickers}
-            disabled={!hasStickers}
-            aria-label="Clear stickers"
-            className="grid size-9 shrink-0 place-items-center rounded-full text-zinc-300 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-lime-300 disabled:opacity-35 disabled:hover:bg-transparent"
-          >
-            <Eraser className="size-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={toggleCamera}
-            className="flex h-9 shrink-0 items-center gap-2 rounded-full bg-lime-300 px-3.5 text-sm font-medium text-zinc-950 transition-colors hover:bg-lime-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-300"
-          >
-            {cameraOn ? <CameraOff className="size-4" aria-hidden="true" /> : <Camera className="size-4" aria-hidden="true" />}
-            <span className="hidden sm:inline">{ready ? "Stop camera" : cameraOn ? "Cancel" : "Use your hands"}</span>
-          </button>
-        </div>
-        <p className="text-xs text-white/60 [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]">Camera frames stay in your browser.</p>
-      </div>
-    </main>
+
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 p-4 sm:p-6">
+            <div className="pointer-events-auto flex max-w-full items-center gap-1 rounded-full bg-zinc-950/60 p-1.5 shadow-2xl ring-1 ring-white/10 backdrop-blur-md">
+              <div className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Sticker effect">
+                {EFFECTS.map(({ value, label }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={effect === value}
+                    onClick={() => chooseEffect(value)}
+                    className={`h-9 shrink-0 rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-lime-300 ${effect === value ? "bg-white text-zinc-950" : "text-zinc-300 hover:bg-white/10 hover:text-white"}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <span className="mx-1 h-6 w-px shrink-0 bg-white/15" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={clearStickers}
+                disabled={!hasStickers}
+                aria-label="Clear stickers"
+                className="grid size-9 shrink-0 place-items-center rounded-full text-zinc-300 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-lime-300 disabled:opacity-35 disabled:hover:bg-transparent"
+              >
+                <Eraser className="size-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={toggleCamera}
+                className="flex h-9 shrink-0 items-center gap-2 rounded-full bg-lime-300 px-3.5 text-sm font-medium text-zinc-950 transition-colors hover:bg-lime-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-300"
+              >
+                {cameraOn ? <CameraOff className="size-4" aria-hidden="true" /> : <Camera className="size-4" aria-hidden="true" />}
+                <span className="hidden sm:inline">{ready ? "Stop camera" : cameraOn ? "Cancel" : "Use your hands"}</span>
+              </button>
+            </div>
+            <p className="text-xs text-white/60 [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]">Camera frames stay in your browser.</p>
+          </div>
+        </>
+      )}
+    </div>
   );
 }

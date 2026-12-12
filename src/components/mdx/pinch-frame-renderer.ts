@@ -1,5 +1,5 @@
-import type { Frame, Peel } from "./peel";
-import { BASIC_EFFECTS, FRAGMENT, GLYPHS, SHADER_EFFECTS, VERTEX } from "./shaders";
+import type { Frame, Peel } from "./pinch-frame-peel";
+import { BASIC_EFFECTS, FRAGMENT, GLYPHS, SHADER_EFFECTS, VERTEX } from "./pinch-frame-shaders";
 
 type Source = HTMLImageElement | HTMLVideoElement;
 export type ShaderEffect = (typeof SHADER_EFFECTS)[number]["value"] | (typeof BASIC_EFFECTS)[number];
