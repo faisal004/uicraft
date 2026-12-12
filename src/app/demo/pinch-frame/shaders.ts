@@ -124,7 +124,7 @@ uniform sampler2D uImage, uGlyphs;
 uniform vec2 uRes, uCrop;
 uniform float uPhase, uMotion;
 uniform vec4 uFrame, uPeel;
-uniform float uPull;
+uniform float uPull, uAlpha;
 const float uStrength = 1.;
 const float uScale = 1.;
 const float uDetail = 1.;
@@ -132,7 +132,9 @@ uniform int uEffect;
 out vec4 outColor;
 ${GLSL_COMMON}
 
+vec2 viewShift = vec2(0.);
 vec3 img(vec2 uv) {
+  uv += viewShift;
   vec2 sourceUV = (vec2(uv.x, 1. - uv.y) - .5) * uCrop + .5;
   return texture(uImage, sourceUV).rgb;
 }
@@ -348,19 +350,31 @@ bool onSheet(vec2 p) {
   return all(greaterThanEqual(p, uFrame.xy)) && all(lessThanEqual(p, uFrame.zw));
 }
 
-vec3 sheetBack(vec2 source, float angle) {
-  float light = .48 + .42 * sin(angle * .65) + .10 * band(angle, 1.35, .35);
-  if (uEffect == 1) {
-    vec2 p = source * 6.2;
-    float h = foilHeight(p);
-    float delta = .003;
-    vec2 slope = vec2(foilHeight(p + vec2(delta, 0)) - h,
-                      foilHeight(p + vec2(0, delta)) - h) / delta;
-    vec3 silver = chromeEnv(slope * .24 + vec2(0., cos(angle) * .4), .6,
-                            vec3(.23, .25, .28), vec3(.61, .65, .70), vec3(.99, .98, .92));
-    return silver * light + .13 * light;
+float sheetDistance(vec2 p) {
+  vec2 center = (uFrame.xy + uFrame.zw) * .5, extent = (uFrame.zw - uFrame.xy) * .5;
+  vec2 q = abs(p - center) - extent;
+  return length(max(q, 0.)) + min(max(q.x, q.y), 0.);
+}
+
+vec3 seenThrough(vec2 material, vec2 view, float bend) {
+  vec2 shift = (view - material + uPeel.zw * bend) * uRes.y;
+  viewShift = vec2(shift.x / uRes.x, -shift.y / uRes.y);
+  vec3 color = filtered(material * uRes.y);
+  viewShift = vec2(0.);
+  return color;
+}
+
+vec3 sheetBack(vec2 source, vec2 view, float angle) {
+  float light = .86 + .1 * sin(angle * .65) + .18 * band(angle, 1.35, .35);
+  return seenThrough(source, view, -.018 * sin(angle)) * light;
+}
+
+vec4 flatSheet(vec2 p) {
+  if (onSheet(p)) {
+    float edge = min(min(p.x - uFrame.x, uFrame.z - p.x), min(p.y - uFrame.y, uFrame.w - p.y));
+    return vec4(filtered(p * uRes.y) + .14 * (1. - smoothstep(0., 2.5 / uRes.y, edge)), 1.);
   }
-  return mix(filtered(source * uRes.y), vec3(.88, .91, .94), .78) * light;
+  return vec4(0., 0., 0., .32 * (1. - smoothstep(0., .04, sheetDistance(p - vec2(0., .01)))));
 }
 
 vec4 peeledSheet(vec2 p) {
@@ -374,20 +388,23 @@ vec4 peeledSheet(vec2 p) {
     float angle = d < 0. ? 3.14159265 - asin(clamp(-d / radius, 0., 1.)) : 3.14159265;
     float arc = angle * radius + max(d, 0.);
     vec2 lifted = p - normal * (arc + d);
-    if (onSheet(lifted)) return vec4(sheetBack(lifted, angle), 1.);
+    if (onSheet(lifted)) return vec4(sheetBack(lifted, p, angle), 1.);
 
     if (d < 0.) {
       float frontAngle = 3.14159265 - angle;
       vec2 curled = p - normal * (frontAngle * radius + d);
       if (onSheet(curled)) {
-        vec3 color = filtered(curled * uRes.y) * (.74 + .26 * cos(frontAngle));
+        vec3 color = seenThrough(curled, p, .018 * sin(frontAngle)) * (.74 + .26 * cos(frontAngle));
         return vec4(color + .23 * band(frontAngle, .95, .27), 1.);
       }
     }
   }
-  if (!onSheet(p)) return vec4(0.);
+  vec2 ps = p - vec2(.004, .014);
+  float ds = dot(ps - uPeel.xy, normal) - crease;
+  float flapShadow = ds > 0. ? .38 * (1. - smoothstep(0., .03, sheetDistance(ps - normal * (3.14159265 * radius + 2. * ds)))) : 0.;
+  if (!onSheet(p)) return vec4(0., 0., 0., flapShadow);
   if (d >= 0.) {
-    return vec4(filtered(p * uRes.y) * (.73 + .27 * smoothstep(0., radius * 2., d)), 1.);
+    return vec4(filtered(p * uRes.y) * (.73 + .27 * smoothstep(0., radius * 2., d)) * (1. - flapShadow), 1.);
   }
   // A narrow contact shadow falls on the footage exposed by the moving fold.
   float shadow = (1. - smoothstep(0., radius * 2.2, -d)) * .34;
@@ -395,8 +412,6 @@ vec4 peeledSheet(vec2 p) {
 }
 
 void main() {
-  vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
-  outColor = uPull > .001
-    ? clamp(peeledSheet(px / uRes.y), 0., 1.)
-    : vec4(clamp(filtered(px), 0., 1.), 1.);
+  vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uRes.y;
+  outColor = clamp(uPull > .001 ? peeledSheet(p) : flatSheet(p), 0., 1.) * uAlpha;
 }`;

@@ -2,7 +2,8 @@ import type { Frame, Peel } from "./peel";
 import { BASIC_EFFECTS, FRAGMENT, GLYPHS, SHADER_EFFECTS, VERTEX } from "./shaders";
 
 type Source = HTMLImageElement | HTMLVideoElement;
-type ShaderEffect = (typeof SHADER_EFFECTS)[number]["value"] | (typeof BASIC_EFFECTS)[number];
+export type ShaderEffect = (typeof SHADER_EFFECTS)[number]["value"] | (typeof BASIC_EFFECTS)[number];
+export type Layer = { frame: Frame; effect: ShaderEffect; peel: Peel | null };
 const shaderOrder = [...SHADER_EFFECTS.map(({ value }) => value), ...BASIC_EFFECTS];
 const movingEffects = new Set<ShaderEffect>(["chrome", "foil", "prism", "leaks", "plastic"]);
 
@@ -106,11 +107,11 @@ export function createFrameRenderer(canvas: HTMLCanvasElement) {
   const frameBounds = gl.getUniformLocation(program, "uFrame");
   const peelLine = gl.getUniformLocation(program, "uPeel");
   const pull = gl.getUniformLocation(program, "uPull");
+  const alpha = gl.getUniformLocation(program, "uAlpha");
   let lastSource: Source | null = null;
   let lastFrame: number | string | null = null;
-  let lastDraw: { frame: Frame; peel: Peel | null; shader: ShaderEffect; animate: boolean } | null = null;
 
-  function draw(source: Source, frame: Frame, shader: ShaderEffect, peel: Peel | null, seconds: number, animate: boolean) {
+  function draw(source: Source, layers: Layer[], seconds: number, animate: boolean) {
     if (gl.isContextLost()) throw new Error("The WebGL context was lost.");
     const video = source instanceof HTMLVideoElement;
     const sourceWidth = video ? source.videoWidth : source.naturalWidth;
@@ -119,56 +120,45 @@ export function createFrameRenderer(canvas: HTMLCanvasElement) {
 
     const { clientWidth, clientHeight } = canvas;
     if (!clientWidth || !clientHeight) return;
-    // Render at up to 960 pixels wide and keep the same centered cover crop as the DOM preview.
-    const ratio = Math.min(window.devicePixelRatio, 960 / clientWidth);
+    const ratio = Math.min(window.devicePixelRatio, 1280 / clientWidth);
     const width = Math.round(clientWidth * ratio);
     const height = Math.round(clientHeight * ratio);
-    const resized = canvas.width !== width || canvas.height !== height;
-    if (resized) {
+    if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
     }
 
     const frameId = video ? source.currentTime : source.currentSrc;
-    const newTexture = source !== lastSource || frameId !== lastFrame;
-    const moves = animate && movingEffects.has(shader);
-    if (!resized && !newTexture && !moves && lastDraw?.animate === false
-      && lastDraw.frame === frame && lastDraw.peel === peel && lastDraw.shader === shader) return;
-
-    if (newTexture) {
+    if (source !== lastSource || frameId !== lastFrame) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
       lastSource = source;
       lastFrame = frameId;
     }
+
     const scale = Math.max(clientWidth / sourceWidth, clientHeight / sourceHeight);
+    const aspect = width / height;
+    gl.viewport(0, 0, width, height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (!layers.length) return;
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform2f(resolution, width, height);
     gl.uniform2f(crop, (video ? -1 : 1) * clientWidth / (sourceWidth * scale), clientHeight / (sourceHeight * scale));
-    gl.uniform1f(phase, moves ? (seconds / 6) % 1 : 0);
-    gl.uniform1f(motion, moves ? 0.65 : 0);
-    gl.uniform1i(effect, shaderOrder.indexOf(shader));
-    gl.uniform1f(pull, peel?.amount ?? 0);
-    gl.viewport(0, 0, width, height);
-    gl.disable(gl.SCISSOR_TEST);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    lastDraw = { frame, peel, shader, animate: moves };
 
-    if (peel && peel.amount > 0.001) {
-      const aspect = width / height;
-      const { origin, direction } = peel;
+    for (const { frame, effect: shader, peel } of layers) {
+      const moves = animate && movingEffects.has(shader);
+      gl.uniform1f(phase, moves ? (seconds / 6) % 1 : 0);
+      gl.uniform1f(motion, moves ? 0.65 : 0);
+      gl.uniform1i(effect, shaderOrder.indexOf(shader));
       gl.uniform4f(frameBounds, frame.left * aspect, frame.top, (frame.left + frame.width) * aspect, frame.top + frame.height);
-      gl.uniform4f(peelLine, origin.x * aspect, origin.y, direction.x, direction.y);
+      const peeling = peel && peel.amount > 0.001;
+      gl.uniform1f(pull, peeling ? peel.amount : 0);
+      gl.uniform1f(alpha, peeling ? peel.alpha : 1);
+      if (peeling) gl.uniform4f(peelLine, peel.origin.x, peel.origin.y, peel.direction.x, peel.direction.y);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      return;
     }
-
-    // Limit shading to the rectangle. WebGL scissor coordinates start at the bottom left.
-    const left = Math.round(frame.left * width);
-    const right = Math.round((frame.left + frame.width) * width);
-    const bottom = Math.round((1 - frame.top - frame.height) * height);
-    const top = Math.round((1 - frame.top) * height);
-    gl.enable(gl.SCISSOR_TEST);
-    gl.scissor(left, bottom, right - left, top - bottom);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   return { draw, dispose };
