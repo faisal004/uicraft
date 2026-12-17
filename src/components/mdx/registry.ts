@@ -2,6 +2,8 @@ import { createElement } from "react";
 import { PortraitMorph } from "@/components/mdx/portrait-morph";
 import { LookbookHover } from "@/components/mdx/lookbook-hover";
 import { PinchFrame } from "@/components/mdx/pinch-frame";
+import { BlobCarousel } from "@/components/mdx/blob-carousel";
+import { BlobMorph } from "@/components/mdx/blob-morph";
 import {
   DotMatrixTickerDemo,
   DotMatrixTickerPlayground,
@@ -91,6 +93,8 @@ export const mdxComponents = {
   PortraitMorph,
   LookbookHover,
   PinchFrame,
+  BlobCarousel,
+  BlobMorph,
   TastefulButtonDemo,
   TastefulButtonPlayground,
   TastefulButtonProgression,
@@ -148,6 +152,8 @@ export const previewCrafts: Record<string, React.ComponentType> = {
   "portrait-morph": () => createElement(PortraitMorph, { thumbnail: true }),
   "lookbook-hover": () => createElement(LookbookHover, { thumbnail: true }),
   "pinch-frame": () => createElement(PinchFrame, { thumbnail: true }),
+  "blob-carousel": () => createElement(BlobCarousel, { thumbnail: true }),
+  "blob-morph": () => createElement(BlobMorph, { thumbnail: true }),
   "svg-claw": SvgClawThumbnail,
   "line-landscapes": () => createElement(LineLandscapes, { thumbnail: true }),
   "tear-off-ticket": () => createElement(TearOffTicket, { thumbnail: true }),
