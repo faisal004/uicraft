@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
-type Slide = { src: string; alt: string };
+type Slide = { src: string; alt: string; swatch: string };
 type Base = Uint8ClampedArray;
 type Prepared = { pixels: Uint8Array; centroid: [number, number]; area: number; samples: Float32Array };
 type Move = { from: number; to: number; t: number; last: number };
@@ -11,10 +11,10 @@ type Geometry = { w: number; h: number; gap: number; cy: number; radius: number 
 type Settings = typeof DEFAULTS;
 
 const SLIDES: Slide[] = [
-  { src: "/assets/green-carousel/balloons.jpg", alt: "Green heart-shaped balloons floating on a white background" },
-  { src: "/assets/green-carousel/matcha.jpg", alt: "A heap of bright green matcha powder on white" },
-  { src: "/assets/green-carousel/lime.jpg", alt: "A single lime against an orange background" },
-  { src: "/assets/green-carousel/pea-soup.jpg", alt: "A bowl of green pea soup with scattered peas and leaves" },
+  { src: "/assets/green-carousel/balloons.jpg", alt: "Green heart-shaped balloons floating on a white background", swatch: "#4f9a3e" },
+  { src: "/assets/green-carousel/matcha.jpg", alt: "A heap of bright green matcha powder on white", swatch: "#9cc43a" },
+  { src: "/assets/green-carousel/lime.jpg", alt: "A single lime against an orange background", swatch: "#6dbb2f" },
+  { src: "/assets/green-carousel/pea-soup.jpg", alt: "A bowl of green pea soup with scattered peas and leaves", swatch: "#3f7f2a" },
 ];
 
 const DEFAULTS = {
@@ -851,17 +851,25 @@ export function BlobCarousel({ thumbnail = false }: { thumbnail?: boolean }) {
     e.preventDefault();
   }
 
-  const button = {
-    display: "grid", placeItems: "center", width: 40, height: 40, borderRadius: 999, border: "1px solid color-mix(in srgb, currentColor 18%, transparent)",
-    background: "color-mix(in srgb, var(--craft-page, transparent) 70%, transparent)", color: "inherit", cursor: "pointer", fontSize: 16,
-  } as const;
 
   return (
     <div
       className={thumbnail ? undefined : "craft-fill"}
       style={{ position: "relative", width: "100%", ...(thumbnail ? { aspectRatio: "4 / 3" } : { minHeight: 560 }) }}
     >
-      <style>{`.blob-carousel:focus-visible { outline: 2px solid currentColor; outline-offset: -6px; border-radius: 12px; }`}</style>
+      <style>{`
+        .blob-carousel:focus-visible { outline: 2px solid currentColor; outline-offset: -6px; border-radius: 12px; }
+        .blob-carousel-bar { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 999px; background: #f1eee6; box-shadow: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 14px 36px -10px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.3); }
+        .blob-carousel-arrow { display: grid; place-items: center; width: 42px; height: 42px; border: 0; border-radius: 999px; background: rgb(28 27 24 / 0.07); color: #1c1b18; cursor: pointer; transition: background 160ms ease, transform 160ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+        .blob-carousel-arrow:hover { background: rgb(28 27 24 / 0.14); }
+        .blob-carousel-arrow:active { transform: scale(0.88); }
+        .blob-carousel-arrow:focus-visible, .blob-carousel-dot:focus-visible { outline: 2px solid #1c1b18; outline-offset: 2px; }
+        .blob-carousel-dots { display: flex; align-items: center; gap: 6px; padding: 0 12px; }
+        .blob-carousel-dot { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; cursor: pointer; opacity: 0.35; transition: width 420ms cubic-bezier(0.3, 1.5, 0.5, 1), opacity 200ms ease; }
+        .blob-carousel-dot:hover { opacity: 0.7; }
+        .blob-carousel-dot[aria-current="true"] { width: 26px; opacity: 1; }
+        @media (prefers-reduced-motion: reduce) { .blob-carousel-arrow, .blob-carousel-dot { transition: none; } }
+      `}</style>
       <div
         ref={stage}
         className="blob-carousel"
@@ -896,13 +904,26 @@ export function BlobCarousel({ thumbnail = false }: { thumbnail?: boolean }) {
             className="absolute top-3 right-3 z-10 w-64"
             style={{ maxHeight: "calc(100% - 24px)", overflowY: "auto" }}
           />
-          <div style={{
-            position: "absolute", left: "50%", bottom: 20, transform: "translateX(-50%)", display: "flex", alignItems: "center", gap: 16,
-            fontSize: 13, fontVariantNumeric: "tabular-nums",
-          }}>
-            <button type="button" aria-label="Previous photo" onClick={() => step(-1)} style={button}>←</button>
-            <span aria-hidden="true">{String(index + 1).padStart(2, "0")} / {String(SLIDES.length).padStart(2, "0")}</span>
-            <button type="button" aria-label="Next photo" onClick={() => step(1)} style={button}>→</button>
+          <div className="blob-carousel-bar">
+            <button type="button" className="blob-carousel-arrow" aria-label="Previous photo" onClick={() => step(-1)}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+            </button>
+            <div className="blob-carousel-dots">
+              {SLIDES.map((slide, n) => (
+                <button
+                  key={slide.src}
+                  type="button"
+                  className="blob-carousel-dot"
+                  aria-label={`Photo ${n + 1}`}
+                  aria-current={n === index}
+                  onClick={() => n !== index && step(n - index)}
+                  style={{ background: slide.swatch }}
+                />
+              ))}
+            </div>
+            <button type="button" className="blob-carousel-arrow" aria-label="Next photo" onClick={() => step(1)}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+            </button>
           </div>
         </>
       )}

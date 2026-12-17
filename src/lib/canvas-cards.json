@@ -18,6 +18,8 @@
   "cards": {
     "ascii-wave-field": 440,
     "bitmap-device": 620,
+    "blob-carousel": 440,
+    "blob-morph": 460,
     "dot-matrix-ticker": 240,
     "golden-ball": 380,
     "hold-to-shatter": 340,

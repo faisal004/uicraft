@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
-type Slide = { src: string; alt: string; hue?: number; hueWidth?: number };
+type Slide = { src: string; alt: string; hue?: number; hueWidth?: number; swatch: string };
 type Base = { data: Uint8ClampedArray; w: number; h: number };
 type Prepared = { w: number; h: number; sdf: Float32Array; centroid: [number, number]; area: number; color: [number, number, number] };
 type Move = { from: number; to: number; t: number; last: number };
@@ -10,11 +10,11 @@ type Rect = [number, number, number, number];
 type Settings = typeof DEFAULTS;
 
 const SLIDES: Slide[] = [
-  { src: "/assets/blob-morph/green-hat.jpg", alt: "A person in a lime green bucket hat, seen from behind, in front of a tower block", hue: 80, hueWidth: 30 },
-  { src: "/assets/blob-morph/red-apple.jpg", alt: "A shiny red apple floating on a white background", hue: 0, hueWidth: 24 },
-  { src: "/assets/blob-morph/lemon.jpg", alt: "A yellow lemon hanging from a leafy branch against a pink wall", hue: 52, hueWidth: 14 },
-  { src: "/assets/blob-morph/blue-sneaker.jpg", alt: "A foot in a light blue running shoe and white sock on a grey background", hue: 200, hueWidth: 30 },
-  { src: "/assets/blob-morph/orange.jpg", alt: "A single orange on a white background", hue: 30, hueWidth: 16 },
+  { src: "/assets/blob-morph/green-hat.jpg", alt: "A person in a lime green bucket hat, seen from behind, in front of a tower block", hue: 80, hueWidth: 30, swatch: "#8cc43c" },
+  { src: "/assets/blob-morph/red-apple.jpg", alt: "A shiny red apple floating on a white background", hue: 0, hueWidth: 24, swatch: "#c8312c" },
+  { src: "/assets/blob-morph/lemon.jpg", alt: "A yellow lemon hanging from a leafy branch against a pink wall", hue: 52, hueWidth: 14, swatch: "#f2c81e" },
+  { src: "/assets/blob-morph/blue-sneaker.jpg", alt: "A foot in a light blue running shoe and white sock on a grey background", hue: 200, hueWidth: 30, swatch: "#6fb3dc" },
+  { src: "/assets/blob-morph/orange.jpg", alt: "A single orange on a white background", hue: 30, hueWidth: 16, swatch: "#f08a1c" },
 ];
 
 const DEFAULTS = {
@@ -684,17 +684,25 @@ export function BlobMorph({ thumbnail = false }: { thumbnail?: boolean }) {
     e.preventDefault();
   }
 
-  const button = {
-    display: "grid", placeItems: "center", width: 40, height: 40, borderRadius: 999, border: "1px solid rgb(0 0 0 / 0.14)",
-    background: "rgb(255 255 255 / 0.5)", color: "#1c1b18", cursor: "pointer", fontSize: 16,
-  } as const;
 
   return (
     <div
       className={thumbnail ? undefined : "craft-fill"}
       style={{ position: "relative", width: "100%", background: DEFAULTS.paper, color: "#1c1b18", ...(thumbnail ? { aspectRatio: "4 / 3" } : { minHeight: 560 }) }}
     >
-      <style>{`.blob-morph:focus-visible { outline: 2px solid currentColor; outline-offset: -6px; }`}</style>
+      <style>{`
+        .blob-morph:focus-visible { outline: 2px solid currentColor; outline-offset: -6px; }
+        .blob-morph-bar { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 999px; background: #1c1b18; box-shadow: 0 1px 0 rgb(255 255 255 / 0.08) inset, 0 12px 32px -10px rgb(28 27 24 / 0.5), 0 2px 6px rgb(28 27 24 / 0.18); }
+        .blob-morph-arrow { display: grid; place-items: center; width: 42px; height: 42px; border: 0; border-radius: 999px; background: rgb(255 255 255 / 0.08); color: #f1eee6; cursor: pointer; transition: background 160ms ease, transform 160ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+        .blob-morph-arrow:hover { background: rgb(255 255 255 / 0.16); }
+        .blob-morph-arrow:active { transform: scale(0.88); }
+        .blob-morph-arrow:focus-visible, .blob-morph-dot:focus-visible { outline: 2px solid #f1eee6; outline-offset: 2px; }
+        .blob-morph-dots { display: flex; align-items: center; gap: 6px; padding: 0 12px; }
+        .blob-morph-dot { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; cursor: pointer; opacity: 0.4; transition: width 420ms cubic-bezier(0.3, 1.5, 0.5, 1), opacity 200ms ease; }
+        .blob-morph-dot:hover { opacity: 0.75; }
+        .blob-morph-dot[aria-current="true"] { width: 26px; opacity: 1; }
+        @media (prefers-reduced-motion: reduce) { .blob-morph-arrow, .blob-morph-dot { transition: none; } }
+      `}</style>
       <div
         ref={stage}
         className="blob-morph"
@@ -729,13 +737,26 @@ export function BlobMorph({ thumbnail = false }: { thumbnail?: boolean }) {
             className="absolute top-3 right-3 z-10 w-64"
             style={{ maxHeight: "calc(100% - 24px)", overflowY: "auto" }}
           />
-          <div style={{
-            position: "absolute", left: "50%", bottom: 20, transform: "translateX(-50%)", display: "flex", alignItems: "center", gap: 16,
-            fontSize: 13, fontVariantNumeric: "tabular-nums",
-          }}>
-            <button type="button" aria-label="Previous photo" onClick={() => step(-1)} style={button}>←</button>
-            <span aria-hidden="true">{String(index + 1).padStart(2, "0")} / {String(SLIDES.length).padStart(2, "0")}</span>
-            <button type="button" aria-label="Next photo" onClick={() => step(1)} style={button}>→</button>
+          <div className="blob-morph-bar">
+            <button type="button" className="blob-morph-arrow" aria-label="Previous photo" onClick={() => step(-1)}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+            </button>
+            <div className="blob-morph-dots">
+              {SLIDES.map((slide, n) => (
+                <button
+                  key={slide.src}
+                  type="button"
+                  className="blob-morph-dot"
+                  aria-label={`Photo ${n + 1}`}
+                  aria-current={n === index}
+                  onClick={() => n !== index && step(n - index)}
+                  style={{ background: slide.swatch }}
+                />
+              ))}
+            </div>
+            <button type="button" className="blob-morph-arrow" aria-label="Next photo" onClick={() => step(1)}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+            </button>
           </div>
         </>
       )}
