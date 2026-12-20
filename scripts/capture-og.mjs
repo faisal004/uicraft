@@ -141,6 +141,7 @@ const ACTIONS = {
   "thanos-snap": (page) => page.getByRole("button", { name: "Snap" }).click(),
   "blob-carousel": (page) => page.getByRole("button", { name: "Next photo" }).click(),
   "blob-morph": (page) => page.getByRole("button", { name: "Next photo" }).click(),
+  "silhouette-morph": (page) => page.getByRole("button", { name: "Next photo" }).click(),
   "view-transition": (page) => page.getByRole("button", { name: /A week of grey water/ }).click(),
   "zigzag-fold": async (page) => {
     await page.getByRole("button", { name: "Fold across" }).click();
