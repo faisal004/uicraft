@@ -333,18 +333,18 @@ export function CraftCanvas({ crafts }: { crafts: CanvasCraft[] }) {
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-3 p-3 sm:p-4">
-        <div className="pointer-events-auto flex items-center gap-1 border border-foreground/10 bg-(--craft-page)/90 p-1 backdrop-blur-sm max-md:hidden">
-          <SidebarTrigger aria-label="Show experiments list" className="size-7 rounded-none" />
-        </div>
+        <SidebarTrigger
+          aria-label="Show experiments list"
+          className="pointer-events-auto size-9 rounded-none border border-foreground/10 bg-(--craft-page)/90 backdrop-blur-sm max-md:hidden"
+        />
         <div className="pointer-events-auto flex h-9 items-center gap-3 border border-foreground/10 bg-(--craft-page)/90 px-3 backdrop-blur-sm">
           <h1 className="font-heading text-sm">Playground</h1>
           <span className="font-mono text-[10px] tabular-nums text-foreground/45 uppercase">
             {String(crafts.length).padStart(2, "0")} experiments
           </span>
         </div>
-        <div className="pointer-events-auto ml-auto border border-foreground/10 bg-(--craft-page)/90 p-1 backdrop-blur-sm max-md:hidden">
-          <ThemeToggle className="size-7" />
-        </div>
+        <ThemeToggle className="pointer-events-auto ml-auto size-9 border border-foreground/10 bg-(--craft-page)/90 backdrop-blur-sm hover:bg-foreground/10 max-md:hidden" />
+
       </div>
 
       <p
