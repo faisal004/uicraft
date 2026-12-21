@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Tabs } from "@base-ui/react/tabs";
 import { W } from "./kit";
 import { cities } from "./cities";
 import { clock, period, render, type Layers, type Scene } from "./engine";
@@ -20,13 +21,55 @@ export function TimezoneSky({ thumbnail = false }: { thumbnail?: boolean }) {
   const [announce, setAnnounce] = useState("");
   const forced = useRef<number | null>(null);
   const [preview, setPreview] = useState<number | null>(null);
+  const paneRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const value = new URLSearchParams(window.location.search).get("hour");
-    const hour = value === null ? NaN : Number(value);
-    forced.current = Number.isFinite(hour) ? ((hour % 24) + 24) % 24 : null;
-    setPreview(forced.current);
-  }, []);
+    if (thumbnail) return;
+    let dispose = () => {};
+    let cancelled = false;
+    import("tweakpane").then(({ Pane }) => {
+      if (cancelled || !paneRef.current) return;
+      const state = { live: true, hour: 12 };
+      const pane = new Pane({ container: paneRef.current, title: "Time", expanded: true });
+      const apply = () => {
+        forced.current = state.live ? null : state.hour;
+        setPreview(forced.current);
+        redraw.current();
+      };
+      const live = pane.addBinding(state, "live", { label: "Real time" });
+      const hour = pane.addBinding(state, "hour", {
+        label: "Hour",
+        min: 0,
+        max: 23.75,
+        step: 0.25,
+        format: (value: number) => `${String(Math.floor(value)).padStart(2, "0")}:${String(Math.round((value % 1) * 60)).padStart(2, "0")}`,
+      });
+      live.on("change", apply);
+      hour.on("change", () => {
+        state.live = false;
+        pane.refresh();
+        apply();
+      });
+      for (const [label, value] of [["Sunrise", 6], ["Noon", 12], ["Sunset", 18], ["Night", 22]] as const) {
+        pane.addButton({ title: label }).on("click", () => {
+          state.hour = value;
+          state.live = false;
+          pane.refresh();
+          apply();
+        });
+      }
+      pane.addButton({ title: "Back to real time" }).on("click", () => {
+        state.live = true;
+        pane.refresh();
+        apply();
+      });
+      dispose = () => pane.dispose();
+    });
+    return () => {
+      cancelled = true;
+      dispose();
+    };
+  }, [thumbnail]);
 
   useEffect(() => {
     const tick = () => setNow(new Date());
@@ -109,8 +152,9 @@ export function TimezoneSky({ thumbnail = false }: { thumbnail?: boolean }) {
   const time = now ? clock(city.zone, shifted(city.zone, now, preview)) : null;
 
   return (
-    <div className="flex flex-col items-center gap-6">
-      <div className="w-[min(100%,26rem)] overflow-hidden rounded-[24px] bg-white text-zinc-950 shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_2px_4px_rgb(0_0_0/0.04),0_16px_40px_-16px_rgb(0_0_0/0.25)] dark:bg-zinc-900 dark:text-white dark:shadow-[0_0_0_1px_rgb(255_255_255/0.08),0_16px_40px_-16px_rgb(0_0_0/0.7)]">
+    <div className={thumbnail ? "flex w-full flex-col items-center" : "craft-fill relative flex min-h-[560px] w-full flex-col items-center justify-center gap-6 py-16"}>
+      {!thumbnail && <div ref={paneRef} data-og-hide className="absolute top-3 right-3 z-10 w-64" />}
+      <div className="w-[min(100%,34rem)] overflow-hidden rounded-[24px] bg-white text-zinc-950 shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_2px_4px_rgb(0_0_0/0.04),0_16px_40px_-16px_rgb(0_0_0/0.25)] dark:bg-zinc-900 dark:text-white dark:shadow-[0_0_0_1px_rgb(255_255_255/0.08),0_16px_40px_-16px_rgb(0_0_0/0.7)]">
         <canvas
           ref={canvas}
           role="img"
@@ -132,23 +176,23 @@ export function TimezoneSky({ thumbnail = false }: { thumbnail?: boolean }) {
         </div>
       </div>
       {!thumbnail && (
-        <div
-          role="group"
-          aria-label="City"
-          className="flex flex-wrap items-center justify-center gap-0.5 rounded-full bg-zinc-100 p-1 shadow-[inset_0_1px_2px_rgb(0_0_0/0.06)] dark:bg-zinc-900 dark:shadow-[inset_0_1px_2px_rgb(0_0_0/0.5)]"
-        >
-          {cities.map((item, i) => (
-            <button
-              key={item.zone}
-              type="button"
-              aria-pressed={i === index}
-              onClick={(event) => choose(i, event.timeStamp)}
-              className="h-8 rounded-full px-3 text-xs font-medium text-zinc-500 outline-none transition-[color,background-color,box-shadow,scale] duration-200 ease-out select-none hover:text-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-400/60 active:scale-[0.96] aria-pressed:bg-white aria-pressed:text-zinc-950 aria-pressed:shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_1px_2px_rgb(0_0_0/0.1)] motion-reduce:active:scale-100 dark:text-zinc-400 dark:hover:text-zinc-100 dark:aria-pressed:bg-zinc-700 dark:aria-pressed:text-white"
-            >
-              {item.short}
-            </button>
-          ))}
-        </div>
+        <Tabs.Root value={index} onValueChange={(value, details) => choose(Number(value), details.event.timeStamp)}>
+          <Tabs.List
+            aria-label="City"
+            className="relative z-0 flex w-fit items-center rounded-full bg-zinc-100 p-1 shadow-[inset_0_1px_2px_rgb(0_0_0/0.06)] dark:bg-zinc-900 dark:shadow-[inset_0_1px_2px_rgb(0_0_0/0.5)]"
+          >
+            {cities.map((item, i) => (
+              <Tabs.Tab
+                key={item.zone}
+                value={i}
+                className="h-8 rounded-full px-3.5 text-sm font-medium whitespace-nowrap text-zinc-500 outline-none select-none transition-[color,scale] duration-200 ease-out hover:text-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-400/60 active:scale-[0.97] data-[active]:text-zinc-950 motion-reduce:active:scale-100 dark:text-zinc-400 dark:hover:text-zinc-100 dark:data-[active]:text-white"
+              >
+                {item.short}
+              </Tabs.Tab>
+            ))}
+            <Tabs.Indicator className="absolute top-(--active-tab-top) left-0 -z-10 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) rounded-full bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_1px_2px_rgb(0_0_0/0.1),0_2px_6px_-2px_rgb(0_0_0/0.08)] transition-[translate,width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none dark:bg-zinc-700 dark:shadow-[0_0_0_1px_rgb(255_255_255/0.08),inset_0_1px_0_rgb(255_255_255/0.08),0_2px_6px_-1px_rgb(0_0_0/0.5)]" />
+          </Tabs.List>
+        </Tabs.Root>
       )}
       <span className="sr-only" aria-live="polite">{announce}</span>
       <style>{`
