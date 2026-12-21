@@ -1,6 +1,7 @@
 import type { Piece, City } from "../kit";
-import { W, R, glow, car, lanes, sprite, paint } from "../kit";
+import { W, R, glow, dot, lanes, sprite, paint } from "../kit";
 
+const ambassador = sprite("/assets/timezone-sky/india/ambassador.webp");
 const panorama = sprite("/assets/timezone-sky/india/skyline.webp", 0.5, [[0.43, 1, 0]]);
 const landmarks: Piece = {
   x: 158,
@@ -28,7 +29,13 @@ export const india: City = {
   pieces: [landmarks],
   ground(p) {
     R(p.c, "#948c81", 0, 0, W, 12);
-    car(p, lanes(p.l.t, 0.017, 130), 9, 1, "#dce4ea");
+    const x = lanes(p.l.t, 0.017, 130, 80);
+    const h = paint(p, ambassador, x, 9, 32);
+    if (!h || !p.l.night) return;
+    const y = 9 - h / 2;
+    dot(p.g, `rgba(255, 236, 183, ${p.l.night})`, x + 31, y, 0.9);
+    glow(p.g, x + 32, y, 5, "255, 221, 153", p.l.night * 0.65);
+    dot(p.g, `rgba(255, 67, 45, ${p.l.night})`, x + 1, y, 0.7);
   },
   air() {},
 };

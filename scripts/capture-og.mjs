@@ -87,7 +87,7 @@ const ZOOM = { "tasteful-button": 3, "tasteful-tabs": 2.5, "waving-flag": 2.5 };
 
 // Crafts that only move when touched get a scripted touch while the video records.
 const ACTIONS = {
-  "timezone-sky": (page) => page.getByRole("button", { name: "London", exact: true }).click(),
+  "timezone-sky": (page) => page.getByRole("tab", { name: "London", exact: true }).click(),
   "tear-off-ticket": async (page) => {
     const corner = page.locator("[data-ticket-corner]");
     const box = await corner.boundingBox();
