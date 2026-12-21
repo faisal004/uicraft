@@ -67,7 +67,7 @@ export function clock(zone: string, now: Date) {
   return { hour: h + m / 60 + s / 3600, text: `${get("hour")}:${get("minute")}`, offset: get("timeZoneName") };
 }
 
-const stars = Array.from({ length: 80 }, (_, i) => [rand(i) * W, rand(i + 99) * B * 0.7, 0.5 + rand(i + 7) * 0.9, rand(i + 3) * 6]);
+const stars = Array.from({ length: 32 }, (_, i) => [rand(i) * W, rand(i + 99) * B * 0.7, 0.5 + rand(i + 7) * 0.9, rand(i + 3) * 6]);
 
 export type Layers = { main: Ctx; art: Ctx; halo: Ctx; scale: number; width: number; height: number };
 
@@ -91,8 +91,8 @@ export function render(layers: Layers, scene: Scene, now: number, date: Date, st
 
   main.setTransform(scale, 0, 0, scale, 0, 0);
   const gradient = main.createLinearGradient(0, 0, 0, B);
-  gradient.addColorStop(0, colors.top);
-  gradient.addColorStop(1, colors.bottom);
+  gradient.addColorStop(0, mix(colors.top, "#f6faff", 0.45 * l.day));
+  gradient.addColorStop(1, mix(colors.bottom, "#ffffff", 0.7 * l.day));
   R(main, gradient, 0, 0, W, H);
 
   if (night > 0.05) {
@@ -107,12 +107,12 @@ export function render(layers: Layers, scene: Scene, now: number, date: Date, st
   const day = hour >= 6 && hour <= 18;
   const arc = day ? (hour - 6) / 12 : ((hour - 18 + 24) % 24) / 12;
   const bodyX = 24 + arc * (W - 48);
-  const bodyY = B - Math.sin(Math.PI * arc) * 160 + 8;
+  const bodyY = B - Math.sin(Math.PI * arc) * 170 + 8;
   const low = 1 - Math.sin(Math.PI * arc);
 
   if (dusk > 0) glow(main, 24 + clamp((hour - 6) / 12) * (W - 48), B, 240, "255, 150, 95", dusk * 0.55);
   glow(main, bodyX, bodyY, day ? 70 : 40, day ? "255, 236, 190" : "220, 230, 255", day ? 0.55 : 0.28);
-  dot(main, day ? mix("#fff7da", "#ffad66", low) : "#f3f0e4", bodyX, bodyY, day ? 11 : 8.5);
+  dot(main, day ? mix("#fff7da", "#ffad66", low) : "#f3f0e4", bodyX, bodyY, day ? 9 : 8.5);
   if (!day) dot(main, mix(colors.top, colors.bottom, clamp(bodyY / B)), bodyX + 4, bodyY - 2.5, 7.6);
 
   for (const ctx of [art, halo]) {
@@ -151,9 +151,16 @@ export function render(layers: Layers, scene: Scene, now: number, date: Date, st
       return (1 - p) ** 3 * (h + 30);
     };
     clip(0, B);
+    // Scale the landmarks and their lights together around the right horizon.
+    const zoom = city.zone === "Europe/London" ? 1.18 : 1.3;
+    for (const ctx of [art, halo]) {
+      ctx.translate(W, B);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-W, -B);
+    }
     for (const piece of city.pieces) at(pen, piece.x, B + lift(piece.x, piece.h), () => piece.draw(pen));
     unclip();
-    clip(B, H - B);
+    clip(B - 16, H - B + 16);
     at(pen, 0, B + lift(W / 2, H - B), () => city.ground(pen));
     unclip();
     if (direction > 0) {

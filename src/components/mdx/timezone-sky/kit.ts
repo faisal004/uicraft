@@ -13,7 +13,7 @@ export type City = {
 
 export const W = 360;
 export const H = 230;
-export const B = 196;
+export const B = 218;
 export const SKY_MS = 1500;
 
 export function rand(n: number) {
@@ -345,27 +345,6 @@ export function car(p: Pen, x: number, y: number, dir: number, color: string) {
   }, dir);
 }
 
-export function bus(p: Pen, x: number, y: number, dir: number) {
-  at(p, x, y, () => {
-    const { c, g, l } = p;
-    c.fillStyle = "#d42a1f";
-    c.beginPath();
-    c.roundRect(0, -14, 28, 13, [2.5, 2.5, 0.5, 0.5]);
-    c.fill();
-    R(c, "#2d3640", 2, -12.4, 24, 3.6);
-    R(c, "#2d3640", 6, -7.2, 20, 3.4);
-    R(c, "#f0e6cc", 0, -8.3, 28, 0.6);
-    R(c, "#2d3640", 1.2, -7.2, 3.4, 6);
-    wheels(c, [5.5, 22], 2.1);
-    if (l.night > 0.05) {
-      R(g, `rgba(255, 226, 160, ${l.night * 0.9})`, 2, -12.4, 24, 3.6);
-      R(g, `rgba(255, 226, 160, ${l.night * 0.9})`, 6, -7.2, 20, 3.4);
-    }
-    headlights(p, 28, -3.5);
-    taillight(p, 0.3, -3.5);
-  }, dir);
-}
-
 export function boat(p: Pen, x: number, y: number, dir: number, hull: string, length = 32) {
   at(p, x, y, () => {
     const { c, g, l } = p;
@@ -519,14 +498,13 @@ function lightMap(img: HTMLImageElement, lit: number, skip: [number, number, num
     const block = Math.floor(x0 / 28);
     if (rand(floor * 7.31 + block * 13.7) > lit) continue;
     const warm = rand(block * 3.3 + floor * 0.7);
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        const i = (y * width + x) * 4;
-        out.data[i] = 255;
-        out.data[i + 1] = 196 + Math.round(warm * 46);
-        out.data[i + 2] = 110 + Math.round(warm * 90);
-        out.data[i + 3] = 235;
-      }
+    // Keep only the dark pixels of each window, never its bounding box.
+    for (const pixel of blob) {
+      const i = pixel * 4;
+      out.data[i] = 255;
+      out.data[i + 1] = 196 + Math.round(warm * 46);
+      out.data[i + 2] = 110 + Math.round(warm * 90);
+      out.data[i + 3] = 205;
     }
   }
   ctx.clearRect(0, 0, width, height);
@@ -563,10 +541,17 @@ export function paint(p: Pen, s: Sprite, x: number, bottom: number, w: number, d
     } else ctx.drawImage(image, x, bottom - h, w, h);
   };
   draw(c, s.img);
+  // Opaque foreground details hide light from objects behind them.
+  if (l.night > 0.02) {
+    g.save();
+    g.globalCompositeOperation = "destination-out";
+    draw(g, s.img);
+    g.restore();
+  }
   if (l.night > 0.02 && s.lights) {
     g.save();
-    g.globalAlpha = l.night * 0.35;
-    g.filter = "blur(2px)";
+    g.globalAlpha = l.night * 0.16;
+    g.filter = "blur(1px)";
     draw(g, s.lights);
     g.filter = "none";
     g.globalAlpha = l.night;
@@ -574,4 +559,35 @@ export function paint(p: Pen, s: Sprite, x: number, bottom: number, w: number, d
     g.restore();
   }
   return h;
+}
+
+// Reveal only the landmark end of each panorama. A stepped roofline and
+// trees lead into the taller buildings without slicing through a facade.
+export function skyline(city: string, width: number, offset = 0): Piece {
+  const image = sprite(`/assets/timezone-sky/${city}/skyline.webp`, 0.3);
+  return {
+    x: 210,
+    h: Math.ceil(width / 3) + 4,
+    draw(p) {
+      for (const ctx of [p.c, p.g]) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, -12, 12, 12);
+        ctx.rect(12, -22, 10, 22);
+        ctx.rect(22, -34, 14, 34);
+        ctx.rect(36, -160, W, 160);
+        ctx.clip();
+      }
+      paint(p, image, -offset, 0, width);
+      p.c.restore();
+      p.g.restore();
+      for (const [x, size] of [[-3, 0.45], [4, 0.8], [13, 0.6], [23, 0.95], [32, 0.7]]) {
+        tree(p.c, x, size, "#658050", x);
+        p.g.save();
+        p.g.globalCompositeOperation = "destination-out";
+        tree(p.g, x, size, "#658050", x);
+        p.g.restore();
+      }
+    },
+  };
 }
