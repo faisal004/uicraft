@@ -43,7 +43,7 @@ const DEFAULTS = {
   speed: 1,
   close: 620,
   morph: 1000,
-  fill: 260,
+  fill: 550,
   reveal: 1100,
   wobble: 0.6,
   round: 0.035,
@@ -149,7 +149,11 @@ void main() {
     float wob = fbm(p / (m * 0.16) + uSeed * 17.0) * uWobble * min(uReach, m * 0.35) * 0.9;
     d = max(g - uReach - wob, roundRect(p, uRectA, uCorner));
     vec3 photo = texture(uPhoto, clamp((p - uRectA.xy) / uRectA.zw, 0.0, 1.0)).rgb;
-    ink = mix(photo, uInk, uTint);
+    // The picture comes back from the middle of the subject out to its outline (and leaves edges first), over a
+    // soft band, so the silhouette comes to life rather than switching at once.
+    float depth = clamp(-g / (m * 0.1), 0.0, 1.0);
+    float life = smoothstep(0.0, 1.0, ((1.0 - uTint) * 1.5 - (1.0 - depth)) / 0.5);
+    ink = mix(uInk, photo, life);
   } else {
     // The morph: both subjects with their centres on the anchor, at matching sizes, their fields blended.
     float mid = sin(3.14159265 * uMorph);
@@ -181,8 +185,9 @@ const rgb = (hex: string) => {
 function timeline(s: Settings) {
   const morphAt = s.close;
   const fillAt = morphAt + s.morph;
-  const revealAt = fillAt + s.fill;
-  return { morphAt, fillAt, revealAt, total: revealAt + s.reveal };
+  // The frame starts opening out partway through the colour fill, so the two blend into each other.
+  const revealAt = fillAt + s.fill * 0.55;
+  return { morphAt, fillAt, revealAt, total: Math.max(fillAt + s.fill, revealAt + s.reveal) };
 }
 
 function compile(gl: WebGL2RenderingContext) {
@@ -396,7 +401,7 @@ function createMorph(host: HTMLElement, s: Settings, reserve: number, motion: nu
       anchor = [ca[0] + (cb[0] - ca[0]) * w, ca[1] + (cb[1] - ca[1]) * w];
       size = [ratio ** w, (1 / ratio) ** (1 - w)];
     } else if (move) {
-      tint = 1 - smooth(0, 1, (t - line.fillAt) / Math.max(s.fill, 1));
+      tint = 1 - glide(clamp01((t - line.fillAt) / Math.max(s.fill, 1)));
       // The rest of the photo opens out slowly with an even ease, at its own pace.
       const r = clamp01((t - line.revealAt) / Math.max(s.reveal, 1));
       reach = reachOf(rb, shots[b]) * (0.5 - 0.5 * Math.cos(Math.PI * r));
@@ -546,7 +551,7 @@ export function SilhouetteMorph({ thumbnail = false }: { thumbnail?: boolean }) 
       const timing = pane.addFolder({ title: "Timing" });
       timing.addBinding(s, "close", { label: "Close in", min: 150, max: 2000, step: 10 });
       timing.addBinding(s, "morph", { label: "Morph", min: 200, max: 3000, step: 10 });
-      timing.addBinding(s, "fill", { label: "Photo in", min: 0, max: 1000, step: 10 });
+      timing.addBinding(s, "fill", { label: "Colour fill", min: 50, max: 1500, step: 10 });
       timing.addBinding(s, "reveal", { label: "Photo reveal", min: 150, max: 4000, step: 10 });
 
       const shape = pane.addFolder({ title: "Shape" });
