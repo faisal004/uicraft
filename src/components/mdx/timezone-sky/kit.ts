@@ -451,13 +451,14 @@ export type Sprite = {
   state: "idle" | "loading" | "ready";
   ratio: number;
   lights: HTMLCanvasElement | null;
+  skip: [number, number, number][];
 };
 
-export function sprite(src: string, lit = 0): Sprite {
-  return { src, lit, img: null, state: "idle", ratio: 1, lights: null };
+export function sprite(src: string, lit = 0, skip: [number, number, number][] = []): Sprite {
+  return { src, lit, img: null, state: "idle", ratio: 1, lights: null, skip };
 }
 
-function lightMap(img: HTMLImageElement, lit: number) {
+function lightMap(img: HTMLImageElement, lit: number, skip: [number, number, number][]) {
   const width = Math.min(900, img.naturalWidth);
   const height = Math.round((width * img.naturalHeight) / img.naturalWidth);
   const canvas = document.createElement("canvas");
@@ -512,6 +513,7 @@ function lightMap(img: HTMLImageElement, lit: number) {
       }
     }
     const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    if (skip.some(([u0, u1, v0]) => x0 / width >= u0 && x1 / width <= u1 && y0 / height >= v0)) continue;
     if (bw < 2 || bh < 3 || bw > 9 || bh > 14 || blob.length < bw * bh * 0.5) continue;
     const floor = Math.floor(y0 / 9);
     const block = Math.floor(x0 / 28);
@@ -540,7 +542,7 @@ function load(s: Sprite) {
   img.onload = () => {
     s.img = img;
     s.ratio = img.naturalHeight / img.naturalWidth;
-    if (s.lit) s.lights = lightMap(img, s.lit);
+    if (s.lit) s.lights = lightMap(img, s.lit, s.skip);
     s.state = "ready";
   };
   img.src = s.src;

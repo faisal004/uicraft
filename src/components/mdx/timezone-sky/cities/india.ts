@@ -1,26 +1,103 @@
-import type { Ctx, Pen, Piece, City } from "../kit";
-import { W, B, dark, light, P, R, dot, glow, at, building, haze, birds, lamps, lanes, headlights, taillight, wheels, taxi, car, road, tree, palm, front } from "../kit";
+import type { Pen, Piece, City } from "../kit";
+import type { Ctx } from "../kit";
+import { W, B, dark, P, R, dot, glow, at, birds, water, wheels, lanes, sprite, paint } from "../kit";
 
-function rickshaw(p: Pen, x: number, y: number, dir: number) {
+const art = "/assets/timezone-sky/india";
+const mumbaiArt = sprite(`${art}/mumbai.webp`, 0.55, [[0.58, 0.94, 0.36]]);
+const tajArt = sprite(`${art}/taj-mahal.webp`);
+
+const mumbai = { x: 150, w: 214 };
+const taj = { x: -8, w: 196 };
+
+const mumbaiPiece: Piece = {
+  x: mumbai.x,
+  h: 92,
+  draw(p) {
+    const { g, l } = p;
+    const h = paint(p, mumbaiArt, 0, 0, mumbai.w);
+    if (!h || l.night < 0.05) return;
+    glow(g, 0.36 * mumbai.w, -h * 0.84, 9, "255, 170, 90", l.night * 0.35);
+    const gx0 = 0.594 * mumbai.w;
+    const gx1 = 0.926 * mumbai.w;
+    const wash = g.createLinearGradient(0, 0, 0, -h * 0.64);
+    wash.addColorStop(0, `rgba(255, 190, 110, ${l.night * 0.42})`);
+    wash.addColorStop(1, "rgba(255, 190, 110, 0)");
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    R(g, wash, gx0, -h * 0.64, gx1 - gx0, h * 0.64);
+    g.restore();
+  },
+};
+
+const tajPiece: Piece = {
+  x: taj.x,
+  h: 130,
+  draw(p) {
+    const { c, g, l } = p;
+    const h = paint(p, tajArt, 0, 0, taj.w);
+    if (!h) return;
+    if (l.dusk > 0.02) {
+      c.save();
+      c.globalCompositeOperation = "source-atop";
+      R(c, `rgba(255, 150, 110, ${l.dusk * 0.25})`, 0, -h, taj.w, h);
+      c.restore();
+    }
+    if (l.night > 0.05 && tajArt.img) {
+      g.save();
+      g.globalAlpha = l.night * 0.5;
+      g.drawImage(tajArt.img, 0, -h, taj.w, h);
+      g.restore();
+      for (let x = 0.1; x <= 0.9; x += 0.04) {
+        dot(g, `rgba(255, 206, 130, ${l.night * (0.75 + 0.25 * Math.sin(l.t * 0.004 + x * 50))})`, x * taj.w, -h * 0.262, 0.45);
+      }
+    }
+  },
+};
+
+function lamps(g: Ctx, night: number) {
+  if (night < 0.05) return;
+  const beam = g.createLinearGradient(18.4, 0, 30, 0);
+  beam.addColorStop(0, `rgba(255, 236, 190, ${night * 0.45})`);
+  beam.addColorStop(1, "rgba(255, 236, 190, 0)");
+  P(g, beam, [18.4, -3.6, 30, -5, 30, -1.4, 18.4, -2.6]);
+  dot(g, `rgba(255, 245, 220, ${night})`, 18.2, -3.1, 0.55);
+  R(g, `rgba(255, 50, 40, ${night * 0.9})`, 0, -3.6, 0.6, 1);
+}
+
+function kaaliPeeli(p: Pen, x: number, y: number, dir: number) {
   at(p, x, y, () => {
     const { c } = p;
-    c.fillStyle = "#f4c51b";
-    c.beginPath();
-    c.moveTo(1, -6.5);
-    c.quadraticCurveTo(2, -10.5, 8, -10.5);
-    c.lineTo(13.5, -10.5);
-    c.lineTo(14.6, -4.5);
-    c.lineTo(14, -1.2);
-    c.lineTo(1, -1.2);
-    c.closePath();
-    c.fill();
-    R(c, "#2a7a3e", 1, -5.2, 13.6, 4);
-    P(c, "#34404c", [5.5, -9.6, 12.8, -9.6, 13.6, -5.6, 5.5, -5.6]);
-    R(c, "#1f1f1f", 0.5, -10.8, 13.6, 0.7);
-    wheels(c, [3.5, 12.8], 1.5);
-    headlights(p, 14.6, -3.5);
-    taillight(p, 0.8, -3.5);
+    P(c, "#17181a", [0, -1, 0, -4, 3, -4.6, 15, -4.6, 18, -4, 18.4, -1]);
+    P(c, "#f6c419", [3.6, -4.6, 5, -8.2, 13, -8.2, 14.6, -4.6]);
+    P(c, "#3d4d5c", [5.4, -7.6, 8.8, -7.6, 8.8, -5, 4.6, -5]);
+    P(c, "#3d4d5c", [9.6, -7.6, 12.6, -7.6, 13.8, -5, 9.6, -5]);
+    R(c, "#9aa0a6", 0, -2, 18.4, 0.5);
+    R(c, "#2a2a2a", 6, -9.2, 6, 0.6);
+    R(c, "#2a2a2a", 6.6, -8.8, 0.4, 0.6);
+    R(c, "#2a2a2a", 11, -8.8, 0.4, 0.6);
+    dot(c, "#f2efe2", 17.8, -3.2, 0.7);
+    wheels(c, [4, 14.4], 1.7);
+    lamps(p.g, p.l.night);
   }, dir);
+}
+
+function boat(p: Pen, x: number, y: number, seed: number) {
+  at(p, x, y + Math.sin(p.l.t * 0.002 + seed) * 0.6, () => {
+    const { c, g, l } = p;
+    const stripes = ["#2f6fd1", "#e2483d", "#f5c02a", "#2e9a57"];
+    P(c, stripes[seed % 4], [0, -4, 22, -4, 19, 0.6, 2.5, 0.6]);
+    R(c, stripes[(seed + 1) % 4], 1, -3, 20.6, 1);
+    R(c, stripes[(seed + 2) % 4], 1.8, -1.6, 19, 0.9);
+    R(c, "#e9dcc0", 7, -7.5, 7, 3.5);
+    R(c, "#6b4a2b", 7, -8.2, 7.6, 0.8);
+    R(c, "#5a3e26", 16, -15, 0.5, 11);
+    P(c, stripes[(seed + 3) % 4], [16.5, -15, 20, -13.8, 16.5, -12.6]);
+    P(c, stripes[(seed + 1) % 4], [16.5, -12, 19, -11.2, 16.5, -10.4]);
+    if (l.night > 0.05) {
+      dot(g, `rgba(255, 210, 130, ${l.night})`, 10.5, -5.8, 0.8);
+      glow(g, 10.5, -5.8, 7, "255, 190, 110", l.night * 0.5);
+    }
+  });
 }
 
 function kite(p: Pen, x: number, y: number, color: string, seed: number) {
@@ -41,164 +118,52 @@ function kite(p: Pen, x: number, y: number, color: string, seed: number) {
   c.restore();
 }
 
-function domePath(ctx: Ctx) {
-  ctx.beginPath();
-  ctx.moveTo(22, -70);
-  ctx.bezierCurveTo(14, -86, 22, -106, 37, -112);
-  ctx.bezierCurveTo(52, -106, 60, -86, 52, -70);
-  ctx.closePath();
-}
-
-function arch(c: Ctx, color: string, x: number, bottom: number, w: number, top: number) {
-  c.fillStyle = color;
-  c.beginPath();
-  c.moveTo(x, bottom);
-  c.lineTo(x, top + w * 0.6);
-  c.quadraticCurveTo(x + w / 2, top - w * 0.3, x + w, top + w * 0.6);
-  c.lineTo(x + w, bottom);
-  c.closePath();
-  c.fill();
-}
-
-const taj: Piece = {
-  x: 150,
-  h: 132,
-  draw(p) {
-    const { c, g, l } = p;
-    const marble = "#f3efe6";
-    const shade = "#d8d1c3";
-    R(c, "#c9b79a", -14, -6, 102, 6);
-    R(c, marble, 4, -52, 66, 46);
-    R(c, shade, 60, -52, 10, 46);
-    R(c, marble, 25, -62, 24, 56);
-    arch(c, "#c4b9a5", 29, -6, 16, -50);
-    arch(c, "#8f8270", 31.5, -6, 11, -46);
-    for (const sx of [8, 54]) for (const sy of [-20, -40]) arch(c, "#c4b9a5", sx, sy + 13, 10, sy);
-    R(c, marble, 22, -70, 30, 8);
-    const dome = c.createLinearGradient(18, 0, 56, 0);
-    dome.addColorStop(0, "#ffffff");
-    dome.addColorStop(1, "#d6cebd");
-    domePath(c);
-    c.fillStyle = dome;
-    c.fill();
-    R(c, "#c9a24a", 36.4, -124, 1.2, 12);
-    dot(c, "#c9a24a", 37, -116, 1.3);
-    for (const sx of [12, 62]) {
-      R(c, marble, sx - 4, -64, 8, 12);
-      c.fillStyle = marble;
-      c.beginPath();
-      c.ellipse(sx, -64, 5, 6, 0, Math.PI, 0);
-      c.fill();
-      R(c, "#c9a24a", sx - 0.3, -74, 0.6, 4);
-    }
-    for (const mx of [-10, 84]) {
-      R(c, marble, mx - 2.4, -84, 4.8, 78);
-      R(c, shade, mx + 0.8, -84, 1.6, 78);
-      for (const y of [-30, -54, -78]) R(c, "#d2cab9", mx - 3.4, y, 6.8, 1.4);
-      c.fillStyle = marble;
-      c.beginPath();
-      c.ellipse(mx, -86, 3.6, 4, 0, Math.PI, 0);
-      c.fill();
-      R(c, "#c9a24a", mx - 0.3, -94, 0.6, 4);
-    }
+function promenade(p: Pen) {
+  const { c, g, l } = p;
+  R(c, "#cdb48c", 0, 0, W, 2.5);
+  R(c, "#36383d", 0, 2.5, W, 12);
+  R(c, "#26282c", 0, 2.5, W, 0.6);
+  for (let x = 4; x < W; x += 14) R(c, "#efe7d2", x, 8.2, 6, 0.5);
+  R(c, "#d8d2c4", 0, 14.5, W, 1.6);
+  for (let x = 2; x < W; x += 4) R(c, "#bdb6a6", x, 15, 2.4, 0.8);
+  for (const x of [30, 90, 150, 210, 270, 330]) {
+    R(c, "#2a2c30", x, 14.5 - 11, 0.7, 11);
+    R(c, "#2a2c30", x - 1.5, 3.5, 3.6, 0.6);
     if (l.night > 0.05) {
-      glow(g, 37, -60, 80, "255, 220, 170", l.night * 0.28);
-      domePath(g);
-      g.fillStyle = `rgba(255, 236, 210, ${l.night * 0.35})`;
-      g.fill();
+      dot(g, `rgba(255, 214, 140, ${l.night})`, x + 0.3, 3.8, 0.9);
+      glow(g, x + 0.3, 6, 12, "255, 196, 110", l.night * 0.45);
     }
-  },
-};
-
-const gateway: Piece = {
-  x: 18,
-  h: 76,
-  draw(p) {
-    const { c, g, l } = p;
-    const basalt = "#d8b98c";
-    const shade = "#b8976a";
-    R(c, basalt, 0, -52, 62, 52);
-    R(c, shade, 54, -52, 8, 52);
-    arch(c, "#5a4636", 22, 0, 18, -40);
-    for (const sx of [5, 47]) arch(c, "#6b5442", sx, -6, 10, -26);
-    R(c, dark(basalt, 0.15), 0, -40, 62, 1);
-    for (let i = 0; i < 12; i++) R(c, dark(basalt, 0.1), 2 + i * 5, -50, 2.4, 8);
-    for (const tx of [0, 50]) {
-      R(c, basalt, tx, -66, 12, 14);
-      R(c, shade, tx + 9, -66, 3, 14);
-      c.fillStyle = basalt;
-      c.beginPath();
-      c.ellipse(tx + 6, -66, 6, 7, 0, Math.PI, 0);
-      c.fill();
-      R(c, shade, tx + 5.6, -76, 0.8, 4);
-    }
-    for (let i = 0; i < 5; i++) {
-      c.fillStyle = basalt;
-      c.beginPath();
-      c.ellipse(15 + i * 8, -52, 3, 3.6, 0, Math.PI, 0);
-      c.fill();
-    }
-    if (l.night > 0.05) glow(g, 31, -36, 50, "255, 200, 130", l.night * 0.35);
-  },
-};
-
-const indiaGate: Piece = {
-  x: 296,
-  h: 70,
-  draw(p) {
-    const { c, g, l } = p;
-    const stone = "#c99a6b";
-    R(c, stone, 0, -58, 34, 58);
-    R(c, dark(stone, 0.15), 28, -58, 6, 58);
-    arch(c, "#4e3b2e", 10, 0, 14, -40);
-    R(c, light(stone, 0.1), -1, -48, 36, 2);
-    R(c, light(stone, 0.1), 3, -64, 28, 6);
-    c.fillStyle = stone;
-    c.beginPath();
-    c.ellipse(17, -64, 7, 5, 0, Math.PI, 0);
-    c.fill();
-    if (l.night > 0.05) glow(g, 17, -30, 36, "255, 190, 120", l.night * 0.4);
-  },
-};
+  }
+}
 
 export const india: City = {
   name: "India",
   short: "India",
   zone: "Asia/Kolkata",
-  pieces: [
-    haze(41, "#d6c9b5", 18, 50),
-    gateway,
-    building(84, 22, 48, "#e0c9a3", "#5a4d3f", 41, "ac"),
-    building(104, 20, 64, "#d9b48a", "#5a4d3f", 42),
-    taj,
-    building(258, 22, 58, "#e3cfae", "#5a4d3f", 43, "water"),
-    building(278, 18, 44, "#cf9f78", "#5a4d3f", 44),
-    indiaGate,
-    building(332, 28, 52, "#dcc3a0", "#5a4d3f", 45, "ac"),
-    front((c) => [6, 96, 132, 248, 288, 352].forEach((x, i) => (i % 2 ? palm(c, x, 0.85, i * 5) : tree(c, x, 1, "#4f7f3a", i * 11)))),
-  ],
+  pieces: [mumbaiPiece, tajPiece],
   ground(p) {
-    const { l } = p;
-    R(p.c, "#c9b28c", 0, 0, W, 4);
-    road(p, 4, 30, "#efe7d2");
-    lamps(p, [60, 180, 300], 2, 14);
-    rickshaw(p, W - lanes(l.t, 0.03, 0), 16, -1);
-    rickshaw(p, W - lanes(l.t, 0.03, 160), 16, -1);
-    car(p, W - lanes(l.t, 0.03, 80), 16, -1, "#e9e6df");
-    rickshaw(p, lanes(l.t, 0.04, 60), 30, 1);
-    taxi(p, lanes(l.t, 0.04, 200), 30, 1, "#2b2b2b");
-    rickshaw(p, lanes(l.t, 0.04, 300), 30, 1);
+    const { c, l } = p;
+    water(p, 16, "#5f8fa4", "#2f566b", 41);
+    const sway = (y: number) => Math.sin(l.t * 0.003 + y * 0.8) * 1.2;
+    for (let y = 18; y < 34; y += 2) R(c, "rgba(240, 230, 210, 0.14)", 60 + sway(y), y, 60 * (1 - (y - 16) / 26), 1.3);
+    promenade(p);
+    kaaliPeeli(p, W - lanes(l.t, 0.03, 0), 7.5, -1);
+    kaaliPeeli(p, W - lanes(l.t, 0.03, 170), 7.5, -1);
+    kaaliPeeli(p, lanes(l.t, 0.04, 60), 13, 1);
+    kaaliPeeli(p, lanes(l.t, 0.04, 230), 13, 1);
+    boat(p, ((l.t * 0.004 + 80) % 440) - 40, 27, 1);
+    boat(p, W + 20 - (((l.t * 0.003 + 260) % 440) - 20), 31, 2);
   },
   air(p) {
     const { c, l } = p;
     if (l.day > 0.2) {
       const before = c.globalAlpha;
       c.globalAlpha = before * l.day;
-      kite(p, 70, 52, "#e2483d", 1);
-      kite(p, 236, 38, "#f5a623", 2);
-      kite(p, 318, 62, "#7b3fb5", 3);
+      kite(p, 214, 44, "#e2483d", 1);
+      kite(p, 268, 30, "#f5a623", 2);
+      kite(p, 334, 54, "#7b3fb5", 3);
       c.globalAlpha = before;
     }
-    birds(p, "#3b352f", 30, 6, 0.016, 5);
+    birds(p, "#3b352f", 34, 6, 0.016, 5);
   },
 };
