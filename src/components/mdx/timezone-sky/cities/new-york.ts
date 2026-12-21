@@ -1,139 +1,161 @@
-import type { Piece, City } from "../kit";
-import { W, rand, P, R, dot, glow, windows, beacon, slab, building, glassTower, haze, birds, lamps, lanes, taxi, car, road } from "../kit";
+import type { Pen, Piece, City } from "../kit";
+import { B, P, R, dot, glow, at, birds, water, dark, light, sprite, paint } from "../kit";
 
-const empire: Piece = {
-  x: 72,
-  h: 178,
+const art = "/assets/timezone-sky/new-york";
+const skyline = sprite(`${art}/manhattan.webp`, 0.5);
+const bridgeArt = sprite(`${art}/brooklyn-bridge.webp`);
+const libertyArt = sprite(`${art}/liberty.webp`);
+const taxiArt = sprite(`${art}/taxi.webp`);
+const ferryArt = sprite(`${art}/ferry.webp`, 0.9);
+
+const city = { x: -10, w: 380 };
+const span = { x: 0, w: 360, deck: 0.65, towers: [0.21, 0.79] };
+const statue = { x: -4, w: 68 };
+
+const manhattan: Piece = {
+  x: city.x,
+  h: 130,
   draw(p) {
-    const { c, g, l } = p;
-    const stone = "#d2c8b6";
-    const tiers: [number, number, number][] = [[0, 44, 62], [4, 36, 100], [9, 26, 126], [13, 18, 138], [16, 12, 146]];
-    tiers.forEach(([x, w, h], i) => {
-      const side = slab(c, x, w, h, stone);
-      const below = i ? tiers[i - 1][2] : 0;
-      windows(p, x + 1.2, -h + 3, w - side - 2, h - below - 4, { cw: 1.1, ch: 2.4, gx: 1.6, gy: 1.6, glass: "#6f7480", seed: 40 + i });
-    });
-    R(c, "#bfb6a6", 19.5, -160, 5, 14);
-    R(c, "#9fa4ab", 21.4, -178, 1.2, 18);
-    if (l.night > 0.05) {
-      const hue = Math.floor(l.t / 4000) % 3;
-      const rgb = ["120, 180, 255", "255, 255, 255", "255, 130, 160"][hue];
-      R(g, `rgba(${rgb}, ${l.night * 0.55})`, 13, -146, 18, 8);
-      R(g, `rgba(${rgb}, ${l.night * 0.7})`, 16, -154, 12, 8);
-      R(g, `rgba(${rgb}, ${l.night * 0.85})`, 19.5, -160, 5, 14);
-      glow(g, 22, -152, 24, rgb, l.night * 0.25);
+    const { g, l } = p;
+    const h = paint(p, skyline, 0, 0, city.w);
+    if (!h || l.night < 0.05) return;
+    const hue = Math.floor(l.t / 4000) % 3;
+    const rgb = ["120, 180, 255", "255, 255, 255", "255, 130, 160"][hue];
+    const ex = 0.485 * city.w;
+    glow(g, ex, -h + 0.2 * h, 16, rgb, l.night * 0.6);
+    R(g, `rgba(${rgb}, ${l.night * 0.55})`, ex - 2.2, -h + 0.16 * h, 4.4, 0.09 * h);
+    const cx = 0.735 * city.w;
+    glow(g, cx, -h + 0.38 * h, 12, "255, 240, 210", l.night * 0.45);
+    for (const [u, v] of [[0.17, 0.06], [0.485, 0.02]]) {
+      const on = Math.sin(l.t * 0.004 + u * 40) > 0.5;
+      dot(g, `rgba(255, 70, 60, ${l.night * (on ? 1 : 0.25)})`, u * city.w, -h + v * h, 0.9);
     }
-    beacon(p, 22, -178);
   },
 };
 
-const chrysler: Piece = {
-  x: 138,
-  h: 168,
-  draw(p) {
-    const { c, g, l } = p;
-    const steel = "#bfc4cb";
-    const side = slab(c, 0, 26, 98, steel);
-    windows(p, 1.2, -95, 26 - side - 2, 92, { cw: 1.4, ch: 2.4, gx: 1.4, gy: 1.8, glass: "#5f6670", seed: 61 });
-    slab(c, 3, 20, 108, steel);
-    for (let k = 0; k < 5; k++) {
-      c.fillStyle = k % 2 ? "#e6eaee" : "#a3a9b1";
-      c.beginPath();
-      c.ellipse(13, -108 - k * 6.5, 10 - k * 2, 10, 0, Math.PI, 0);
-      c.fill();
-      for (let j = -1; j <= 1; j++) {
-        const tri = [13 + j * (6 - k) - 0.8, -112 - k * 6.5, 13 + j * (6 - k), -115 - k * 6.5, 13 + j * (6 - k) + 0.8, -112 - k * 6.5];
-        P(c, "#2f3540", tri);
-        if (l.night > 0.05) P(g, `rgba(255, 240, 210, ${l.night})`, tri);
-      }
+function traffic(p: Pen, deckY: number) {
+  const { l } = p;
+  const cars: [number, number, number][] = [[1, 0.024, 0], [1, 0.024, 150], [-1, 0.03, 60], [-1, 0.03, 230], [1, 0.024, 290]];
+  for (const [dir, speed, offset] of cars) {
+    const run = ((l.t * speed + offset) % 400) - 20;
+    const x = dir > 0 ? run : span.w - run;
+    const w = 10;
+    const h = paint(p, taxiArt, x - w / 2, deckY + (dir > 0 ? 0.4 : -0.2), w, dir);
+    if (h && l.night > 0.05) {
+      const front = dir > 0 ? x + w / 2 : x - w / 2;
+      const beam = p.g.createLinearGradient(front, 0, front + dir * 20, 0);
+      beam.addColorStop(0, `rgba(255, 238, 190, ${0.5 * l.night})`);
+      beam.addColorStop(1, "rgba(255, 238, 190, 0)");
+      P(p.g, beam, [front, deckY - 1.6, front + dir * 20, deckY - 3.6, front + dir * 20, deckY + 0.8]);
+      dot(p.g, `rgba(255, 60, 50, ${l.night})`, dir > 0 ? x - w / 2 : x + w / 2, deckY - 1.4, 0.6);
     }
-    P(c, "#d9dde2", [11.6, -140, 14.4, -140, 13, -168]);
-    if (l.night > 0.05) glow(g, 13, -125, 22, "255, 240, 210", l.night * 0.3);
-  },
-};
+  }
+}
 
-const oneWtc: Piece = {
-  x: 196,
-  h: 190,
+const bridge: Piece = {
+  x: span.x,
+  h: 52,
   draw(p) {
-    const { c, g, l } = p;
-    R(c, "#8fa6bf", 0, -30, 30, 30);
-    windows(p, 1, -28, 28, 26, { cw: 1.2, ch: 2.6, gx: 1.2, gy: 1.6, glass: "#5d7088", seed: 71 });
-    P(c, "#a9c0d8", [0, -30, 11, -166, 15, -98, 15, -30]);
-    P(c, "#7893b0", [15, -30, 15, -98, 19, -166, 30, -30]);
-    P(c, "#93acc6", [11, -166, 19, -166, 15, -98]);
-    c.fillStyle = "rgba(255, 255, 255, 0.12)";
-    for (let y = -160; y < -32; y += 3.6) c.fillRect(0, y, 30, 0.4);
-    R(c, "#c7ccd2", 14.6, -190, 0.8, 24);
+    const { g, l } = p;
+    const h = paint(p, bridgeArt, 0, 0, span.w);
+    if (!h) return;
+    const deckY = -h + span.deck * h;
+    traffic(p, deckY);
     if (l.night > 0.05) {
-      for (let r = 0; r < 34; r++) {
-        if (rand(r + 900) > 0.4) continue;
-        const y = -36 - r * 3.6;
-        const inset = ((-y - 30) / 136) * 11;
-        g.fillStyle = `rgba(255, 236, 190, ${l.night * 0.8})`;
-        g.fillRect(inset + 1, y, 28 - inset * 2, 1.6);
+      for (let x = 6; x < span.w; x += 9) {
+        dot(g, `rgba(255, 236, 200, ${l.night * (0.6 + 0.4 * Math.sin(l.t * 0.003 + x))})`, x, deckY - 0.6, 0.55);
       }
+      for (const u of span.towers) glow(g, u * span.w, -h * 0.5, 22, "255, 214, 160", l.night * 0.4);
     }
-    beacon(p, 15, -190);
   },
 };
 
 const liberty: Piece = {
-  x: 4,
-  h: 80,
+  x: statue.x,
+  h: 100,
   draw(p) {
-    const { c, g, l } = p;
-    P(c, "#9c8f7a", [-2, 0, 22, 0, 20, -6, 0, -6]);
-    P(c, "#c8b79b", [2, -6, 18, -6, 16, -24, 4, -24]);
-    R(c, "#b3a386", 5, -30, 10, 6);
-    const green = "#6fa695";
-    const shade = "#4f8576";
-    P(c, green, [5.5, -30, 14.5, -30, 12.4, -50, 10.2, -58, 7.6, -50]);
-    P(c, shade, [10.2, -30, 14.5, -30, 12.4, -50, 10.2, -58]);
-    dot(c, green, 10, -60, 2.3);
-    for (let k = -2; k <= 2; k++) R(c, green, 10 + k * 1.1 - 0.25, -64.5, 0.5, 2.6);
-    P(c, green, [10.8, -52, 12.6, -53, 14, -71, 12.6, -71]);
-    R(c, "#d8a43c", 12.4, -74, 2, 3);
-    P(c, "#f5b83d", [12.1, -74, 14.7, -74, 13.4, -79]);
-    R(c, shade, 5.6, -50, 2.6, 6);
-    glow(g, 13.4, -76, 9, "255, 190, 80", 0.25 + l.night * 0.6);
+    const { g, l } = p;
+    const h = paint(p, libertyArt, 0, 0, statue.w);
+    if (!h) return;
+    const tx = 0.35 * statue.w;
+    const ty = -h + 0.025 * h;
+    glow(g, tx, ty, 8 + Math.sin(l.t * 0.02), "255, 190, 80", 0.3 + l.night * 0.65);
+    if (l.night > 0.05) glow(g, statue.w / 2, -h * 0.45, 40, "190, 255, 225", l.night * 0.2);
   },
 };
+
+function harbour(p: Pen) {
+  const { c, l } = p;
+  water(p, 0, "#6a90a8", "#2f4d66", 5);
+  const sway = (y: number) => Math.sin(l.t * 0.003 + y * 0.8) * 1.2;
+  const reflections: [number, number, string][] = [
+    [span.x + span.towers[0] * span.w - 7, 14, "rgba(110, 90, 70, 0.22)"],
+    [span.x + span.towers[1] * span.w - 7, 14, "rgba(110, 90, 70, 0.22)"],
+    [statue.x + statue.w * 0.3, statue.w * 0.4, "rgba(80, 140, 120, 0.2)"],
+    [170, 14, "rgba(200, 180, 150, 0.12)"],
+  ];
+  for (const [x, w, color] of reflections) {
+    for (let y = 1; y < 30; y += 2) R(c, color, x + sway(y), y, w * (1 - y / 40), 1.4);
+  }
+  R(c, "rgba(255, 255, 255, 0.35)", 0, 0, 400, 0.6);
+}
+
+function ferry(p: Pen) {
+  const { c, l } = p;
+  const x = ((l.t * 0.006 + 40) % 460) - 60;
+  const w = 48;
+  c.strokeStyle = "rgba(255, 255, 255, 0.5)";
+  c.lineWidth = 0.5;
+  c.beginPath();
+  c.moveTo(x, 25);
+  c.lineTo(x - 18, 24.2);
+  c.moveTo(x, 26);
+  c.lineTo(x - 13, 27.4);
+  c.stroke();
+  const h = paint(p, ferryArt, x, 26, w);
+  if (h && l.night > 0.05) glow(p.g, x + w / 2, 30, 24, "255, 190, 110", l.night * 0.3);
+}
+
+function tug(p: Pen) {
+  const x = 380 - (((p.l.t * 0.01 + 200) % 440) - 20);
+  at(p, x, 15, () => {
+    const { c, g, l } = p;
+    P(c, "#b8322b", [0, -3, 14, -3, 12.5, 0.6, 1.5, 0.6]);
+    R(c, dark("#b8322b", 0.5), 0, -0.4, 14, 1);
+    R(c, "#f2efe8", 4, -6.5, 6, 3.5);
+    R(c, light("#2f3a46", 0.1), 4.6, -6, 4.8, 1.2);
+    R(c, "#1f2226", 7.5, -9, 1.6, 2.5);
+    if (l.night > 0.05) dot(g, `rgba(120, 255, 140, ${l.night})`, 13, -4, 0.6);
+  }, -1);
+}
+
+function plane(p: Pen) {
+  const { c, g, l } = p;
+  const x = ((l.t * 0.012) % 900) - 120;
+  if (x < -20 || x > 380) return;
+  const y = 30 - x * 0.03;
+  R(c, "#e9edf1", x, y, 9, 1.4);
+  P(c, "#cfd6dd", [x + 3, y + 0.6, x + 6, y + 0.6, x + 4, y + 3.2]);
+  P(c, "#cfd6dd", [x, y, x + 1.6, y, x, y - 2.4]);
+  if (l.night > 0.05) {
+    const on = Math.sin(l.t * 0.01) > 0.6;
+    dot(g, `rgba(255, 60, 60, ${l.night * (on ? 1 : 0.2)})`, x + 4, y + 3, 0.8);
+    dot(g, `rgba(255, 255, 255, ${l.night * (on ? 0.2 : 1)})`, x + 9, y + 0.7, 0.7);
+  }
+}
 
 export const newYork: City = {
   name: "New York",
   short: "NYC",
   zone: "America/New_York",
-  pieces: [
-    haze(5, "#b9c5d4", 30, 96),
-    liberty,
-    building(28, 22, 54, "#9c5a45", "#3f3a3a", 1, "water"),
-    glassTower(48, 22, 118, "#7fa3c4", 2),
-    empire,
-    building(116, 24, 70, "#b56a4f", "#3f3a3a", 3, "water"),
-    chrysler,
-    building(166, 28, 86, "#cdbfa8", "#4a4d55", 4, "ac"),
-    oneWtc,
-    building(228, 24, 62, "#8f4f3e", "#3a3434", 5, "water"),
-    glassTower(250, 18, 140, "#93a9bd", 6, "antenna"),
-    building(270, 30, 96, "#d3c7b2", "#4a4d55", 7, "antenna"),
-    building(300, 24, 58, "#a65d47", "#3f3a3a", 8, "water"),
-    glassTower(322, 20, 110, "#6f93b5", 9),
-    building(340, 24, 74, "#c2b39c", "#4a4d55", 10, "ac"),
-  ],
+  pieces: [manhattan, bridge, liberty],
   ground(p) {
-    const { c, l } = p;
-    R(c, "#a8a39a", 0, 0, W, 4);
-    road(p, 4, 30);
-    lamps(p, [46, 136, 226, 316], 2, 15);
-    taxi(p, W - lanes(l.t, 0.03, 0), 15, -1);
-    taxi(p, W - lanes(l.t, 0.03, 200), 15, -1);
-    car(p, W - lanes(l.t, 0.03, 110), 15, -1, "#3b5b8c");
-    taxi(p, lanes(l.t, 0.042, 40), 30, 1);
-    taxi(p, lanes(l.t, 0.042, 250), 30, 1);
-    car(p, lanes(l.t, 0.042, 150), 30, 1, "#8c8f96");
+    harbour(p);
+    tug(p);
+    ferry(p);
   },
   air(p) {
-    birds(p, "#2e333d", 46, 7, 0.018, 1);
+    plane(p);
+    birds(p, "#2e333d", B - 150, 7, 0.018, 1);
   },
 };

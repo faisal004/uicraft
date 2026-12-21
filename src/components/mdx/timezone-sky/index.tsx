@@ -5,6 +5,12 @@ import { W } from "./kit";
 import { cities } from "./cities";
 import { clock, period, render, type Layers, type Scene } from "./engine";
 
+function shifted(zone: string, real: Date, forced: number | null) {
+  if (forced === null) return real;
+  const gap = (((forced - clock(zone, real).hour) % 24) + 24) % 24;
+  return new Date(real.getTime() + gap * 3600000);
+}
+
 export function TimezoneSky({ thumbnail = false }: { thumbnail?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const redraw = useRef(() => {});
@@ -12,6 +18,15 @@ export function TimezoneSky({ thumbnail = false }: { thumbnail?: boolean }) {
   const [index, setIndex] = useState(0);
   const [now, setNow] = useState<Date | null>(null);
   const [announce, setAnnounce] = useState("");
+  const forced = useRef<number | null>(null);
+  const [preview, setPreview] = useState<number | null>(null);
+
+  useEffect(() => {
+    const value = new URLSearchParams(window.location.search).get("hour");
+    const hour = value === null ? NaN : Number(value);
+    forced.current = Number.isFinite(hour) ? ((hour % 24) + 24) % 24 : null;
+    setPreview(forced.current);
+  }, []);
 
   useEffect(() => {
     const tick = () => setNow(new Date());
@@ -46,7 +61,7 @@ export function TimezoneSky({ thumbnail = false }: { thumbnail?: boolean }) {
     };
 
     const loop = (time: number) => {
-      if (layers.width > 0) render(layers, scene.current, time, new Date(), thumbnail || motion.matches);
+      if (layers.width > 0) render(layers, scene.current, time, shifted(cities[scene.current.city].zone, new Date(), forced.current), thumbnail || motion.matches);
       if (visible && !thumbnail && !motion.matches) frame = requestAnimationFrame(loop);
     };
 
@@ -86,12 +101,12 @@ export function TimezoneSky({ thumbnail = false }: { thumbnail?: boolean }) {
     scene.current = { city: next, prev: current.city, start: at, from: current.hour, hour: current.hour };
     redraw.current();
     setIndex(next);
-    const time = clock(cities[next].zone, new Date());
+    const time = clock(cities[next].zone, shifted(cities[next].zone, new Date(), forced.current));
     setAnnounce(`${cities[next].name}, ${time.text}, ${period(time.hour).toLowerCase()}`);
   }
 
   const city = cities[index];
-  const time = now ? clock(city.zone, now) : null;
+  const time = now ? clock(city.zone, shifted(city.zone, now, preview)) : null;
 
   return (
     <div className="flex flex-col items-center gap-6">

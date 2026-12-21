@@ -443,3 +443,133 @@ export function palm(c: Ctx, x: number, s: number, seed: number) {
 export function front(draw: (c: Ctx) => void): Piece {
   return { x: W / 2, h: 40, draw: (p) => draw(p.c) };
 }
+
+export type Sprite = {
+  src: string;
+  lit: number;
+  img: HTMLImageElement | null;
+  state: "idle" | "loading" | "ready";
+  ratio: number;
+  lights: HTMLCanvasElement | null;
+};
+
+export function sprite(src: string, lit = 0): Sprite {
+  return { src, lit, img: null, state: "idle", ratio: 1, lights: null };
+}
+
+function lightMap(img: HTMLImageElement, lit: number) {
+  const width = Math.min(900, img.naturalWidth);
+  const height = Math.round((width * img.naturalHeight) / img.naturalWidth);
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(img, 0, 0, width, height);
+  const source = ctx.getImageData(0, 0, width, height);
+  const { data } = source;
+  const lum = new Float32Array(width * height);
+  for (let i = 0; i < lum.length; i++) lum[i] = data[i * 4] * 0.3 + data[i * 4 + 1] * 0.59 + data[i * 4 + 2] * 0.11;
+  const sum = new Float32Array((width + 1) * (height + 1));
+  for (let y = 0; y < height; y++) {
+    let row = 0;
+    for (let x = 0; x < width; x++) {
+      row += lum[y * width + x];
+      sum[(y + 1) * (width + 1) + x + 1] = sum[y * (width + 1) + x + 1] + row;
+    }
+  }
+  const r = 4;
+  const area = (2 * r + 1) ** 2;
+  const mask = new Uint8Array(width * height);
+  for (let y = r; y < height - r; y++) {
+    for (let x = r; x < width - r; x++) {
+      const i = y * width + x;
+      if (data[i * 4 + 3] < 250) continue;
+      if (data[i * 4 + 2] > data[i * 4] + 12) continue;
+      const box = sum[(y + r + 1) * (width + 1) + x + r + 1] - sum[(y - r) * (width + 1) + x + r + 1] - sum[(y + r + 1) * (width + 1) + x - r] + sum[(y - r) * (width + 1) + x - r];
+      if (box / area - lum[i] > 22 && lum[i] < 140) mask[i] = 1;
+    }
+  }
+  const out = ctx.createImageData(width, height);
+  const stack: number[] = [];
+  const blob: number[] = [];
+  for (let start = 0; start < mask.length; start++) {
+    if (mask[start] !== 1) continue;
+    blob.length = 0;
+    stack.push(start);
+    mask[start] = 2;
+    let x0 = width, y0 = height, x1 = 0, y1 = 0;
+    while (stack.length) {
+      const i = stack.pop()!;
+      blob.push(i);
+      const x = i % width, y = (i / width) | 0;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      for (const n of [i - 1, i + 1, i - width, i + width]) {
+        if (mask[n] === 1) {
+          mask[n] = 2;
+          stack.push(n);
+        }
+      }
+    }
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    if (bw < 2 || bh < 3 || bw > 9 || bh > 14 || blob.length < bw * bh * 0.5) continue;
+    const floor = Math.floor(y0 / 9);
+    const block = Math.floor(x0 / 28);
+    if (rand(floor * 7.31 + block * 13.7) > lit) continue;
+    const warm = rand(block * 3.3 + floor * 0.7);
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const i = (y * width + x) * 4;
+        out.data[i] = 255;
+        out.data[i + 1] = 196 + Math.round(warm * 46);
+        out.data[i + 2] = 110 + Math.round(warm * 90);
+        out.data[i + 3] = 235;
+      }
+    }
+  }
+  ctx.clearRect(0, 0, width, height);
+  ctx.putImageData(out, 0, 0);
+  return canvas;
+}
+
+function load(s: Sprite) {
+  if (s.state !== "idle" || typeof window === "undefined") return;
+  s.state = "loading";
+  const img = new Image();
+  img.decoding = "async";
+  img.onload = () => {
+    s.img = img;
+    s.ratio = img.naturalHeight / img.naturalWidth;
+    if (s.lit) s.lights = lightMap(img, s.lit);
+    s.state = "ready";
+  };
+  img.src = s.src;
+}
+
+export function paint(p: Pen, s: Sprite, x: number, bottom: number, w: number, dir = 1) {
+  load(s);
+  if (s.state !== "ready" || !s.img) return 0;
+  const h = w * s.ratio;
+  const { c, g, l } = p;
+  const draw = (ctx: Ctx, image: CanvasImageSource) => {
+    if (dir < 0) {
+      ctx.save();
+      ctx.translate(x + w, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(image, 0, bottom - h, w, h);
+      ctx.restore();
+    } else ctx.drawImage(image, x, bottom - h, w, h);
+  };
+  draw(c, s.img);
+  if (l.night > 0.02 && s.lights) {
+    g.save();
+    g.globalAlpha = l.night * 0.35;
+    g.filter = "blur(2px)";
+    draw(g, s.lights);
+    g.filter = "none";
+    g.globalAlpha = l.night;
+    draw(g, s.lights);
+    g.restore();
+  }
+  return h;
+}
