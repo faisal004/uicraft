@@ -439,9 +439,10 @@ figure[data-rehype-pretty-code-figure] [data-highlighted-line] {
 /* Craft demo block: many demos ship their own bordered frame. When one does,
    the preview panel becomes that frame instead of nesting a box in a box.
    `.craft-bleed` opts an unframed demo into filling the panel edge to edge. */
-/* The full-page craft stage: the demo sits on a grid that fades out from the
-   middle, over a soft accent glow. Framed demos lose their box here so the
-   stage itself is the frame; their label bar stays as a quiet caption. */
+/* The full-page craft stage: a plain page with the grid showing only in the
+   top-left corner and along the bottom edge, fading in like a vignette. Framed
+   demos lose their box here so the stage itself is the frame; their label bar
+   stays as a quiet caption. */
 .craft-stage {
   position: relative;
   isolation: isolate;
@@ -454,8 +455,7 @@ figure[data-rehype-pretty-code-figure] [data-highlighted-line] {
   padding: 2.5rem 1rem;
   overflow: hidden;
 }
-.craft-stage::before,
-.craft-stage::after {
+.craft-stage::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -468,11 +468,9 @@ figure[data-rehype-pretty-code-figure] [data-highlighted-line] {
     linear-gradient(to bottom, var(--demo-grid) 1px, transparent 1px);
   background-size: 40px 40px;
   background-position: center;
-  mask-image: radial-gradient(ellipse 95% 90% at 50% 50%, #000 55%, transparent 100%);
-}
-.craft-stage::after {
-  z-index: -2;
-  background: radial-gradient(ellipse 55% 45% at 50% 45%, var(--craft-accent-soft), transparent 70%);
+  mask-image:
+    radial-gradient(ellipse 60% 65% at 0% 0%, #000, transparent 100%),
+    radial-gradient(ellipse 110% 45% at 50% 100%, #000, transparent 100%);
 }
 .craft-stage > * {
   width: 100%;

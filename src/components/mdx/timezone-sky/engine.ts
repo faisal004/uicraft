@@ -165,11 +165,13 @@ export function render(layers: Layers, scene: Scene, now: number, date: Date, st
 
   art.setTransform(1, 0, 0, 1, 0, 0);
   art.globalCompositeOperation = "source-atop";
-  if (night > 0.01) R(art, `rgba(12, 18, 46, ${0.72 * night})`, 0, 0, width, height);
+  if (night > 0.01) R(art, `rgba(20, 40, 110, ${0.22 * night})`, 0, 0, width, height);
   if (dusk > 0.01) R(art, `rgba(255, 128, 80, ${0.22 * dusk})`, 0, 0, width, height);
   art.globalCompositeOperation = "source-over";
 
   main.setTransform(1, 0, 0, 1, 0, 0);
+  if (night > 0.01) main.filter = `brightness(${1 - 0.58 * night}) contrast(${1 + 0.12 * night}) saturate(${1 - 0.15 * night})`;
   main.drawImage(art.canvas, 0, 0);
+  main.filter = "none";
   main.drawImage(halo.canvas, 0, 0);
 }

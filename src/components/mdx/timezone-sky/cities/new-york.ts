@@ -65,7 +65,6 @@ const bridge: Piece = {
       for (let x = 6; x < span.w; x += 9) {
         dot(g, `rgba(255, 236, 200, ${l.night * (0.6 + 0.4 * Math.sin(l.t * 0.003 + x))})`, x, deckY - 0.6, 0.55);
       }
-      for (const u of span.towers) glow(g, u * span.w, -h * 0.5, 22, "255, 214, 160", l.night * 0.4);
     }
   },
 };
@@ -80,7 +79,7 @@ const liberty: Piece = {
     const tx = 0.35 * statue.w;
     const ty = -h + 0.025 * h;
     glow(g, tx, ty, 8 + Math.sin(l.t * 0.02), "255, 190, 80", 0.3 + l.night * 0.65);
-    if (l.night > 0.05) glow(g, statue.w / 2, -h * 0.45, 40, "190, 255, 225", l.night * 0.2);
+    if (l.night > 0.05) glow(g, statue.w / 2, -h * 0.55, 22, "170, 255, 220", l.night * 0.12);
   },
 };
 
