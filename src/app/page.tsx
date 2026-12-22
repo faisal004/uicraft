@@ -51,6 +51,7 @@ export default function Home() {
       slug: craft.slug,
       title: craft.title,
       href: craft.href,
+      publishedAt: craft.publishedAt,
       concept: (craft.concept && getConcept(craft.concept)?.title) ?? "",
     }));
 

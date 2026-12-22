@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 
 import { DotField } from "@/components/dot-field";
+import { NewBadge, NewCount } from "@/components/new-badge";
 import { headerBarClassName, SiteLogo } from "@/components/site-logo";
 
 import {
@@ -150,7 +151,7 @@ function SidebarLink({
       onClick={onClick}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "flex h-7 items-center truncate px-2 text-[13px] text-foreground/55 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--craft-accent)",
+        "flex h-7 items-center gap-2 px-2 text-[13px] text-foreground/55 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--craft-accent)",
         className,
         isActive && "bg-(--craft-accent-soft) font-medium text-(--craft-accent) hover:text-(--craft-accent)",
       )}
@@ -169,6 +170,8 @@ export function ExperimentsSidebar({
 }) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
+  const componentDates = componentGroups.flatMap((group) => group.components.map((component) => component.publishedAt));
+  const craftDates = groups.flatMap((group) => group.crafts.map((craft) => craft.publishedAt));
   const closeMobileSidebar = () => {
     if (isMobile) setOpenMobile(false);
   };
@@ -212,6 +215,7 @@ export function ExperimentsSidebar({
             className={cn(sectionLabel, pathname === "/components" && "text-(--craft-accent)")}
           >
             Components
+            <NewCount dates={componentDates} className="ml-2" />
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
@@ -229,7 +233,8 @@ export function ExperimentsSidebar({
                       isActive={pathname === component.href}
                       onClick={closeMobileSidebar}
                     >
-                      {component.title}
+                      <span className="truncate">{component.title}</span>
+                      <NewBadge date={component.publishedAt} among={componentDates} className="ml-auto" />
                     </SidebarLink>
                   ))}
                 </SidebarCategory>
@@ -239,7 +244,10 @@ export function ExperimentsSidebar({
         </SidebarGroup>
 
         <SidebarGroup className="mt-5 p-0">
-          <SidebarGroupLabel className={sectionLabel}>Lab</SidebarGroupLabel>
+          <SidebarGroupLabel className={sectionLabel}>
+            Lab
+            <NewCount dates={craftDates} className="ml-2" />
+          </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {groups.map((group) => {
@@ -271,7 +279,8 @@ export function ExperimentsSidebar({
                             onClick={closeMobileSidebar}
                             className={isHowItWorks ? "font-medium text-foreground" : undefined}
                           >
-                            {craft.title}
+                            <span className="truncate">{craft.title}</span>
+                            <NewBadge date={craft.publishedAt} className="ml-auto" />
                           </SidebarLink>
                           {craft.howItWorksHref && (isActive || isHowItWorks) ? (
                             <SidebarLink

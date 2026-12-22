@@ -5,6 +5,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 
 
 import cardSizes from "@/lib/canvas-cards.json";
 import { version as clipsVersion } from "@/lib/clips-version.json";
+import { NewBadge } from "@/components/new-badge";
 import { cn } from "@/lib/utils";
 
 export type CanvasCraft = {
@@ -12,6 +13,7 @@ export type CanvasCraft = {
   title: string;
   href: string;
   concept: string;
+  publishedAt?: string;
 };
 
 const COLUMN_WIDTHS = [cardSizes.width, cardSizes.width, cardSizes.screenWidth, cardSizes.width, cardSizes.width];
@@ -566,7 +568,10 @@ const CanvasCard = memo(function CanvasCard({
           className="pointer-events-none min-h-0 w-full flex-1 bg-(--craft-muted-surface) object-cover"
         />
         <span className="flex h-10 shrink-0 items-center justify-between gap-3 border-t border-foreground/[0.07] px-4">
-          <span className="truncate text-[13px] font-medium">{craft.title}</span>
+          <span className="flex min-w-0 items-center gap-2 text-[13px] font-medium">
+            <span className="truncate">{craft.title}</span>
+            <NewBadge date={craft.publishedAt} />
+          </span>
           <span className="shrink-0 font-mono text-[10px] text-foreground/40 uppercase">{craft.concept}</span>
         </span>
       </Link>
