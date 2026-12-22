@@ -55,7 +55,7 @@ export async function createSiteOpenGraph() {
     (
       <div
         style={{
-          background: "#1736f5",
+          background: "#2f59df",
           color: "#f4ff8c",
           display: "flex",
           flexDirection: "column",

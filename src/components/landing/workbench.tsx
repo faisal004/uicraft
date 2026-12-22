@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { pixelMorph } from "@/components/landing/pixel-morph";
+import metal from "@/components/landing/metal.module.css";
 import { cn } from "@/lib/utils";
 
 export type Exhibit = {
@@ -114,7 +115,7 @@ export function Workbench({ exhibits, className }: { exhibits: Exhibit[]; classN
   }, [touring, hovered, visible, view, exhibits]);
 
   const control =
-    "grid size-9 place-items-center text-foreground/60 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--craft-accent)";
+    cn(metal.round, "size-9 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-(--craft-accent)");
 
   return (
     <div
@@ -127,7 +128,7 @@ export function Workbench({ exhibits, className }: { exhibits: Exhibit[]; classN
       onFocusCapture={(event) => event.target.matches(":focus-visible") && setTouring(false)}
       className={cn("flex min-w-0 flex-col border-foreground/10 bg-(--craft-page)", className)}
     >
-      <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-foreground/10 px-4 text-[13px]">
+      <div className={cn(metal.bar, "flex h-12 shrink-0 items-center gap-2.5 border-b border-foreground/10 pr-3 pl-4 text-[13px]")}>
         <span className={cn("truncate transition-colors", view.side === "lab" ? "text-foreground" : "text-foreground/45")}>
           {exhibit.lab.title}
         </span>
@@ -138,14 +139,16 @@ export function Workbench({ exhibits, className }: { exhibits: Exhibit[]; classN
         <Link
           href={current.href}
           aria-label={`Open ${current.title}`}
-          className="ml-auto flex shrink-0 items-center gap-1 text-(--craft-accent) hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
+          className="ml-auto flex shrink-0 items-center gap-2 rounded-full text-foreground/70 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--craft-accent)"
         >
           Open
-          <ArrowUpRight className="size-3.5" aria-hidden="true" />
+          <span className={cn(metal.round, metal.linked, "size-7")}>
+            <ArrowUpRight className="size-3.5" aria-hidden="true" />
+          </span>
         </Link>
       </div>
 
-      <div ref={stageRef} className="workbench-stage relative isolate min-h-0 flex-1 overflow-hidden">
+      <div ref={stageRef} className={cn(metal.stage, "workbench-stage relative isolate min-h-0 flex-1 overflow-hidden")}>
         {(leaving ? [leaving, view] : [view]).map((item) => {
           const isCurrent = item === view;
           const { Demo } = experiments[exhibits[item.index].lab.slug];
@@ -163,21 +166,25 @@ export function Workbench({ exhibits, className }: { exhibits: Exhibit[]; classN
         {leaving ? <canvas ref={pixelsRef} key={`pixels-${key}`} aria-hidden="true" className="pointer-events-none absolute inset-0 z-1 size-full" /> : null}
       </div>
 
-      <div className="flex h-14 shrink-0 items-center justify-between border-t border-foreground/10 px-2.5">
-        <div role="group" aria-label="Version" className="flex border border-foreground/10 p-0.5">
+      <div className={cn(metal.bar, "flex h-16 shrink-0 items-center justify-between border-t border-foreground/10 px-3")}>
+        <div role="group" aria-label="Version" className={cn(metal.track, "relative grid grid-cols-2 p-1")}>
+          <span
+            aria-hidden="true"
+            className={cn(metal.thumb, "absolute inset-y-1 left-1 w-[calc(50%-0.25rem)]", view.side === "component" && "translate-x-full")}
+          />
           {(["lab", "component"] as const).map((side) => (
             <button
               key={side}
               type="button"
               aria-pressed={side === view.side}
               onClick={() => choose({ index: view.index, side })}
-              className="h-8 px-3 text-xs text-foreground/60 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-(--craft-accent) aria-pressed:bg-foreground aria-pressed:text-background"
+              className="relative h-8 rounded-full px-4 text-xs text-foreground/60 transition-[color,scale] duration-200 ease-out hover:text-foreground focus-visible:outline-2 focus-visible:outline-(--craft-accent) active:scale-[0.97] motion-reduce:active:scale-100 aria-pressed:text-foreground"
             >
               {side === "lab" ? "Experiment" : "Component"}
             </button>
           ))}
         </div>
-        <div className="flex items-center">
+        <div className="flex items-center gap-1.5">
           <button type="button" aria-label="Previous pair" onClick={() => step(-1)} className={control}>
             <ChevronLeft className="size-4" aria-hidden="true" />
           </button>

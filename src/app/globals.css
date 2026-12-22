@@ -100,8 +100,8 @@
   --craft-surface: #fff;
   --craft-muted-surface: #f2f2f2;
   --craft-muted: #5d5e62;
-  --craft-accent: #3155d9;
-  --craft-accent-soft: rgb(49 85 217 / 8%);
+  --craft-accent: #2f59df;
+  --craft-accent-soft: rgb(47 89 223 / 8%);
   --demo-bg: var(--craft-surface);
   --demo-bar: #eeeeeb;
   --demo-ink: #181916;
@@ -151,8 +151,9 @@
   --craft-surface: #0a0a0a;
   --craft-muted-surface: #141414;
   --craft-muted: #b2b6c1;
-  --craft-accent: #91a7ff;
-  --craft-accent-soft: rgb(145 167 255 / 12%);
+  /* The same blue one step lighter, so small text stays readable on black. */
+  --craft-accent: #4a74f0;
+  --craft-accent-soft: rgb(74 116 240 / 7%);
   --demo-bar: #171717;
   --demo-ink: #f4f4f4;
   --demo-muted: #bdbdbd;
