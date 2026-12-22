@@ -177,7 +177,11 @@ export function ExperimentsSidebar({
   };
 
   return (
-    <Sidebar collapsible="offcanvas" className="border-foreground/10 bg-(--craft-sidebar)">
+    // Sticky rather than fixed, so the sidebar scrolls away with the page when the footer comes up.
+    <Sidebar
+      collapsible="offcanvas"
+      className="sticky inset-y-auto top-0 border-foreground/10 bg-(--craft-sidebar) transition-[margin] group-data-[collapsible=offcanvas]:-ml-(--sidebar-width)"
+    >
       <SidebarHeader className={cn(headerBarClassName, "justify-center py-0")}>
         <SiteLogo onClick={closeMobileSidebar} />
       </SidebarHeader>
