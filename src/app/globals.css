@@ -590,6 +590,15 @@ figure[data-rehype-pretty-code-figure] [data-highlighted-line] {
 .spin-star__icon {
   transition: color 200ms ease, fill 200ms ease;
 }
+.spin-star__art {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.spin-star__art--ready {
+  opacity: 1;
+  animation: spin-star-arrive 480ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
 .spin-star__ray {
   position: absolute;
   top: 50%;
@@ -611,6 +620,17 @@ figure[data-rehype-pretty-code-figure] [data-highlighted-line] {
 .star-trigger:is(:hover, :focus-visible) .spin-star__ray {
   animation: spin-star-ray 560ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
 }
+/* The art has a face, so it goes all the way round. */
+.star-trigger:is(:hover, :focus-visible) .spin-star__art--ready {
+  animation: spin-star-turn 720ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes spin-star-arrive {
+  from { transform: rotate(-90deg) scale(0.4); }
+}
+@keyframes spin-star-turn {
+  35% { transform: rotate(150deg) scale(1.3); }
+  100% { transform: rotate(360deg) scale(1); }
+}
 @keyframes spin-star-spin {
   0% { transform: rotate(0deg) scale(1); }
   35% { transform: rotate(60deg) scale(1.3); }
@@ -631,6 +651,8 @@ figure[data-rehype-pretty-code-figure] [data-highlighted-line] {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .spin-star__art--ready,
+  .star-trigger:is(:hover, :focus-visible) .spin-star__art--ready,
   .star-trigger:is(:hover, :focus-visible) .spin-star__icon,
   .star-trigger:is(:hover, :focus-visible) .spin-star__ray {
     animation: none;

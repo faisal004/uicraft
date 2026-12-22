@@ -4,7 +4,7 @@ import { ExperimentsSidebar } from "@/components/experiments-sidebar";
 import { SiteFooter } from "@/components/site-footer";
 import { headerBarClassName, SiteLogo } from "@/components/site-logo";
 import { SiteSearch, type SearchEntry } from "@/components/site-search";
-import { SpinStar } from "@/components/spin-star";
+import { NavStar } from "@/components/nav-star";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { getCraftsByConcept } from "@/lib/content";
@@ -61,7 +61,7 @@ export default function CraftLayout({ children }: { children: ReactNode }) {
                   aria-label="Star UICraft on GitHub"
                   className="star-trigger flex h-9 items-center justify-center gap-2 px-2.5 text-[13px] text-foreground/70 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--craft-accent)"
                 >
-                  <SpinStar size={16} />
+                  <NavStar />
                   <span className="max-md:hidden">Star</span>
                 </a>
                 <SidebarTrigger aria-label="Open navigation" className="size-9 text-foreground/70 md:hidden" />
