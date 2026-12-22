@@ -106,6 +106,7 @@ export default async function ComponentPage({ params }: Props) {
         <div className={BODY_GRID}>
           <article className="mx-auto w-full max-w-5xl min-w-0 pb-24 [&>:first-child]:mt-0">
             <CraftBlock
+              framed={false}
               preview={<ComponentDemo slug={component.slug} />}
               code={fence("tsx", component.source, `components/${component.slug}.tsx`)}
             />

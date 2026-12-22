@@ -10,7 +10,7 @@ import { FlagSelect } from "@/components/library/flag-select";
 import { FoldGallery } from "@/components/library/fold-gallery";
 import { ParticleText } from "@/components/library/particle-text";
 import { SilhouetteCarousel } from "@/components/library/silhouette-carousel";
-import { RangeControl } from "@/components/mdx/craft-controls";
+import { TweakAction, TweakChoice, TweakRange, Tweaks, TweakSwitch } from "@/components/tweaks";
 import { cn } from "@/lib/utils";
 
 const countries = [
@@ -67,19 +67,26 @@ const footerColumns = [
 
 function Demo({
   children,
-  controls,
+  tweaks,
+  action,
   className,
 }: {
   children: ReactNode;
-  controls?: ReactNode;
+  tweaks?: ReactNode;
+  action?: ReactNode;
   className?: string;
 }) {
   return (
-    <div className="craft-bleed not-prose">
-      <div className={cn("grid min-h-80 place-items-center p-6 sm:p-10", className)}>{children}</div>
-      {controls ? (
-        <div className="grid gap-3 border-t border-foreground/10 p-3 sm:grid-cols-3">{controls}</div>
-      ) : null}
+    <div className="not-prose grid gap-4">
+      <div
+        className={cn(
+          "grid min-h-80 min-w-0 place-items-center overflow-hidden border border-foreground/10 bg-(--craft-surface) p-6 sm:p-10",
+          className,
+        )}
+      >
+        {children}
+      </div>
+      {tweaks ? <Tweaks action={action}>{tweaks}</Tweaks> : null}
     </div>
   );
 }
@@ -99,11 +106,11 @@ function FlagSelectDemo() {
 
   return (
     <Demo
-      controls={
+      tweaks={
         <>
-          <RangeControl label="Columns" value={columns} min={4} max={24} step={4} onChange={setColumns} />
-          <RangeControl label="Wave" value={wave} min={0} max={4} step={0.5} unit="px" decimals={1} onChange={setWave} />
-          <RangeControl label="Speed" value={speed} min={200} max={900} step={50} unit="ms" onChange={setSpeed} />
+          <TweakRange label="Columns" value={columns} min={4} max={24} step={4} onChange={setColumns} />
+          <TweakRange label="Wave" value={wave} min={0} max={4} step={0.5} unit="px" decimals={1} onChange={setWave} />
+          <TweakRange label="Speed" value={speed} min={200} max={900} step={50} unit="ms" onChange={setSpeed} />
         </>
       }
     >
@@ -169,8 +176,22 @@ function CardFormDemo() {
   const [run, setRun] = useState(0);
 
   return (
-    <div className="craft-bleed not-prose">
-      <div className="grid place-items-center p-5 sm:p-10">
+    <Demo
+      className="block p-5 sm:p-10"
+      action={<TweakAction onClick={() => setRun((value) => value + 1)}>Reset form</TweakAction>}
+      tweaks={
+        <>
+          <TweakChoice
+            label="Card color"
+            value={theme.name}
+            options={cardThemes.map(({ name }) => name)}
+            onChange={(name) => setTheme(cardThemes.find((item) => item.name === name) ?? cardThemes[0])}
+          />
+          <TweakSwitch label="Decline payment" checked={declined} onChange={setDeclined} />
+        </>
+      }
+    >
+      <div className="grid place-items-center">
         <CardForm
           key={run}
           submitLabel="Pay $48.00"
@@ -188,35 +209,7 @@ function CardFormDemo() {
           future date.
         </p>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-foreground/10 p-3">
-        <div role="group" aria-label="Card color" className="flex flex-wrap gap-1">
-          {cardThemes.map((item) => (
-            <button
-              key={item.name}
-              type="button"
-              aria-pressed={item === theme}
-              onClick={() => setTheme(item)}
-              className={demoToggle}
-            >
-              {item.name}
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-1">
-          <button
-            type="button"
-            aria-pressed={declined}
-            onClick={() => setDeclined((value) => !value)}
-            className={demoToggle}
-          >
-            Decline payment
-          </button>
-          <button type="button" onClick={() => setRun((value) => value + 1)} className={demoToggle}>
-            Reset
-          </button>
-        </div>
-      </div>
-    </div>
+    </Demo>
   );
 }
 
@@ -227,11 +220,11 @@ function FoldGalleryDemo() {
 
   return (
     <Demo
-      controls={
+      tweaks={
         <>
-          <RangeControl label="Folds" value={folds} min={2} max={14} step={2} onChange={setFolds} />
-          <RangeControl label="Duration" value={duration} min={500} max={2500} step={100} unit="ms" onChange={setDuration} />
-          <RangeControl label="Shade" value={shade} min={0} max={1} step={0.1} decimals={1} onChange={setShade} />
+          <TweakRange label="Folds" value={folds} min={2} max={14} step={2} onChange={setFolds} />
+          <TweakRange label="Duration" value={duration} min={500} max={2500} step={100} unit="ms" onChange={setDuration} />
+          <TweakRange label="Shade" value={shade} min={0} max={1} step={0.1} decimals={1} onChange={setShade} />
         </>
       }
     >
@@ -304,23 +297,11 @@ function BlobCarouselDemo() {
   return (
     <Demo
       className="block p-0 sm:p-0"
-      controls={
+      tweaks={
         <>
-          <div role="group" aria-label="Reveal" className="flex items-center gap-1">
-            {reveals.map((name) => (
-              <button
-                key={name}
-                type="button"
-                aria-pressed={name === reveal}
-                onClick={() => setReveal(name)}
-                className={cn(demoToggle, "capitalize")}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-          <RangeControl label="Blob size" value={blobSize} min={0.04} max={0.24} step={0.02} decimals={2} onChange={setBlobSize} />
-          <RangeControl label="Hop" value={hop} min={0} max={0.5} step={0.02} decimals={2} onChange={setHop} />
+          <TweakChoice label="Reveal" value={reveal} options={reveals} onChange={setReveal} />
+          <TweakRange label="Blob size" value={blobSize} min={0.04} max={0.24} step={0.02} decimals={2} onChange={setBlobSize} />
+          <TweakRange label="Hop" value={hop} min={0} max={0.5} step={0.02} decimals={2} onChange={setHop} />
         </>
       }
     >
@@ -350,11 +331,11 @@ function BlobMorphCarouselDemo() {
   return (
     <Demo
       className="block p-0 sm:p-0"
-      controls={
+      tweaks={
         <>
-          <RangeControl label="Hop" value={hop} min={0} max={0.4} step={0.02} decimals={2} onChange={setHop} />
-          <RangeControl label="Swirl" value={swirl} min={-3} max={3} step={0.5} decimals={1} onChange={setSwirl} />
-          <RangeControl label="Speed" value={speed} min={0.2} max={2} step={0.1} unit="×" decimals={1} onChange={setSpeed} />
+          <TweakRange label="Hop" value={hop} min={0} max={0.4} step={0.02} decimals={2} onChange={setHop} />
+          <TweakRange label="Swirl" value={swirl} min={-3} max={3} step={0.5} decimals={1} onChange={setSwirl} />
+          <TweakRange label="Speed" value={speed} min={0.2} max={2} step={0.1} unit="×" decimals={1} onChange={setSpeed} />
         </>
       }
     >
@@ -385,11 +366,11 @@ function SilhouetteCarouselDemo() {
   return (
     <Demo
       className="block p-0 sm:p-0"
-      controls={
+      tweaks={
         <>
-          <RangeControl label="Wobble" value={wobble} min={0} max={1.5} step={0.1} decimals={1} onChange={setWobble} />
-          <RangeControl label="Photo size" value={size} min={0.5} max={1} step={0.02} decimals={2} onChange={setSize} />
-          <RangeControl label="Speed" value={speed} min={0.2} max={2} step={0.1} unit="×" decimals={1} onChange={setSpeed} />
+          <TweakRange label="Wobble" value={wobble} min={0} max={1.5} step={0.1} decimals={1} onChange={setWobble} />
+          <TweakRange label="Photo size" value={size} min={0.5} max={1} step={0.02} decimals={2} onChange={setSize} />
+          <TweakRange label="Speed" value={speed} min={0.2} max={2} step={0.1} unit="×" decimals={1} onChange={setSpeed} />
         </>
       }
     >
@@ -438,10 +419,10 @@ function ClawFooterDemo() {
   return (
     <Demo
       className="block p-0 sm:p-0"
-      controls={
+      tweaks={
         <>
-          <RangeControl label="Letter" value={letter} min={0} max={word.length - 1} step={1} onChange={setLetter} />
-          <RangeControl label="Speed" value={speed} min={0.5} max={2} step={0.1} unit="×" decimals={1} onChange={setSpeed} />
+          <TweakRange label="Letter" value={letter} min={0} max={word.length - 1} step={1} onChange={setLetter} />
+          <TweakRange label="Speed" value={speed} min={0.5} max={2} step={0.1} unit="×" decimals={1} onChange={setSpeed} />
         </>
       }
     >
@@ -468,11 +449,11 @@ function ParticleTextDemo() {
   return (
     <Demo
       className="overflow-hidden"
-      controls={
+      tweaks={
         <>
-          <RangeControl label="Gap" value={gap} min={1} max={5} step={0.5} unit="px" decimals={1} onChange={setGap} />
-          <RangeControl label="Dot size" value={size} min={0.8} max={4} step={0.2} unit="px" decimals={1} onChange={setSize} />
-          <RangeControl label="Repel" value={repel} min={0} max={90} step={2} unit="px" onChange={setRepel} />
+          <TweakRange label="Gap" value={gap} min={1} max={5} step={0.5} unit="px" decimals={1} onChange={setGap} />
+          <TweakRange label="Dot size" value={size} min={0.8} max={4} step={0.2} unit="px" decimals={1} onChange={setSize} />
+          <TweakRange label="Repel" value={repel} min={0} max={90} step={2} unit="px" onChange={setRepel} />
         </>
       }
     >
