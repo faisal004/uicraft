@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 
 import { ExperimentsSidebar } from "@/components/experiments-sidebar";
+import { SiteFooter } from "@/components/site-footer";
 import { headerBarClassName, SiteLogo } from "@/components/site-logo";
 import { SiteSearch, type SearchEntry } from "@/components/site-search";
 import { SpinStar } from "@/components/spin-star";
@@ -67,6 +68,7 @@ export default function CraftLayout({ children }: { children: ReactNode }) {
           </div>
         </header>
         {children}
+        <SiteFooter components={componentGroups.flatMap((group) => group.components)} />
       </SidebarInset>
     </SidebarProvider>
   );

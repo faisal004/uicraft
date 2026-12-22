@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 
+import { pixelMorph } from "@/components/landing/pixel-morph";
 import { cn } from "@/lib/utils";
 
 export type Exhibit = {
@@ -15,8 +16,8 @@ export type Exhibit = {
 type Side = "lab" | "component";
 type View = { index: number; side: Side };
 
-const STAY = 5600;
-const PRESS_AFTER = 1500;
+const STAY = 7600;
+const PRESS_AFTER = 3600;
 
 const loadComponents = () => import("@/components/library/demos");
 const BenchComponent = dynamic(() => loadComponents().then((mod) => mod.ComponentBench), { ssr: false });
@@ -49,6 +50,7 @@ export function Workbench({ exhibits, className }: { exhibits: Exhibit[]; classN
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>({ index: 0, side: "lab" });
+  const pixelsRef = useRef<HTMLCanvasElement>(null);
   const [leaving, setLeaving] = useState<View | null>(null);
   const [touring, setTouring] = useState(true);
   const [hovered, setHovered] = useState(false);
@@ -78,6 +80,18 @@ export function Workbench({ exhibits, className }: { exhibits: Exhibit[]; classN
     if (rootRef.current) observer.observe(rootRef.current);
     return () => observer.disconnect();
   }, []);
+
+  useLayoutEffect(() => {
+    if (!leaving) return;
+    const from = stageRef.current?.querySelector<HTMLElement>("[data-layer=leaving]");
+    const to = stageRef.current?.querySelector<HTMLElement>("[data-layer=current]");
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!from || !to || !pixelsRef.current || reduced) {
+      setLeaving(null);
+      return;
+    }
+    return pixelMorph(pixelsRef.current, from, to, () => setLeaving(null));
+  }, [leaving, key]);
 
   useEffect(() => {
     if (!touring || hovered || !visible) return;
@@ -140,14 +154,13 @@ export function Workbench({ exhibits, className }: { exhibits: Exhibit[]; classN
               key={viewKey(item)}
               data-layer={isCurrent ? "current" : "leaving"}
               inert={!isCurrent}
-              onAnimationEnd={(event) => event.target === event.currentTarget && isCurrent && setLeaving(null)}
-              className={cn("workbench-layer", isCurrent && leaving && "workbench-wipe")}
+              className="workbench-layer"
             >
               {item.side === "lab" ? <Demo /> : <BenchComponent slug={exhibits[item.index].component.slug} />}
             </div>
           );
         })}
-        {leaving ? <div key={`seam-${key}`} aria-hidden="true" className="workbench-seam" /> : null}
+        {leaving ? <canvas ref={pixelsRef} key={`pixels-${key}`} aria-hidden="true" className="pointer-events-none absolute inset-0 z-1 size-full" /> : null}
       </div>
 
       <div className="flex h-14 shrink-0 items-center justify-between border-t border-foreground/10 px-2.5">

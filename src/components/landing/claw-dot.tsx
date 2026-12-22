@@ -14,8 +14,8 @@ const DOT = { size: 19, above: 18, grip: 34, hold: 5, startY: -80 }; // above: g
 const END = CLAW_END + 200;
 
 /** The SVG claw technique as a wordmark: a claw drops the dot onto the i. Hover or tap to replay. */
-export function ClawDot() {
-  const sceneRef = useRef<HTMLDivElement>(null);
+export function ClawDot({ wide = false }: { wide?: boolean }) {
+  const sceneRef = useRef<HTMLButtonElement>(null);
   const uRef = useRef<SVGTextElement>(null);
   const craftRef = useRef<SVGTextElement>(null);
   const carriageRef = useRef<SVGGElement>(null);
@@ -39,6 +39,8 @@ export function ClawDot() {
 
   const dotX = layout ? layout.stemX + STEM.width / 2 : 0;
   const dotY = BASELINE - STEM.height - DOT.above;
+  const inset = (layout?.start ?? 85) - 6;
+  const viewBox = wide ? `${inset} 54 ${500 - inset * 2} 102` : "0 0 500 250";
 
   function paint(time: number) {
     const jointY = dotY - DOT.grip;
@@ -68,10 +70,10 @@ export function ClawDot() {
 
   useEffect(() => {
     if (!layout) return;
-    paint(0);
+    paint(END);
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (!entry?.isIntersecting) return;
+        if (!entry || entry.intersectionRatio < 0.5) return;
         observer.disconnect();
         play();
       },
@@ -88,13 +90,20 @@ export function ClawDot() {
   }, [layout]);
 
   return (
-    <div
+    <button
+      type="button"
       ref={sceneRef}
       onPointerEnter={play}
       onClick={play}
-      className="w-full max-w-sm cursor-pointer text-foreground"
+      aria-label="Replay the UICraft mascot drop"
+      className={`block w-full cursor-pointer text-foreground focus-visible:outline-2 focus-visible:outline-(--craft-accent) ${wide ? "" : "max-w-sm"}`}
     >
-      <svg viewBox="0 0 500 250" className="block w-full" role="img" aria-label="A claw places the blue mascot above the i in UICraft">
+      <svg
+        viewBox={viewBox}
+        preserveAspectRatio={wide ? "xMidYMax meet" : undefined}
+        className={`block w-full ${wide ? "aspect-[13/4] overflow-hidden" : ""}`}
+        aria-hidden="true"
+      >
         <g
           fill="currentColor"
           fontFamily="var(--font-geist-sans), Arial, sans-serif"
@@ -130,6 +139,6 @@ export function ClawDot() {
           </>
         ) : null}
       </svg>
-    </div>
+    </button>
   );
 }

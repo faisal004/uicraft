@@ -6,6 +6,7 @@ import { CraftCanvas } from "@/components/craft-canvas";
 import { JsonLd } from "@/components/json-ld";
 import { Navbar } from "@/components/landing/navbar";
 import { Workbench } from "@/components/landing/workbench";
+import { SiteFooter } from "@/components/site-footer";
 import { getConcept } from "@/lib/concepts";
 import { getCraftContent } from "@/lib/content";
 import { getComponent, getComponents } from "@/lib/library";
@@ -123,6 +124,7 @@ export default function Home() {
             <CraftCanvas crafts={crafts} className="h-[80dvh] max-h-240" />
           </section>
         </main>
+        <SiteFooter components={library} />
       </div>
     </>
   );
