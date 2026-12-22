@@ -87,16 +87,28 @@ export default function Home() {
             </CellBar>
             <div className="relative min-h-0 flex-1 overflow-hidden sm:min-h-96 lg:min-h-0">
               <MainCharacterPlate />
-              <Link
-                href="/craft"
-                className="font-heading group absolute right-5 bottom-5 inline-flex items-center gap-2 border border-foreground/20 bg-(--craft-page)/95 px-4 py-3 text-base transition-opacity duration-150 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 sm:right-8 sm:bottom-8 lg:right-10 lg:bottom-10"
-              >
-                Enter the playground
-                <ArrowUpRight
-                  className="size-4 text-(--craft-accent) transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                />
-              </Link>
+              <div className="absolute right-5 bottom-5 flex flex-wrap justify-end gap-2 sm:right-8 sm:bottom-8 lg:right-10 lg:bottom-10">
+                <Link
+                  href="/components"
+                  className="font-heading group inline-flex items-center gap-2 border border-foreground/20 bg-(--craft-page)/95 px-4 py-3 text-base transition-opacity duration-150 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4"
+                >
+                  Browse components
+                  <ArrowUpRight
+                    className="size-4 text-(--craft-accent) transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </Link>
+                <Link
+                  href="/craft"
+                  className="font-heading group inline-flex items-center gap-2 border border-foreground/20 bg-(--craft-page)/95 px-4 py-3 text-base transition-opacity duration-150 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4"
+                >
+                  Enter the playground
+                  <ArrowUpRight
+                    className="size-4 text-(--craft-accent) transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </div>
             </div>
           </section>
 

@@ -1,8 +1,27 @@
 "use client";
 
+import { Fragment, useId, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, CalendarDays } from "lucide-react";
+import {
+  ArrowUpRight,
+  Box,
+  Braces,
+  CalendarDays,
+  ChevronDown,
+  CreditCard,
+  GalleryHorizontalEnd,
+  Grid2x2,
+  MousePointerClick,
+  PanelBottom,
+  PanelsTopLeft,
+  PenTool,
+  SlidersHorizontal,
+  Sparkles,
+  TextCursorInput,
+  Type,
+  type LucideIcon,
+} from "lucide-react";
 
 import { DotField } from "@/components/dot-field";
 import { SpinStar } from "@/components/spin-star";
@@ -23,10 +42,120 @@ import {
 } from "@/components/ui/sidebar";
 import type { ConceptGroup } from "@/lib/content";
 import { ThemeToggle } from "@/components/theme-toggle";
+import type { ComponentGroup } from "@/lib/library";
 import { links } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
-export function ExperimentsSidebar({ groups }: { groups: ConceptGroup[] }) {
+const categoryIcons: Record<string, LucideIcon> = {
+  text: Type,
+  buttons: MousePointerClick,
+  inputs: TextCursorInput,
+  cards: CreditCard,
+  navigation: PanelsTopLeft,
+  galleries: GalleryHorizontalEnd,
+  backgrounds: Sparkles,
+  sections: PanelBottom,
+  "design-engineering": SlidersHorizontal,
+  css: Braces,
+  svg: PenTool,
+  canvas: Grid2x2,
+  webgl: Box,
+};
+
+const sectionLabel =
+  "mb-0.5 h-6 px-2 text-[11px] font-medium text-foreground/45 [a]:hover:text-(--craft-accent)";
+
+/** One category: an icon row that opens onto its links. The category you are in starts open. */
+function SidebarCategory({
+  title,
+  icon: Icon,
+  isActive,
+  defaultOpen = false,
+  children,
+}: {
+  title: string;
+  icon?: LucideIcon;
+  isActive: boolean;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const [toggled, setToggled] = useState<boolean | null>(null);
+  const isOpen = toggled ?? (defaultOpen || isActive);
+
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        aria-expanded={isOpen}
+        aria-controls={id}
+        onClick={() => setToggled(!isOpen)}
+        className={cn(
+          "h-8 gap-2.5 rounded-none px-2 text-[13px] text-foreground/70 hover:bg-foreground/5 hover:text-foreground",
+          isActive && "font-medium text-foreground",
+        )}
+      >
+        {Icon ? <Icon className="size-3.5 opacity-70" aria-hidden="true" /> : null}
+        <span>{title}</span>
+        <ChevronDown
+          aria-hidden="true"
+          className={cn(
+            "ml-auto size-3.5 opacity-50 transition-transform duration-200 ease-out motion-reduce:transition-none",
+            isOpen && "rotate-180",
+          )}
+        />
+      </SidebarMenuButton>
+      <div
+        id={id}
+        inert={!isOpen}
+        className={cn(
+          "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
+          isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+        )}
+      >
+        <div className="overflow-hidden">
+          <div className="mb-1.5 ml-[15px] border-l border-foreground/10 pl-2">{children}</div>
+        </div>
+      </div>
+    </SidebarMenuItem>
+  );
+}
+
+function SidebarLink({
+  href,
+  isActive,
+  onClick,
+  className,
+  children,
+}: {
+  href: string;
+  isActive: boolean;
+  onClick: () => void;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={onClick}
+      aria-current={isActive ? "page" : undefined}
+      className={cn(
+        "flex h-7 items-center truncate px-2 text-[13px] text-foreground/55 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--craft-accent)",
+        className,
+        isActive && "bg-(--craft-accent-soft) font-medium text-(--craft-accent) hover:text-(--craft-accent)",
+      )}
+    >
+      {children}
+    </Link>
+  );
+}
+
+export function ExperimentsSidebar({
+  groups,
+  componentGroups,
+}: {
+  groups: ConceptGroup[];
+  componentGroups: ComponentGroup[];
+}) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const closeMobileSidebar = () => {
@@ -69,90 +198,95 @@ export function ExperimentsSidebar({ groups }: { groups: ConceptGroup[] }) {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {groups.map((group) => {
-          const conceptHref = `/craft/${group.slug}`;
-          const isConceptActive = pathname === conceptHref;
+        <SidebarGroup className="mt-5 p-0">
+          <SidebarGroupLabel
+            render={<Link href="/components" />}
+            onClick={closeMobileSidebar}
+            aria-current={pathname === "/components" ? "page" : undefined}
+            className={cn(sectionLabel, pathname === "/components" && "text-(--craft-accent)")}
+          >
+            Components
+          </SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {componentGroups.map((group) => (
+                <SidebarCategory
+                  key={group.slug}
+                  title={group.title}
+                  icon={categoryIcons[group.slug]}
+                  isActive={group.components.some((component) => component.href === pathname)}
+                  defaultOpen
+                >
+                  {group.components.map((component) => (
+                    <SidebarLink
+                      key={component.slug}
+                      href={component.href}
+                      isActive={pathname === component.href}
+                      onClick={closeMobileSidebar}
+                    >
+                      {component.title}
+                    </SidebarLink>
+                  ))}
+                </SidebarCategory>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
 
-          return (
-            <SidebarGroup key={group.slug} className="mt-4 p-0">
-              <SidebarGroupLabel
-                render={<Link href={conceptHref} />}
-                onClick={closeMobileSidebar}
-                aria-current={isConceptActive ? "page" : undefined}
-                className={cn(
-                  "mb-0.5 h-6 px-2 text-[11px] font-medium text-foreground/45 hover:text-(--craft-accent)",
-                  isConceptActive && "text-(--craft-accent)",
-                )}
-              >
-                {group.title}
-              </SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {group.crafts.map((craft, index) => {
-                    const isActive = pathname === craft.href;
-                    const isHowItWorks = pathname === craft.howItWorksHref;
-                    // The write-up link only opens under the craft you're on, so the
-                    // list stays one line per craft.
-                    const isOpen = Boolean(craft.howItWorksHref) && (isActive || isHowItWorks);
+        <SidebarGroup className="mt-5 p-0">
+          <SidebarGroupLabel className={sectionLabel}>Lab</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {groups.map((group) => {
+                const conceptHref = `/craft/${group.slug}`;
 
-                    return (
-                      <SidebarMenuItem key={craft.slug}>
-                        <SidebarMenuButton
-                          render={<Link href={craft.href} />}
-                          onClick={closeMobileSidebar}
-                          isActive={isActive}
-                          className={cn(
-                            "h-8 rounded-none px-2 text-[13px] hover:bg-(--craft-accent-soft) data-active:bg-(--craft-accent-soft) data-active:font-medium data-active:text-(--craft-accent)",
-                            isActive && "text-(--craft-accent)",
-                            isHowItWorks && "font-medium text-foreground",
-                          )}
-                        >
-                          <span className="w-4 font-mono text-[10px] tabular-nums text-current opacity-40">
-                            {String(index + 1).padStart(2, "0")}
-                          </span>
-                          <span>{craft.title}</span>
-                        </SidebarMenuButton>
-                        {craft.howItWorksHref ? (
-                          <div
-                            inert={!isOpen}
-                            className={cn(
-                              "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
-                              isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
-                            )}
+                return (
+                  <SidebarCategory
+                    key={group.slug}
+                    title={group.title}
+                    icon={categoryIcons[group.slug]}
+                    isActive={pathname === conceptHref || pathname.startsWith(`${conceptHref}/`)}
+                  >
+                    <SidebarLink
+                      href={conceptHref}
+                      isActive={pathname === conceptHref}
+                      onClick={closeMobileSidebar}
+                    >
+                      All {group.title}
+                    </SidebarLink>
+                    {group.crafts.map((craft) => {
+                      const isActive = pathname === craft.href;
+                      const isHowItWorks = pathname === craft.howItWorksHref;
+
+                      return (
+                        <Fragment key={craft.slug}>
+                          <SidebarLink
+                            href={craft.href}
+                            isActive={isActive}
+                            onClick={closeMobileSidebar}
+                            className={isHowItWorks ? "font-medium text-foreground" : undefined}
                           >
-                            <div className="overflow-hidden">
-                              <Link
-                                href={craft.howItWorksHref}
-                                onClick={closeMobileSidebar}
-                                aria-current={isHowItWorks ? "page" : undefined}
-                                className={cn(
-                                  "group/how relative flex h-7 items-center pr-2 pl-8 text-[12px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--craft-accent)",
-                                  isHowItWorks
-                                    ? "font-medium text-(--craft-accent)"
-                                    : "text-foreground/45 hover:text-foreground",
-                                )}
-                              >
-                                {/* A small elbow from the craft's number down into the link. */}
-                                <span
-                                  aria-hidden="true"
-                                  className={cn(
-                                    "absolute top-0 left-[15px] h-1/2 w-2.5 rounded-bl-[5px] border-b border-l transition-colors",
-                                    isHowItWorks ? "border-(--craft-accent)/60" : "border-foreground/20",
-                                  )}
-                                />
-                                How it works
-                              </Link>
-                            </div>
-                          </div>
-                        ) : null}
-                      </SidebarMenuItem>
-                    );
-                  })}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          );
-        })}
+                            {craft.title}
+                          </SidebarLink>
+                          {craft.howItWorksHref && (isActive || isHowItWorks) ? (
+                            <SidebarLink
+                              href={craft.howItWorksHref}
+                              isActive={isHowItWorks}
+                              onClick={closeMobileSidebar}
+                              className="pl-6 text-[12px]"
+                            >
+                              How it works
+                            </SidebarLink>
+                          ) : null}
+                        </Fragment>
+                      );
+                    })}
+                  </SidebarCategory>
+                );
+              })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
       {/* The footer sits outside the scrolling list, so ReelKit stays in view at any scroll position. */}
       <SidebarFooter className="gap-2 border-t border-foreground/10 p-2">

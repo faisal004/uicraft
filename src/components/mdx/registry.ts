@@ -1,4 +1,11 @@
 import { createElement } from "react";
+import {
+  ClawWordmarkExample,
+  FlagCurrencyExample,
+  FlagLanguageExample,
+  FoldControlledExample,
+  ParticleHeadlineExample,
+} from "@/components/library/demos";
 import { PortraitMorph } from "@/components/mdx/portrait-morph";
 import { LookbookHover } from "@/components/mdx/lookbook-hover";
 import { PinchFrame } from "@/components/mdx/pinch-frame";
@@ -92,6 +99,11 @@ import { ViewTransitionThumbnail } from "@/components/mdx/thumbnails/view-transi
 import { AsciiWaveFieldThumbnail } from "@/components/mdx/thumbnails/ascii-wave-field";
 
 export const mdxComponents = {
+  ClawWordmarkExample,
+  FlagCurrencyExample,
+  FlagLanguageExample,
+  FoldControlledExample,
+  ParticleHeadlineExample,
   PortraitMorph,
   LookbookHover,
   PinchFrame,

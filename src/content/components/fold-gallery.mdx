@@ -1,0 +1,70 @@
+---
+title: Fold Gallery
+description: An image gallery that folds one picture away like a paper fan as the next one opens.
+category: galleries
+order: 1
+updatedAt: 2026-12-22
+lab: zigzag-fold
+assets:
+  - { label: namib.jpg, href: /assets/paper-transitions/namib.jpg }
+  - { label: bahamas.jpg, href: /assets/paper-transitions/bahamas.jpg }
+  - { label: lime.jpg, href: /assets/green-carousel/lime.jpg }
+props:
+  - { name: images, type: "{ src: string; alt: string }[]", description: "The pictures, in order. Each is cropped to fill the frame." }
+  - { name: index, type: number, description: "The picture to show, when you control it." }
+  - { name: defaultIndex, type: number, default: "0", description: "The first picture, when you don't." }
+  - { name: onIndexChange, type: "(index: number) => void", description: "Called when a click or arrow key asks for another picture." }
+  - { name: direction, type: "\"horizontal\" | \"vertical\"", default: "\"horizontal\"", description: "Fold across like a fan, or down like a blind." }
+  - { name: folds, type: number, default: "6", description: "Number of pleats, rounded to an even number." }
+  - { name: duration, type: number, default: "1200", description: "Length of one fold in milliseconds." }
+  - { name: shade, type: number, default: "0.5", description: "How dark the creases get, from 0 to 1." }
+  - { name: className, type: string, description: "Classes for the frame. Set the shape here, such as aspect-square." }
+---
+
+## Usage
+
+```tsx
+import { FoldGallery } from "@/components/fold-gallery"
+
+const photos = [
+  { src: "/namib.jpg", alt: "Rust-colored dunes in the Namib" },
+  { src: "/bahamas.jpg", alt: "Turquoise tidal flats in the Bahamas" },
+]
+
+export function Gallery() {
+  return <FoldGallery images={photos} className="max-w-lg" />
+}
+```
+
+Click the picture to go forward, or focus it and use the arrow keys to go either way.
+
+## With your own controls
+
+Pass `index` and the gallery follows it. Thumbnails, tabs, or a timer can all drive the same fold. It takes the shorter way round, so going back folds in the opposite direction.
+
+<FoldControlledExample />
+
+```tsx
+const [index, setIndex] = useState(0)
+
+<FoldGallery
+  images={photos}
+  index={index}
+  onIndexChange={setIndex}
+  direction="vertical"
+/>
+<button onClick={() => setIndex(1)}>Bahamas</button>
+```
+
+## When to use it
+
+It suits a few strong images that people look at one at a time: a project cover, a lookbook, a before and after. For browsing dozens of photos, a second per change gets slow, so use a plain grid or lower `duration`.
+
+## How it behaves
+
+Both pictures are cut into strips, and each strip is tilted in 3D so its neighbors meet at a crease. As one picture gives up width, its strips tilt further and stay the same length, which is what makes it look like paper and not a squeezed image.
+
+- The next picture is loaded before the fold starts, so it never opens onto a blank sheet.
+- Changing `index` during a fold waits for that fold to finish, then goes to the latest picture.
+- The strips exist only while folding. At rest the page holds one ordinary image.
+- With reduced motion on, pictures swap without folding.

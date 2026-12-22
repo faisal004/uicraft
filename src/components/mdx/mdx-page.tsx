@@ -73,7 +73,7 @@ function textOf(node: React.ReactNode): string {
   return "";
 }
 
-function renderMdx(source: string) {
+export function renderMdx(source: string) {
   return (
     <MDXRemote
       source={source}
@@ -151,7 +151,7 @@ export function MdxPage({ document, view = "craft" }: { document: ContentDocumen
 }
 
 // The How it works page: an article column and, on wide screens, the "On this page" rail.
-const BODY_GRID = "mx-auto grid max-w-6xl gap-12 xl:grid-cols-[minmax(0,1fr)_13rem]";
+export const BODY_GRID = "mx-auto grid max-w-6xl gap-12 xl:grid-cols-[minmax(0,1fr)_13rem]";
 
 const dateFormat = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" });
 
