@@ -1,0 +1,116 @@
+---
+title: Timezone Picker
+description: A time zone picker where each city's skyline rises under the sky it has right now, from sunrise to lit windows at night.
+category: inputs
+order: 2
+updatedAt: 2026-12-22
+lab: timezone-sky
+dependencies: ["@base-ui/react"]
+assets:
+  - { label: new-york/skyline.webp, href: /assets/timezone-sky/new-york/skyline.webp }
+  - { label: new-york/taxi.webp, href: /assets/timezone-sky/new-york/taxi.webp }
+  - { label: london/skyline.webp, href: /assets/timezone-sky/london/skyline.webp }
+  - { label: london/bus.webp, href: /assets/timezone-sky/london/bus.webp }
+  - { label: paris/skyline.webp, href: /assets/timezone-sky/paris/skyline.webp }
+  - { label: dubai/skyline.webp, href: /assets/timezone-sky/dubai/skyline.webp }
+  - { label: india/skyline.webp, href: /assets/timezone-sky/india/skyline.webp }
+  - { label: india/ambassador.webp, href: /assets/timezone-sky/india/ambassador.webp }
+  - { label: tokyo/skyline.webp, href: /assets/timezone-sky/tokyo/skyline.webp }
+props:
+  - { name: cities, type: "TimezoneCity[]", default: timezoneCities, description: "The cities to choose from. The six in the demo are exported as timezoneCities." }
+  - { name: value, type: string, description: "The selected time zone, such as \"Europe/London\", when you control it." }
+  - { name: defaultValue, type: string, description: "The starting time zone, when you don't. Without it, the first city is selected." }
+  - { name: onValueChange, type: "(zone: string) => void", description: "Called with the new time zone." }
+  - { name: time, type: Date, description: "A moment to show in every city, such as the start of an event. Without it, the clock is live." }
+  - { name: hour12, type: boolean, default: "false", description: "Show the time with AM and PM." }
+  - { name: speed, type: number, default: "1", description: "Speed of the change between cities. 2 is twice as fast." }
+  - { name: animated, type: boolean, default: "true", description: "Move the traffic, birds, and stars, and animate the change between cities." }
+  - { name: controls, type: boolean, default: "true", description: "Show the row of city tabs." }
+  - { name: label, type: string, default: "\"Time zone\"", description: "Name of the tabs for screen readers." }
+  - { name: name, type: string, description: "Form field name, so the time zone is submitted with a form." }
+  - { name: assetPath, type: string, default: "\"/assets/timezone-sky\"", description: "Folder that holds the pictures." }
+  - { name: className, type: string, description: "Classes for the wrapper, such as its width." }
+---
+
+## Usage
+
+Put the pictures in `public/assets/timezone-sky`, keeping one folder per city. If they live somewhere else, set `assetPath`.
+
+```tsx
+import { TimezonePicker } from "@/components/timezone-picker"
+
+export function TimezoneField() {
+  return <TimezonePicker name="timezone" defaultValue="Europe/London" />
+}
+```
+
+The value is a standard time zone name, so you can store it and pass it straight to `Intl.DateTimeFormat`.
+
+## Show an event in each city
+
+Pass `time` to stop the clock at one moment. Every city then shows its own local time and sky for it.
+
+<TimezoneEventExample />
+
+```tsx
+const launch = new Date("2026-06-15T16:00:00Z")
+const [zone, setZone] = useState("America/New_York")
+
+<TimezonePicker
+  time={launch}
+  value={zone}
+  onValueChange={setZone}
+  label="Show the launch time in"
+/>
+```
+
+Create the date outside the component or keep it in state. It is one moment for everyone, so write it in UTC.
+
+## One city as a clock
+
+With a single city there is nothing to pick, so the tabs disappear.
+
+<TimezoneClockExample />
+
+```tsx
+import { TimezonePicker, timezoneCities } from "@/components/timezone-picker"
+
+const tokyo = timezoneCities.filter(({ zone }) => zone === "Asia/Tokyo")
+
+<TimezonePicker cities={tokyo} hour12 className="max-w-xs" />
+```
+
+## Add your own city
+
+A city needs a time zone, a name, and a skyline picture with a transparent background.
+
+```tsx
+const cities = [
+  ...timezoneCities,
+  {
+    zone: "Australia/Sydney",
+    name: "Sydney",
+    skyline: { src: "/sydney.webp", width: 190 },
+    ground: "#85898c",
+  },
+]
+
+<TimezonePicker cities={cities} />
+```
+
+The scene is 360 units wide, and the skyline sits against its right edge. `width` is how many of those units the picture takes up before it is enlarged by `zoom`, which is 1.3 unless you change it. `lit` sets how many windows light up at night, from 0 to 1.
+
+## When to use it
+
+It suits a short list of places people recognize: office locations, event cities, or a world clock. For a form that has to offer every time zone, use a searchable list instead.
+
+## How it behaves
+
+The sky color, the sun or moon, and the stars all come from the local hour. When you change city, the old skyline sinks, the sky runs forward or back to the new hour, and the next skyline rises.
+
+- Daylight saving time is handled by the browser's own time zone data.
+- The sun always rises around 6 and sets around 18. It does not follow the real sunrise for the date or place.
+- Windows are found by looking for small dark shapes in the picture. Pictures from another domain still show, but their windows stay dark.
+- Arrow keys move between cities, and screen readers hear the city, time, and part of the day.
+- Drawing stops while the picker is off screen.
+- With reduced motion on, the traffic stays still and cities swap at once. The clock keeps running.

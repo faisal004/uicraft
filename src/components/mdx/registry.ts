@@ -8,6 +8,8 @@ import {
   FoldControlledExample,
   ParticleHeadlineExample,
   SilhouetteTabsExample,
+  TimezoneClockExample,
+  TimezoneEventExample,
 } from "@/components/library/demos";
 import { PortraitMorph } from "@/components/mdx/portrait-morph";
 import { LookbookHover } from "@/components/mdx/lookbook-hover";
@@ -110,6 +112,8 @@ export const mdxComponents = {
   FlagLanguageExample,
   FoldControlledExample,
   ParticleHeadlineExample,
+  TimezoneClockExample,
+  TimezoneEventExample,
   PortraitMorph,
   LookbookHover,
   PinchFrame,

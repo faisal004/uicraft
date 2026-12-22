@@ -10,6 +10,7 @@ import { FlagSelect } from "@/components/library/flag-select";
 import { FoldGallery } from "@/components/library/fold-gallery";
 import { ParticleText } from "@/components/library/particle-text";
 import { SilhouetteCarousel } from "@/components/library/silhouette-carousel";
+import { TimezonePicker, timezoneCities } from "@/components/library/timezone-picker";
 import { TweakAction, TweakChoice, TweakRange, Tweaks, TweakSwitch } from "@/components/tweaks";
 import { cn } from "@/lib/utils";
 
@@ -485,6 +486,75 @@ export function ParticleHeadlineExample() {
   );
 }
 
+const utcHour = (hour: number) => new Date(Date.UTC(2026, 5, 15, Math.floor(hour), Math.round((hour % 1) * 60)));
+
+function TimezonePickerDemo() {
+  const [live, setLive] = useState(true);
+  const [hour, setHour] = useState(18);
+  const [speed, setSpeed] = useState(1);
+  const [hour12, setHour12] = useState(false);
+
+  return (
+    <Demo
+      tweaks={
+        <>
+          <TweakSwitch label="Real time" checked={live} onChange={setLive} />
+          <TweakRange
+            label="Time in UTC"
+            value={hour}
+            min={0}
+            max={23.75}
+            step={0.25}
+            unit="h"
+            decimals={2}
+            onChange={(next) => {
+              setHour(next);
+              setLive(false);
+            }}
+          />
+          <TweakRange label="Speed" value={speed} min={0.3} max={2} step={0.1} unit="×" decimals={1} onChange={setSpeed} />
+          <TweakSwitch label="12-hour clock" checked={hour12} onChange={setHour12} />
+        </>
+      }
+    >
+      <TimezonePicker time={live ? undefined : utcHour(hour)} speed={speed} hour12={hour12} />
+    </Demo>
+  );
+}
+
+const launch = utcHour(16);
+
+export function TimezoneEventExample() {
+  const [zone, setZone] = useState("America/New_York");
+  const local = new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone,
+    weekday: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(launch);
+
+  return (
+    <Example>
+      <div className="grid w-full max-w-md justify-items-center gap-5">
+        <TimezonePicker time={launch} value={zone} onValueChange={setZone} label="Show the launch time in" />
+        <p className="text-sm text-muted-foreground">
+          We launch on <span className="font-medium text-foreground">{local}</span>
+        </p>
+      </div>
+    </Example>
+  );
+}
+
+const tokyo = timezoneCities.filter(({ zone }) => zone === "Asia/Tokyo");
+
+export function TimezoneClockExample() {
+  return (
+    <Example>
+      <TimezonePicker cities={tokyo} hour12 className="max-w-xs" />
+    </Example>
+  );
+}
+
 export const componentDemos: Record<string, React.ComponentType> = {
   "particle-text": ParticleTextDemo,
   "flag-select": FlagSelectDemo,
@@ -494,6 +564,7 @@ export const componentDemos: Record<string, React.ComponentType> = {
   "blob-morph-carousel": BlobMorphCarouselDemo,
   "silhouette-carousel": SilhouetteCarouselDemo,
   "claw-footer": ClawFooterDemo,
+  "timezone-picker": TimezonePickerDemo,
 };
 
 export function ComponentDemo({ slug }: { slug: string }) {
@@ -576,6 +647,13 @@ export function ComponentThumbnail({ slug }: { slug: string }) {
   }
   if (slug === "claw-footer") {
     return <ClawFooter word="UICraft" letter={3} className="bg-transparent" />;
+  }
+  if (slug === "timezone-picker") {
+    return (
+      <div inert className="w-full max-w-64">
+        <TimezonePicker controls={false} animated={false} />
+      </div>
+    );
   }
   return null;
 }
