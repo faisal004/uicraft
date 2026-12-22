@@ -79,30 +79,27 @@ const contacts = [
 const sectionLabel =
   "mb-0.5 h-6 px-2 text-[11px] font-medium text-foreground/45 [a]:hover:text-(--craft-accent)";
 
-/** One category: an icon row that opens onto its links. The category you are in starts open. */
+/** One category: an icon row that opens onto its links. Every category starts open. */
 function SidebarCategory({
   title,
   icon: Icon,
   isActive,
-  defaultOpen = false,
   children,
 }: {
   title: string;
   icon?: LucideIcon;
   isActive: boolean;
-  defaultOpen?: boolean;
   children: ReactNode;
 }) {
   const id = useId();
-  const [toggled, setToggled] = useState<boolean | null>(null);
-  const isOpen = toggled ?? (defaultOpen || isActive);
+  const [isOpen, setIsOpen] = useState(true);
 
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
         aria-expanded={isOpen}
         aria-controls={id}
-        onClick={() => setToggled(!isOpen)}
+        onClick={() => setIsOpen(!isOpen)}
         className={cn(
           "h-8 gap-2.5 rounded-none px-2 text-[13px] text-foreground/70 hover:bg-foreground/5 hover:text-foreground",
           isActive && "font-medium text-foreground",
@@ -224,7 +221,6 @@ export function ExperimentsSidebar({
                   title={group.title}
                   icon={categoryIcons[group.slug]}
                   isActive={group.components.some((component) => component.href === pathname)}
-                  defaultOpen
                 >
                   {group.components.map((component) => (
                     <SidebarLink
