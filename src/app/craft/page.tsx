@@ -96,6 +96,10 @@ export default function CraftPage() {
               details I like, because making one is the best way I know to understand it.
             </p>
             <p>
+              Not everything here starts with something I saw. Sometimes the idea is my own, and
+              this is where I try it out.
+            </p>
+            <p>
               So there are two parts here. The lab holds the experiments, and the components are what
               I kept from them. You can take anything from either.
             </p>
