@@ -185,23 +185,6 @@ export function CraftCanvas({ crafts, className }: { crafts: CanvasCraft[]; clas
 
   useEffect(() => {
     const viewport = viewportRef.current;
-    if (!viewport) return;
-    const onWheel = (event: WheelEvent) => {
-      // Stacked layouts scroll as a page, so the wheel belongs to the page there.
-      if (document.documentElement.scrollHeight > window.innerHeight + 1) return;
-      event.preventDefault();
-      const scale = event.deltaMode === 1 ? 16 : 1;
-
-      const dx = event.shiftKey && event.deltaX === 0 ? event.deltaY : event.deltaX;
-      const dy = event.shiftKey && event.deltaX === 0 ? 0 : event.deltaY;
-      panBy(-dx * scale, -dy * scale);
-    };
-    viewport.addEventListener("wheel", onWheel, { passive: false });
-    return () => viewport.removeEventListener("wheel", onWheel);
-  }, [panBy]);
-
-  useEffect(() => {
-    const viewport = viewportRef.current;
     const layer = layerRef.current;
     if (!viewport || !layer) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -213,8 +196,7 @@ export function CraftCanvas({ crafts, className }: { crafts: CanvasCraft[]; clas
 
     const focus = () => {
       const { width, height } = size.current;
-      const stacked = width >= window.innerWidth;
-      return { x: width * (stacked ? 0.5 : 0.54), y: height / 2, room: stacked ? 0.76 : 0.6 };
+      return { x: width / 2, y: height / 2, room: width < 1024 ? 0.76 : 0.6 };
     };
 
     const depart = () => {
@@ -426,7 +408,7 @@ export function CraftCanvas({ crafts, className }: { crafts: CanvasCraft[]; clas
       <div
         ref={viewportRef}
         role="region"
-        aria-label="Every experiment on an endless canvas. Drag, scroll, or use the arrow keys to look around."
+        aria-label="Every experiment on an endless canvas. Drag, or use the arrow keys to look around."
         tabIndex={0}
         onPointerDownCapture={onPointerDown}
         onPointerEnter={(event) => {
@@ -441,7 +423,7 @@ export function CraftCanvas({ crafts, className }: { crafts: CanvasCraft[]; clas
         onBlurCapture={() => {
           focused.current = false;
         }}
-        className="absolute inset-0 cursor-grab max-lg:mask-t-from-75% lg:mask-l-from-62% min-[100rem]:mask-r-from-85% touch-pan-y overflow-hidden select-none outline-none focus-visible:ring-3 focus-visible:ring-(--craft-accent) focus-visible:ring-inset data-panning:cursor-grabbing lg:touch-none"
+        className="absolute inset-0 cursor-grab mask-y-from-85% lg:mask-x-from-85% touch-pan-y overflow-hidden select-none outline-none focus-visible:ring-3 focus-visible:ring-(--craft-accent) focus-visible:ring-inset data-panning:cursor-grabbing"
       >
         <div ref={layerRef} className="absolute top-0 left-0 origin-top-left">
           {placed.map((cell) => (

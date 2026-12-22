@@ -520,6 +520,41 @@ export function ComponentDemo({ slug }: { slug: string }) {
   return Preview ? <Preview /> : null;
 }
 
+/** The components at the size they take on the landing page's workbench. */
+export function ComponentBench({ slug }: { slug: string }) {
+  switch (slug) {
+    case "particle-text":
+      return <ParticleText words={["Design", "Build", "Ship"]} className="text-6xl font-bold tracking-tight sm:text-8xl" />;
+    case "flag-select":
+      return <FlagSelect label="Country" options={countries} defaultValue="in" className="w-72 max-w-full" />;
+    case "card-form":
+      return (
+        <CardForm
+          submitLabel="Pay $48.00"
+          successMessage="Demo payment complete. Nothing was charged."
+          className="max-w-80"
+          onSubmit={() => new Promise((resolve) => setTimeout(resolve, 2200))}
+        />
+      );
+    case "fold-gallery":
+      return <FoldGallery images={photos} className="max-w-lg" />;
+    case "blob-carousel":
+      return <BlobCarousel slides={greens} label="Green photos" className="h-full" />;
+    case "blob-morph-carousel":
+      return <BlobMorphCarousel slides={objects} label="Colorful photos" className="h-full" />;
+    case "silhouette-carousel":
+      return <SilhouetteCarousel slides={subjects} label="Street photos" className="h-full" />;
+    case "claw-footer":
+      return (
+        <ClawFooter word="UICraft" letter={3} columns={footerColumns}>
+          Interface experiments, turned into components you can paste.
+        </ClawFooter>
+      );
+    default:
+      return null;
+  }
+}
+
 export function ComponentThumbnail({ slug }: { slug: string }) {
   if (slug === "particle-text") {
     return <ParticleText words={["Design", "Build", "Ship"]} className="text-5xl font-bold" />;

@@ -1,0 +1,20 @@
+.word,
+.word > span {
+  display: inline-block;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .word:hover > span {
+    color: var(--craft-accent);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .word > span {
+    transition: transform 150ms ease-out, color 150ms ease-out;
+  }
+
+  .word:hover > span {
+    transform: translateY(-0.065em);
+  }
+}
