@@ -40,17 +40,22 @@ export function ClawDot({ wide = false }: { wide?: boolean }) {
   const dotX = layout ? layout.stemX + STEM.width / 2 : 0;
   const dotY = BASELINE - STEM.height - DOT.above;
   const inset = (layout?.start ?? 85) - 6;
-  const viewBox = wide ? `${inset} 54 ${500 - inset * 2} 102` : "0 0 500 250";
+  const viewBox = wide ? `${inset} 86 ${500 - inset * 2} 70` : "0 0 500 250";
 
   function paint(time: number) {
-    const jointY = dotY - DOT.grip;
-    const pose = clawPose(time, 0, jointY - DOT.startY, DOT.hold);
-    const y = jointY - pose.offset;
-    carriageRef.current?.setAttribute("transform", `translate(${dotX} ${y}) rotate(90) scale(0.62)`);
+    const jointX = wide ? dotX - DOT.grip : dotX;
+    const jointY = wide ? dotY : dotY - DOT.grip;
+    const travel = wide ? jointX - inset + 72 : jointY - DOT.startY;
+    const pose = clawPose(time, 0, travel, DOT.hold);
+    const x = wide ? jointX - pose.offset : jointX;
+    const y = wide ? jointY : jointY - pose.offset;
+    const orientation = wide ? "scale(0.62 0.48)" : "rotate(90) scale(0.62)";
+    carriageRef.current?.setAttribute("transform", `translate(${x} ${y}) ${orientation}`);
     upperRef.current?.setAttribute("transform", `rotate(${-pose.angle})`);
     lowerRef.current?.setAttribute("transform", `rotate(${pose.angle})`);
-    const mascotY = pose.holding ? y + DOT.grip : dotY;
-    dotRef.current?.setAttribute("transform", `translate(${dotX - DOT.size / 2} ${mascotY - DOT.size / 2})`);
+    const mascotX = pose.holding && wide ? x + DOT.grip : dotX;
+    const mascotY = pose.holding && !wide ? y + DOT.grip : dotY;
+    dotRef.current?.setAttribute("transform", `translate(${mascotX - DOT.size / 2} ${mascotY - DOT.size / 2})`);
   }
 
   function play() {
@@ -87,7 +92,7 @@ export function ClawDot({ wide = false }: { wide?: boolean }) {
     };
     // Playback reads the measured layout through paint's closure.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout]);
+  }, [layout, wide]);
 
   return (
     <button
@@ -101,7 +106,7 @@ export function ClawDot({ wide = false }: { wide?: boolean }) {
       <svg
         viewBox={viewBox}
         preserveAspectRatio={wide ? "xMidYMax meet" : undefined}
-        className={`block w-full ${wide ? "aspect-[13/4] overflow-hidden" : ""}`}
+        className={`block w-full ${wide ? "aspect-[47/10] overflow-hidden" : ""}`}
         aria-hidden="true"
       >
         <g

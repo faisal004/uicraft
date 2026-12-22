@@ -30,7 +30,7 @@ export function SiteFooter({ components = getComponents() }: { components?: Comp
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-5 gap-y-8 border-t border-foreground/10 py-10 sm:grid-cols-4 sm:gap-x-8 sm:py-14">
+        <div className="grid grid-cols-2 gap-x-5 gap-y-8 border-t border-foreground/10 pt-10 pb-5 sm:grid-cols-4 sm:gap-x-8 sm:pt-14 sm:pb-6">
           <nav aria-label="Component directory" className="col-span-2 min-w-0">
             <h2 className="font-heading text-base">
               <Link href="/components" className="inline-flex items-center gap-2 hover:text-(--craft-accent) focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--craft-accent)">
