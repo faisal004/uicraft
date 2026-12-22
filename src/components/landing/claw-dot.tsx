@@ -10,7 +10,14 @@ const BASELINE = 168;
 const FONT = 96;
 const STEM = { width: 13, height: 47 };
 const GAP = 7; // space either side of the stem
-const DOT = { size: 19, above: 18, grip: 34, hold: 5, startY: -80 }; // above: gap between the dot centre and the stem top
+// above: from the dot centre to the stem top, enough for the lower finger to pass over the letters.
+// grip: from the claw's joint to the dot centre.
+const DOT = { size: 19, above: 23, grip: 24, startY: -80 };
+const STROKE = 1.8;
+// Closed, each fingertip rests on the dot's edge, so half a stroke sits outside it.
+const TOUCH = DOT.size / 2 + STROKE / 2;
+const FINGER = `L 12 ${TOUCH + 3.5} L ${DOT.grip + 1} ${TOUCH}`;
+const OPEN = 0.45; // the lab claw opens 30 degrees, which would hit the u here
 const END = CLAW_END + 200;
 
 /** The SVG claw technique as a wordmark: a claw drops the dot onto the i. Hover or tap to replay. */
@@ -22,6 +29,7 @@ export function ClawDot({ wide = false }: { wide?: boolean }) {
   const upperRef = useRef<SVGGElement>(null);
   const lowerRef = useRef<SVGGElement>(null);
   const dotRef = useRef<SVGGElement>(null);
+  const edgeRef = useRef(0);
   const frameRef = useRef(0);
   const [layout, setLayout] = useState<{ start: number; stemX: number; craftX: number } | null>(null);
 
@@ -40,26 +48,35 @@ export function ClawDot({ wide = false }: { wide?: boolean }) {
   const dotX = layout ? layout.stemX + STEM.width / 2 : 0;
   const dotY = BASELINE - STEM.height - DOT.above;
   const inset = (layout?.start ?? 85) - 6;
-  const viewBox = wide ? `${inset} 86 ${500 - inset * 2} 70` : "0 0 500 250";
+  const viewBox = wide ? `${inset} 74 ${500 - inset * 2} 82` : "0 0 500 250";
 
   function paint(time: number) {
     const jointX = wide ? dotX - DOT.grip : dotX;
     const jointY = wide ? dotY : dotY - DOT.grip;
-    const travel = wide ? jointX - inset + 72 : jointY - DOT.startY;
-    const pose = clawPose(time, 0, travel, DOT.hold);
+    const travel = wide ? jointX - edgeRef.current + DOT.grip + DOT.size : jointY - DOT.startY;
+    const pose = clawPose(time, 0, travel, 0);
+    const angle = pose.angle * OPEN;
     const x = wide ? jointX - pose.offset : jointX;
     const y = wide ? jointY : jointY - pose.offset;
-    const orientation = wide ? "scale(0.62 0.48)" : "rotate(90) scale(0.62)";
+    const orientation = wide ? "" : "rotate(90)";
     carriageRef.current?.setAttribute("transform", `translate(${x} ${y}) ${orientation}`);
-    upperRef.current?.setAttribute("transform", `rotate(${-pose.angle})`);
-    lowerRef.current?.setAttribute("transform", `rotate(${pose.angle})`);
+    upperRef.current?.setAttribute("transform", `rotate(${-angle})`);
+    lowerRef.current?.setAttribute("transform", `rotate(${angle})`);
     const mascotX = pose.holding && wide ? x + DOT.grip : dotX;
     const mascotY = pose.holding && !wide ? y + DOT.grip : dotY;
     dotRef.current?.setAttribute("transform", `translate(${mascotX - DOT.size / 2} ${mascotY - DOT.size / 2})`);
   }
 
+  /** Finds the footer's own left edge in viewBox units, so the claw comes from there and not from the padding. */
+  function measureEdge() {
+    const matrix = sceneRef.current?.querySelector("svg")?.getScreenCTM();
+    const footer = sceneRef.current?.closest("footer");
+    if (matrix && footer) edgeRef.current = (footer.getBoundingClientRect().left - matrix.e) / matrix.a;
+  }
+
   function play() {
     if (frameRef.current) return; // already running
+    measureEdge();
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       paint(END);
       return;
@@ -75,6 +92,7 @@ export function ClawDot({ wide = false }: { wide?: boolean }) {
 
   useEffect(() => {
     if (!layout) return;
+    measureEdge();
     paint(END);
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -106,7 +124,7 @@ export function ClawDot({ wide = false }: { wide?: boolean }) {
       <svg
         viewBox={viewBox}
         preserveAspectRatio={wide ? "xMidYMax meet" : undefined}
-        className={`block w-full ${wide ? "aspect-[47/10] overflow-hidden" : ""}`}
+        className={`block w-full ${wide ? "aspect-[4/1] overflow-visible" : ""}`}
         aria-hidden="true"
       >
         <g
@@ -130,16 +148,17 @@ export function ClawDot({ wide = false }: { wide?: boolean }) {
               ref={carriageRef}
               fill="none"
               stroke="currentColor"
-              strokeWidth="3"
+              strokeWidth={STROKE}
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
-              transform={`translate(${dotX} -200)`}
+              pointerEvents="none"
+              transform={`translate(${dotX} -400)`}
             >
-              <path d="M -500 0 H 0" />
-              <g ref={upperRef}><path d="M 0 0 L 28 -25 L 56 -7" /></g>
-              <g ref={lowerRef}><path d="M 0 0 L 28 25 L 56 7" /></g>
-              <circle r="9" fill="var(--craft-muted-surface)" />
+              <path d="M -4000 0 H 0" />
+              <g ref={upperRef}><path d={`M 0 0 ${FINGER}`} transform="scale(1 -1)" /></g>
+              <g ref={lowerRef}><path d={`M 0 0 ${FINGER}`} /></g>
+              <circle r="4.5" fill="var(--craft-sidebar)" />
             </g>
           </>
         ) : null}
