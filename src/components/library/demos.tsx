@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowUpRight, Check, Plus, Rocket, Trash2 } from "lucide-react";
 
 import { BlobCarousel } from "@/components/library/blob-carousel";
 import { BlobMorphCarousel } from "@/components/library/blob-morph-carousel";
@@ -8,8 +10,10 @@ import { CardForm } from "@/components/library/card-form";
 import { ClawFooter } from "@/components/library/claw-footer";
 import { FlagSelect } from "@/components/library/flag-select";
 import { FoldGallery } from "@/components/library/fold-gallery";
+import { HoldButton } from "@/components/library/hold-button";
 import { ParticleText } from "@/components/library/particle-text";
 import { SilhouetteCarousel } from "@/components/library/silhouette-carousel";
+import { TastefulButton, tastefulButtonClass } from "@/components/library/tasteful-button";
 import { TimezonePicker, timezoneCities } from "@/components/library/timezone-picker";
 import { TweakAction, TweakChoice, TweakRange, Tweaks, TweakSwitch } from "@/components/tweaks";
 import { cn } from "@/lib/utils";
@@ -555,6 +559,193 @@ export function TimezoneClockExample() {
   );
 }
 
+function HoldButtonDemo() {
+  const [duration, setDuration] = useState(1200);
+  const [cracks, setCracks] = useState(10);
+  const [force, setForce] = useState(1);
+
+  return (
+    <Demo
+      tweaks={
+        <>
+          <TweakRange label="Hold time" value={duration} min={400} max={3000} step={100} unit="ms" onChange={setDuration} />
+          <TweakRange label="Cracks" value={cracks} min={5} max={16} step={1} onChange={setCracks} />
+          <TweakRange label="Force" value={force} min={0} max={2} step={0.1} unit="×" decimals={1} onChange={setForce} />
+        </>
+      }
+    >
+      <HoldButton duration={duration} cracks={cracks} force={force} doneMessage="Deleted" onConfirm={() => undefined}>
+        <Trash2 aria-hidden="true" />
+        Hold to delete
+      </HoldButton>
+    </Demo>
+  );
+}
+
+const projects = ["Portfolio", "Old landing page", "Untitled draft"];
+
+export function HoldListExample() {
+  const [items, setItems] = useState(projects);
+
+  return (
+    <Example>
+      <div className="w-full max-w-md">
+        <ul className="divide-y divide-border">
+          {items.map((name) => (
+            <li key={name} className="flex items-center justify-between gap-4 py-3 text-sm">
+              {name}
+              <HoldButton
+                aria-label={`Hold to delete ${name}`}
+                duration={800}
+                className="h-8 px-3 text-xs"
+                onConfirm={() => setItems((current) => current.filter((item) => item !== name))}
+              >
+                Hold to delete
+              </HoldButton>
+            </li>
+          ))}
+        </ul>
+        {items.length === 0 ? (
+          <div className="grid justify-items-center gap-3 text-sm text-muted-foreground">
+            Nothing left to delete.
+            <button type="button" onClick={() => setItems(projects)} className={demoToggle}>
+              Bring them back
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </Example>
+  );
+}
+
+export function HoldPublishExample() {
+  return (
+    <Example>
+      <HoldButton
+        duration={1600}
+        cracks={14}
+        doneMessage="Published"
+        onConfirm={() => new Promise((resolve) => setTimeout(resolve, 1000))}
+        className="h-12 rounded-full bg-foreground px-7 text-background hover:bg-foreground/90 dark:bg-foreground dark:hover:bg-foreground/90"
+      >
+        <Rocket aria-hidden="true" />
+        Hold to publish
+      </HoldButton>
+    </Example>
+  );
+}
+
+function HoldButtonThumbnail() {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const button = ref.current?.querySelector("button");
+    if (!button || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let release: ReturnType<typeof setTimeout> | undefined;
+    const send = (type: string) => button.dispatchEvent(new KeyboardEvent(type, { key: " " }));
+    const loop = setInterval(() => {
+      if (document.hidden) return;
+      send("keydown");
+      release = setTimeout(() => send("keyup"), 1900);
+    }, 3200);
+    return () => {
+      clearInterval(loop);
+      clearTimeout(release);
+    };
+  }, []);
+
+  return (
+    <div ref={ref} inert>
+      <HoldButton duration={2600} onConfirm={() => undefined}>
+        <Trash2 aria-hidden="true" />
+        Hold to delete
+      </HoldButton>
+    </div>
+  );
+}
+
+const tastefulVariants = ["dark", "light", "danger"] as const;
+const tastefulSizes = ["sm", "md", "lg"] as const;
+
+function TastefulButtonDemo() {
+  const [variant, setVariant] = useState<(typeof tastefulVariants)[number]>("dark");
+  const [size, setSize] = useState<(typeof tastefulSizes)[number]>("md");
+  const [loading, setLoading] = useState(false);
+
+  return (
+    <Demo
+      tweaks={
+        <>
+          <TweakChoice label="Variant" value={variant} options={tastefulVariants} onChange={setVariant} />
+          <TweakChoice label="Size" value={size} options={tastefulSizes} onChange={setSize} />
+          <TweakSwitch label="Loading" checked={loading} onChange={setLoading} />
+        </>
+      }
+    >
+      <TastefulButton variant={variant} size={size} loading={loading}>
+        View project
+        <ArrowUpRight aria-hidden="true" />
+      </TastefulButton>
+    </Demo>
+  );
+}
+
+export function TastefulSaveExample() {
+  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
+
+  useEffect(() => {
+    if (state === "idle") return;
+    const timer = setTimeout(() => setState(state === "saving" ? "saved" : "idle"), 1600);
+    return () => clearTimeout(timer);
+  }, [state]);
+
+  return (
+    <Example>
+      <div>
+        <TastefulButton loading={state === "saving"} onClick={() => setState("saving")} className="min-w-32">
+          {state === "saved" ? (
+            <>
+              <Check aria-hidden="true" />
+              Saved
+            </>
+          ) : (
+            "Save changes"
+          )}
+        </TastefulButton>
+        <span role="status" className="sr-only">
+          {state === "saving" ? "Saving" : state === "saved" ? "Saved" : ""}
+        </span>
+      </div>
+    </Example>
+  );
+}
+
+export function TastefulColorsExample() {
+  return (
+    <Example>
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <TastefulButton className="[--shade:24%] [--shine:28%] [--tone:#2563eb]">Upgrade</TastefulButton>
+        <TastefulButton className="[--shade:24%] [--shine:28%] [--tone:#7c3aed]">Invite team</TastefulButton>
+        <TastefulButton className="[--shade:24%] [--shine:28%] [--tone:#0b7a4b]">Approve</TastefulButton>
+        <TastefulButton variant="light" size="icon" aria-label="Add item">
+          <Plus aria-hidden="true" />
+        </TastefulButton>
+      </div>
+    </Example>
+  );
+}
+
+export function TastefulLinkExample() {
+  return (
+    <Example>
+      <Link href="/craft/design-engineering/tasteful-button" className={tastefulButtonClass({ variant: "light" })}>
+        Open the lab craft
+        <ArrowUpRight aria-hidden="true" />
+      </Link>
+    </Example>
+  );
+}
+
 export const componentDemos: Record<string, React.ComponentType> = {
   "particle-text": ParticleTextDemo,
   "flag-select": FlagSelectDemo,
@@ -565,6 +756,8 @@ export const componentDemos: Record<string, React.ComponentType> = {
   "silhouette-carousel": SilhouetteCarouselDemo,
   "claw-footer": ClawFooterDemo,
   "timezone-picker": TimezonePickerDemo,
+  "tasteful-button": TastefulButtonDemo,
+  "hold-button": HoldButtonDemo,
 };
 
 export function ComponentDemo({ slug }: { slug: string }) {
@@ -647,6 +840,19 @@ export function ComponentThumbnail({ slug }: { slug: string }) {
   }
   if (slug === "claw-footer") {
     return <ClawFooter word="UICraft" letter={3} className="bg-transparent" />;
+  }
+  if (slug === "tasteful-button") {
+    return (
+      <div inert>
+        <TastefulButton size="lg">
+          View project
+          <ArrowUpRight aria-hidden="true" />
+        </TastefulButton>
+      </div>
+    );
+  }
+  if (slug === "hold-button") {
+    return <HoldButtonThumbnail />;
   }
   if (slug === "timezone-picker") {
     return (
