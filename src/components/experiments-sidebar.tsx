@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 
 import { DotField } from "@/components/dot-field";
-import { Mascot } from "@/components/mascot";
+import { headerBarClassName, SiteLogo } from "@/components/site-logo";
 import { SpinStar } from "@/components/spin-star";
 
 import {
@@ -167,15 +167,8 @@ export function ExperimentsSidebar({
 
   return (
     <Sidebar collapsible="offcanvas" className="border-foreground/10 bg-(--craft-sidebar)">
-      <SidebarHeader className="h-12 justify-center border-b border-foreground/10 px-3">
-        <Link
-          href="/"
-          onClick={closeMobileSidebar}
-          className="group flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--craft-accent)"
-        >
-          <Mascot className="shrink-0" />
-          <span className="font-heading text-sm">UICraft</span>
-        </Link>
+      <SidebarHeader className={cn(headerBarClassName, "justify-center py-0")}>
+        <SiteLogo onClick={closeMobileSidebar} />
       </SidebarHeader>
 
       <SidebarContent className="px-2 py-3">

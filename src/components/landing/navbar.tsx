@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { Menu } from "lucide-react";
 
-import { Mascot } from "@/components/mascot";
+import { headerBarClassName, SiteLogo } from "@/components/site-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { author, links } from "@/lib/site";
 
@@ -19,15 +18,11 @@ const iconClassName =
 
 export function Navbar() {
   return (
-    <header className="sticky top-0 z-30 border-b border-foreground/10 bg-(--craft-page)">
-      <nav aria-label="Main" className="flex h-14 items-center gap-6 px-5 sm:px-8 lg:px-10">
-        <Link
-          href="/"
-          className="font-heading mr-auto flex items-center gap-2.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--craft-accent)"
-        >
-          <Mascot size={24} className="shrink-0" />
-          UICraft
-        </Link>
+    <header className="sticky top-0 z-30 bg-(--craft-page)">
+      <nav aria-label="Main" className={`${headerBarClassName} flex items-center gap-6`}>
+        <div className="mr-auto">
+          <SiteLogo />
+        </div>
         <ul className="hidden items-center gap-6 text-[13px] md:flex">
           {items.map((item) => (
             <li key={item.href}>

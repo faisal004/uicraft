@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 
 import { ExperimentsSidebar } from "@/components/experiments-sidebar";
-import { Mascot } from "@/components/mascot";
+import { headerBarClassName, SiteLogo } from "@/components/site-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { getCraftsByConcept } from "@/lib/content";
@@ -17,14 +17,11 @@ export default function CraftLayout({ children }: { children: ReactNode }) {
     >
       <ExperimentsSidebar groups={groups} componentGroups={getComponentsByCategory()} />
       <SidebarInset className="bg-(--craft-page) text-foreground">
-        <header className="flex h-12 shrink-0 items-center gap-3 border-b border-foreground/10 px-4 md:hidden">
-          <SidebarTrigger aria-label="Open navigation" />
-          <span className="font-heading inline-flex items-center gap-2 text-sm">
-            <Mascot className="shrink-0" />
-            UICraft
-          </span>
-          <div className="ml-auto">
-            <ThemeToggle />
+        <header className={`${headerBarClassName} flex shrink-0 items-center justify-between md:hidden`}>
+          <SiteLogo />
+          <div className="-mr-2 flex items-center">
+            <ThemeToggle className="size-9 text-foreground/70 hover:bg-foreground/10 hover:text-foreground" />
+            <SidebarTrigger aria-label="Open navigation" className="size-9 text-foreground/70" />
           </div>
         </header>
         {children}

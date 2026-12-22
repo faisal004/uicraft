@@ -420,7 +420,7 @@ export function CraftCanvas({ crafts, className }: { crafts: CanvasCraft[]; clas
 
   return (
     <div className={cn(
-        "relative overflow-hidden bg-linear-to-b from-(--craft-page) to-(--craft-muted-surface) to-50% lg:bg-linear-to-r",
+        "relative overflow-hidden bg-(--craft-page)",
         className,
       )}>
       <div
@@ -441,7 +441,7 @@ export function CraftCanvas({ crafts, className }: { crafts: CanvasCraft[]; clas
         onBlurCapture={() => {
           focused.current = false;
         }}
-        className="absolute inset-0 cursor-grab max-lg:mask-t-from-75% lg:mask-l-from-62% touch-pan-y overflow-hidden select-none outline-none focus-visible:ring-3 focus-visible:ring-(--craft-accent) focus-visible:ring-inset data-panning:cursor-grabbing lg:touch-none"
+        className="absolute inset-0 cursor-grab max-lg:mask-t-from-75% lg:mask-l-from-62% xl:mask-r-from-80% touch-pan-y overflow-hidden select-none outline-none focus-visible:ring-3 focus-visible:ring-(--craft-accent) focus-visible:ring-inset data-panning:cursor-grabbing lg:touch-none"
       >
         <div ref={layerRef} className="absolute top-0 left-0 origin-top-left">
           {placed.map((cell) => (
