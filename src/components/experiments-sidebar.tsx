@@ -11,6 +11,7 @@ import {
   ChevronDown,
   CreditCard,
   GalleryHorizontalEnd,
+  Globe,
   Grid2x2,
   MousePointerClick,
   PanelBottom,
@@ -25,7 +26,6 @@ import {
 
 import { DotField } from "@/components/dot-field";
 import { headerBarClassName, SiteLogo } from "@/components/site-logo";
-import { SpinStar } from "@/components/spin-star";
 
 import {
   Sidebar,
@@ -42,7 +42,6 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import type { ConceptGroup } from "@/lib/content";
-import { ThemeToggle } from "@/components/theme-toggle";
 import type { ComponentGroup } from "@/lib/library";
 import { links } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -62,6 +61,20 @@ const categoryIcons: Record<string, LucideIcon> = {
   canvas: Grid2x2,
   webgl: Box,
 };
+
+function XLogo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.66l-5.21-6.82-5.97 6.82H1.67l7.73-8.84L1.25 2.25h6.83l4.71 6.23 5.45-6.23Zm-1.16 17.52h1.83L7.08 4.13H5.12l11.96 15.64Z" />
+    </svg>
+  );
+}
+
+const contacts = [
+  { label: "My website", href: links.contact, icon: Globe },
+  { label: "Twitter", href: links.twitter, icon: XLogo },
+  { label: "Book a call", href: links.bookCall, icon: CalendarDays },
+];
 
 const sectionLabel =
   "mb-0.5 h-6 px-2 text-[11px] font-medium text-foreground/45 [a]:hover:text-(--craft-accent)";
@@ -162,8 +175,6 @@ export function ExperimentsSidebar({
   const closeMobileSidebar = () => {
     if (isMobile) setOpenMobile(false);
   };
-  const footerAction =
-    "flex min-h-16 flex-col items-center justify-center gap-2 border border-foreground/10 bg-(--craft-surface) px-1 text-center text-[11px] font-medium text-foreground/65 transition-colors hover:border-(--craft-accent) hover:text-(--craft-accent) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--craft-accent)";
 
   return (
     <Sidebar collapsible="offcanvas" className="border-foreground/10 bg-(--craft-sidebar)">
@@ -281,6 +292,30 @@ export function ExperimentsSidebar({
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        <SidebarGroup className="mt-5 p-0">
+          <SidebarGroupLabel className={sectionLabel}>Contact</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {contacts.map(({ label, href, icon: Icon }) => (
+                <SidebarMenuItem key={href}>
+                  <SidebarMenuButton
+                    render={<a href={href} target="_blank" rel="noreferrer" />}
+                    onClick={closeMobileSidebar}
+                    className="group/contact h-8 gap-2.5 rounded-none px-2 text-[13px] text-foreground/70 hover:bg-foreground/5 hover:text-foreground"
+                  >
+                    <Icon className="size-3.5 opacity-70" aria-hidden="true" />
+                    <span>{label}</span>
+                    <ArrowUpRight
+                      className="ml-auto size-3.5 opacity-0 transition-opacity group-hover/contact:opacity-50 group-focus-visible/contact:opacity-50"
+                      aria-hidden="true"
+                    />
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
       {/* The footer sits outside the scrolling list, so ReelKit stays in view at any scroll position. */}
       <SidebarFooter className="gap-2 border-t border-foreground/10 p-2">
@@ -301,31 +336,6 @@ export function ExperimentsSidebar({
             aria-hidden="true"
           />
         </a>
-        <div className="grid grid-cols-3 gap-2">
-          <ThemeToggle className={footerAction} label="Theme" />
-          <a
-            href={links.repo}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Star UICraft on GitHub"
-            className={cn("star-trigger", footerAction)}
-          >
-            <SpinStar size={16} />
-            <span>Star</span>
-          </a>
-          <a
-            href={links.bookCall}
-            target="_blank"
-            rel="noreferrer"
-            onClick={closeMobileSidebar}
-            aria-label="Book a call"
-            title="Book a call"
-            className={footerAction}
-          >
-            <CalendarDays className="size-4" aria-hidden="true" />
-            <span>Call</span>
-          </a>
-        </div>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

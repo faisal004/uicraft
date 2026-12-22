@@ -34,14 +34,14 @@ export const metadata: Metadata = {
 export default function ComponentsPage() {
   return (
     <div className="px-4 py-10 sm:px-8 sm:py-14 lg:px-12">
-      <div className="mx-auto max-w-5xl">
+      <div className="mx-auto max-w-7xl">
         <h1 className="font-heading text-3xl sm:text-4xl">Components</h1>
         <p className="mt-3 max-w-xl text-pretty text-[15px] leading-7 text-(--craft-muted)">
           Lab experiments rebuilt for real interfaces. Each one is a single file you copy into your
           project and shape with props.
         </p>
 
-        <div className="mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2">
+        <div className="mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
           {getComponentsByCategory().flatMap((group) =>
             group.components.map((component) => (
               <article key={component.slug}>

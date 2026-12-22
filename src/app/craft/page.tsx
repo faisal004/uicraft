@@ -88,7 +88,7 @@ export default function CraftPage() {
         }}
       />
       <div className="px-4 py-10 sm:px-8 sm:py-14 lg:px-12">
-        <div className="mx-auto max-w-3xl">
+        <div className="mx-auto max-w-5xl">
           <h1 className="font-heading text-3xl sm:text-4xl">This is my playground</h1>
           <div className="mt-5 max-w-[62ch] space-y-4 text-pretty text-[15px] leading-7 text-foreground/75">
             <p>
@@ -135,7 +135,7 @@ export default function CraftPage() {
 
           <section className="mt-14">
             <h2 className={heading}>Everything in the lab</h2>
-            <div className="mt-5 grid gap-x-8 gap-y-8 sm:grid-cols-2">
+            <div className="mt-5 grid gap-x-8 gap-y-8 sm:grid-cols-2 xl:grid-cols-3">
               {getCraftsByConcept().map((group) => (
                 <div key={group.slug}>
                   <h3 className="text-sm font-medium">

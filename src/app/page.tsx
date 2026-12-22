@@ -42,9 +42,9 @@ export default function Home() {
       <div className="min-h-dvh bg-(--craft-page) text-foreground">
         <Navbar />
         <main>
-          <section className="mx-auto grid max-w-7xl lg:h-[calc(100dvh-3.5625rem)] lg:min-h-120 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-            <div className="self-center px-5 py-12 sm:px-8">
-              <h1 className="hero-title font-heading text-balance max-sm:text-[min(2.5rem,9vw)]! max-sm:leading-none lg:text-[min(2.9rem,3.35vw)]!">
+          <section className="mx-auto grid max-w-[100rem] lg:h-[calc(100dvh-3.5625rem)] lg:min-h-120 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+            <div className="self-center px-5 py-12 sm:px-8 lg:px-10">
+              <h1 className="hero-title font-heading text-balance max-sm:text-[min(2.5rem,9vw)]! max-sm:leading-none lg:text-[min(3.4rem,3.3vw)]!">
                 <span className="block">Saw something cool.</span>{" "}
                 <span className="block">Had to know how it worked.</span>
               </h1>

@@ -82,7 +82,7 @@ export default async function ComponentPage({ params }: Props) {
       />
       <header className="border-b border-foreground/10 px-4 py-6 sm:px-8 lg:px-12">
         <div className={BODY_GRID}>
-          <div className="mx-auto flex w-full max-w-3xl min-w-0 items-start justify-between gap-4">
+          <div className="mx-auto flex w-full max-w-5xl min-w-0 items-start justify-between gap-4">
             <div className="min-w-0">
               <p className="text-xs text-foreground/55">
                 <Link href="/components" className="hover:text-(--craft-accent)">
@@ -104,7 +104,7 @@ export default async function ComponentPage({ params }: Props) {
 
       <div className="min-w-0 px-4 py-10 sm:px-8 sm:py-12 lg:px-12">
         <div className={BODY_GRID}>
-          <article className="mx-auto w-full max-w-3xl min-w-0 pb-24 [&>:first-child]:mt-0">
+          <article className="mx-auto w-full max-w-5xl min-w-0 pb-24 [&>:first-child]:mt-0">
             <CraftBlock
               preview={<ComponentDemo slug={component.slug} />}
               code={fence("tsx", component.source, `components/${component.slug}.tsx`)}
@@ -153,7 +153,7 @@ export default async function ComponentPage({ params }: Props) {
           </article>
 
           <aside className="hidden xl:block">
-            <div className="sticky top-14">
+            <div className="sticky top-24">
               <PageToc items={toc} />
               <SupportLinks />
             </div>
