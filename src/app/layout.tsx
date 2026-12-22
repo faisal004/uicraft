@@ -73,7 +73,7 @@ export const metadata: Metadata = {
     icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
     shortcut: "/favicon.svg",
     apple: "/apple-icon",
-    other: [{ rel: "mask-icon", url: "/favicon.svg", color: "#91a7ff" }],
+    other: [{ rel: "mask-icon", url: "/mask-icon.svg", color: "#2f59df" }],
   },
   verification: {
     ...(process.env.GOOGLE_SITE_VERIFICATION

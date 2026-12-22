@@ -3,6 +3,7 @@ import path from "node:path";
 import { ImageResponse } from "next/og";
 
 import { getCraftContent } from "@/lib/content";
+import { getMascotImage } from "@/lib/mascot-image";
 
 export const siteOpenGraphSize = {
   width: 1200,
@@ -46,7 +47,7 @@ async function loadFonts() {
 }
 
 export async function createSiteOpenGraph() {
-  const fonts = await loadFonts();
+  const [fonts, mascot] = await Promise.all([loadFonts(), getMascotImage()]);
   const studies = getCraftContent();
   const field = asciiField(28, 22);
 
@@ -96,7 +97,8 @@ export async function createSiteOpenGraph() {
           }}
         >
           <div style={{ alignItems: "center", display: "flex", gap: 14 }}>
-            <div style={{ background: "#181916", display: "flex", height: 14, width: 14 }} />
+            {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse renders this image into a PNG. */}
+            <img src={mascot} width="28" height="28" alt="" />
             <div style={{ display: "flex", fontFamily: "Geist", fontSize: 28, fontWeight: 500 }}>
               UICraft
             </div>
