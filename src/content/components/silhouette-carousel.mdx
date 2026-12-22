@@ -1,0 +1,95 @@
+---
+title: Silhouette Carousel
+description: A photo carousel where the subject turns into a flat silhouette that melts straight into the next one's shape.
+category: galleries
+order: 4
+updatedAt: 2026-12-22
+lab: silhouette-morph
+dependencies: ["lucide-react"]
+assets:
+  - { label: street-walker.webp, href: /assets/silhouette-morph/street-walker.webp }
+  - { label: street-walker-mask.png, href: /assets/silhouette-morph/street-walker-mask.png }
+  - { label: wall-cat.webp, href: /assets/silhouette-morph/wall-cat.webp }
+  - { label: wall-cat-mask.png, href: /assets/silhouette-morph/wall-cat-mask.png }
+  - { label: skateboarder.webp, href: /assets/silhouette-morph/skateboarder.webp }
+  - { label: skateboarder-mask.png, href: /assets/silhouette-morph/skateboarder-mask.png }
+  - { label: street-dog.webp, href: /assets/silhouette-morph/street-dog.webp }
+  - { label: street-dog-mask.png, href: /assets/silhouette-morph/street-dog-mask.png }
+  - { label: guitarist.webp, href: /assets/silhouette-morph/guitarist.webp }
+  - { label: guitarist-mask.png, href: /assets/silhouette-morph/guitarist-mask.png }
+  - { label: motorcycle.webp, href: /assets/silhouette-morph/motorcycle.webp }
+  - { label: motorcycle-mask.png, href: /assets/silhouette-morph/motorcycle-mask.png }
+props:
+  - { name: slides, type: "{ src, mask, alt }[]", description: "The photos, in order. mask is a picture of the same framing that marks the subject." }
+  - { name: index, type: number, description: "The slide to show, when you control it." }
+  - { name: defaultIndex, type: number, default: "0", description: "The first slide, when you don't." }
+  - { name: onIndexChange, type: "(index: number) => void", description: "Called when a button, swipe, click, arrow key, or autoplay asks for another slide." }
+  - { name: autoplay, type: number, default: "0", description: "Milliseconds between slides. 0 turns it off." }
+  - { name: speed, type: number, default: "1", description: "Speed of the whole transition. 2 is twice as fast." }
+  - { name: controls, type: boolean, default: "true", description: "Show the bar with arrows and dots." }
+  - { name: label, type: string, default: "\"Photos\"", description: "Name of the carousel for screen readers." }
+  - { name: color, type: string, default: "\"#1f9a4a\"", description: "Color of the silhouette and the current dot, as any CSS color." }
+  - { name: wobble, type: number, default: "0.6", description: "How uneven the edge is while a photo closes in and opens out. 0 is smooth." }
+  - { name: size, type: number, default: "0.84", description: "How much of the stage a photo can fill, from 0 to 1." }
+  - { name: corner, type: number, default: "0.025", description: "Corner rounding, as a share of the photo's shorter side." }
+  - { name: className, type: string, description: "Classes for the stage. Set the height here, such as h-96. The default is h-[34rem]." }
+---
+
+## Usage
+
+```tsx
+import { SilhouetteCarousel } from "@/components/silhouette-carousel"
+
+const slides = [
+  { src: "/street-dog.webp", mask: "/street-dog-mask.png", alt: "A dog sitting on a street" },
+  { src: "/guitarist.webp", mask: "/guitarist-mask.png", alt: "A woman playing guitar" },
+]
+
+export function Street() {
+  return <SilhouetteCarousel slides={slides} label="Street photos" />
+}
+```
+
+## Making a mask
+
+Every photo needs a second picture that says where its subject is. Either kind works:
+
+- **A cutout.** Run the photo through any background remover and save it as a PNG or WebP with transparency.
+- **A black and white mask.** White where the subject is, black everywhere else.
+
+Keep the same framing as the photo. Don't trim the cutout to the subject, or the silhouette will land in the wrong place. The mask can be much smaller than the photo: 640 pixels wide is plenty.
+
+## With your own controls
+
+Turn the bar off with `controls={false}` and drive the carousel with `index`.
+
+<SilhouetteTabsExample />
+
+```tsx
+const [index, setIndex] = useState(0)
+
+<SilhouetteCarousel
+  slides={slides}
+  index={index}
+  onIndexChange={setIndex}
+  controls={false}
+  color="#e4572e"
+/>
+<button onClick={() => setIndex(1)}>Cat</button>
+```
+
+## When to use it
+
+It suits photos with one clear subject: people, animals, vehicles, products. It is the slowest of the three morphing carousels, at about three seconds a change, so give it room as a feature on the page, or raise `speed`.
+
+## How it behaves
+
+The photo closes in around its subject, the subject becomes a flat shape, and that shape turns into the next one at a matching size. Then the new photo fills in and opens out.
+
+- Photos keep their own proportions, and the space around them is transparent.
+- Photos and masks from another domain need to allow cross-origin access. Without it, the carousel still works, but photos swap without the effect.
+- Clicking through quickly doesn't stack up animations. The one in progress finishes, then it goes straight to the slide you landed on, taking the shorter way round.
+- Swipe, arrow keys, and the bar all work. Screen readers hear the new photo's `alt` text.
+- Autoplay waits while someone hovers or focuses the carousel, and when it is off screen.
+- With reduced motion on, photos swap without the animation and autoplay stays off.
+- Until the photos are ready, or if WebGL 2 isn't available, it shows the current photo as an ordinary image.

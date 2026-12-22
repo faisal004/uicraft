@@ -1,10 +1,13 @@
 import { createElement } from "react";
 import {
+  BlobAnyColorExample,
+  BlobMorphOneColorExample,
   ClawWordmarkExample,
   FlagCurrencyExample,
   FlagLanguageExample,
   FoldControlledExample,
   ParticleHeadlineExample,
+  SilhouetteTabsExample,
 } from "@/components/library/demos";
 import { PortraitMorph } from "@/components/mdx/portrait-morph";
 import { LookbookHover } from "@/components/mdx/lookbook-hover";
@@ -99,6 +102,9 @@ import { ViewTransitionThumbnail } from "@/components/mdx/thumbnails/view-transi
 import { AsciiWaveFieldThumbnail } from "@/components/mdx/thumbnails/ascii-wave-field";
 
 export const mdxComponents = {
+  BlobAnyColorExample,
+  BlobMorphOneColorExample,
+  SilhouetteTabsExample,
   ClawWordmarkExample,
   FlagCurrencyExample,
   FlagLanguageExample,

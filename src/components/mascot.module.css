@@ -1,0 +1,21 @@
+@media (prefers-reduced-motion: no-preference) {
+  .gaze {
+    transition: transform 120ms ease-out;
+  }
+
+  .eyes {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: blink 6s ease-in-out infinite;
+  }
+}
+
+@keyframes blink {
+  0%, 52%, 55%, 92%, 95%, 100% {
+    transform: scaleY(1);
+  }
+
+  53.5%, 93.5% {
+    transform: scaleY(0.12);
+  }
+}

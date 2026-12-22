@@ -5,6 +5,7 @@ import { JsonLd } from "@/components/json-ld";
 import { CellBar } from "@/components/landing/cell-bar";
 import { MainCharacterPlate } from "@/components/landing/main-character-plate";
 import { LandingPlates } from "@/components/landing-plates";
+import { Mascot } from "@/components/mascot";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getCraftContent } from "@/lib/content";
 import { author, links, siteConfig, siteUrl } from "@/lib/site";
@@ -36,13 +37,13 @@ export default function Home() {
       <main className="relative isolate min-h-dvh overflow-hidden bg-(--craft-page) text-foreground lg:h-dvh">
         <div className="grid h-dvh grid-cols-1 grid-rows-1 sm:h-auto sm:min-h-dvh sm:grid-rows-none lg:h-full lg:grid-cols-2 lg:grid-rows-2">
           <section className={`${cellClassName} border-b max-sm:pointer-events-none max-sm:col-start-1 max-sm:row-start-1 max-sm:z-10 max-sm:self-start max-sm:border-0 max-sm:bg-linear-to-b max-sm:from-black/70 max-sm:to-transparent max-sm:text-white lg:border-r`}>
-            <CellBar className="hidden sm:flex sm:pr-1.5 lg:pr-10">
+            <CellBar className="max-sm:h-8 max-sm:border-0 max-sm:bg-transparent sm:pr-1.5 lg:pr-10">
               <div>
                 <Link
                   href="/"
-                  className="font-heading flex items-center gap-2.5 text-sm normal-case text-foreground transition-opacity duration-150 hover:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-4"
+                  className="font-heading pointer-events-auto flex items-center gap-2.5 text-sm normal-case text-white focus-visible:outline-2 focus-visible:outline-offset-4 sm:text-foreground"
                 >
-                  <span className="size-3 rounded-full bg-(--craft-accent)" aria-hidden="true" />
+                  <Mascot size={24} className="shrink-0" />
                   UICraft
                 </Link>
               </div>
@@ -64,10 +65,9 @@ export default function Home() {
                   Book a call
                 </a>
               </span>
-              {/* On phones this bar is the only one at the top, so the toggle lives here. */}
-              <ThemeToggle className={`${toggleClassName} lg:hidden`} />
+              <ThemeToggle className={`${toggleClassName} max-sm:hidden lg:hidden`} />
             </CellBar>
-            <div className={`${bodyClassName} max-sm:flex-none max-sm:justify-start max-sm:pt-10 max-sm:pb-16`}>
+            <div className={`${bodyClassName} max-sm:flex-none max-sm:justify-start max-sm:pt-2 max-sm:pb-16`}>
               <div className="mb-5 hidden w-fit sm:block">
                 <p className="text-sm text-foreground/60">A place to remake what catches my eye.</p>
               </div>

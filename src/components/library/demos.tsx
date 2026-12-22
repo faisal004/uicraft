@@ -2,10 +2,14 @@
 
 import { useState, type ReactNode } from "react";
 
+import { BlobCarousel } from "@/components/library/blob-carousel";
+import { BlobMorphCarousel } from "@/components/library/blob-morph-carousel";
+import { CardForm } from "@/components/library/card-form";
 import { ClawFooter } from "@/components/library/claw-footer";
 import { FlagSelect } from "@/components/library/flag-select";
 import { FoldGallery } from "@/components/library/fold-gallery";
 import { ParticleText } from "@/components/library/particle-text";
+import { SilhouetteCarousel } from "@/components/library/silhouette-carousel";
 import { RangeControl } from "@/components/mdx/craft-controls";
 import { cn } from "@/lib/utils";
 
@@ -149,6 +153,73 @@ export function FlagLanguageExample() {
   );
 }
 
+const cardThemes = [
+  { name: "Indigo", issuer: "Northwind", from: "#16205a", to: "#5a3fd0" },
+  { name: "Graphite", issuer: "Harbor", from: "#0c0c0f", to: "#44444d" },
+  { name: "Fern", issuer: "Fernhill", from: "#0b3d2f", to: "#3c9e78" },
+  { name: "Coral", issuer: "Coralline", from: "#a8384f", to: "#e08a62" },
+];
+
+const demoToggle =
+  "h-8 rounded-md px-3 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-muted aria-pressed:text-foreground";
+
+function CardFormDemo() {
+  const [theme, setTheme] = useState(cardThemes[0]);
+  const [declined, setDeclined] = useState(false);
+  const [run, setRun] = useState(0);
+
+  return (
+    <div className="craft-bleed not-prose">
+      <div className="grid place-items-center p-5 sm:p-10">
+        <CardForm
+          key={run}
+          submitLabel="Pay $48.00"
+          successMessage="Demo payment complete. Nothing was charged."
+          issuer={theme.issuer}
+          from={theme.from}
+          to={theme.to}
+          onSubmit={async () => {
+            await new Promise((resolve) => setTimeout(resolve, 2200));
+            if (declined) throw new Error("Your card was declined. Try another card.");
+          }}
+        />
+        <p className="mt-3 max-w-sm text-center text-xs leading-5 text-muted-foreground">
+          Nothing you type leaves this page. Try the test number 4242 4242 4242 4242 with any
+          future date.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-foreground/10 p-3">
+        <div role="group" aria-label="Card color" className="flex flex-wrap gap-1">
+          {cardThemes.map((item) => (
+            <button
+              key={item.name}
+              type="button"
+              aria-pressed={item === theme}
+              onClick={() => setTheme(item)}
+              className={demoToggle}
+            >
+              {item.name}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-1">
+          <button
+            type="button"
+            aria-pressed={declined}
+            onClick={() => setDeclined((value) => !value)}
+            className={demoToggle}
+          >
+            Decline payment
+          </button>
+          <button type="button" onClick={() => setRun((value) => value + 1)} className={demoToggle}>
+            Reset
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function FoldGalleryDemo() {
   const [folds, setFolds] = useState(6);
   const [duration, setDuration] = useState(1200);
@@ -192,6 +263,170 @@ export function FoldControlledExample() {
         </div>
       </div>
     </Example>
+  );
+}
+
+const greens = [
+  { src: "/assets/green-carousel/balloons.jpg", alt: "Green heart-shaped balloons floating on a white background", hue: 100, swatch: "#4f9a3e" },
+  { src: "/assets/green-carousel/matcha.jpg", alt: "A heap of bright green matcha powder on white", hue: 100, swatch: "#9cc43a" },
+  { src: "/assets/green-carousel/lime.jpg", alt: "A single lime against an orange background", hue: 100, swatch: "#6dbb2f" },
+  { src: "/assets/green-carousel/pea-soup.jpg", alt: "A bowl of green pea soup with scattered peas and leaves", hue: 100, swatch: "#3f7f2a" },
+];
+
+const objects = [
+  { src: "/assets/blob-morph/green-hat.jpg", alt: "A person in a lime green bucket hat, seen from behind", hue: 80, swatch: "#8cc43c" },
+  { src: "/assets/blob-morph/red-apple.jpg", alt: "A shiny red apple floating on a white background", hue: 0, hueRange: 24, swatch: "#e0524b" },
+  { src: "/assets/blob-morph/lemon.jpg", alt: "A yellow lemon hanging from a leafy branch against a pink wall", hue: 52, hueRange: 14, swatch: "#f2c81e" },
+  { src: "/assets/blob-morph/blue-sneaker.jpg", alt: "A foot in a light blue running shoe on a grey background", hue: 200, swatch: "#6fb3dc" },
+  { src: "/assets/blob-morph/orange.jpg", alt: "A single orange on a white background", hue: 30, hueRange: 16, swatch: "#f08a1c" },
+];
+
+const subjects = [
+  { name: "street-walker", alt: "A young man in a white T-shirt walking down a sunny street" },
+  { name: "wall-cat", alt: "A black and white cat lying in front of a blue and yellow wall" },
+  { name: "skateboarder", alt: "A skateboarder mid-jump on a sunny street" },
+  { name: "street-dog", alt: "A tan dog sitting alert on a city street" },
+  { name: "guitarist", alt: "A woman playing an acoustic guitar beside a stream" },
+  { name: "motorcycle", alt: "A silver sports motorcycle parked on a city street" },
+].map(({ name, alt }) => ({
+  src: `/assets/silhouette-morph/${name}.webp`,
+  mask: `/assets/silhouette-morph/${name}-mask.png`,
+  alt,
+}));
+
+const reveals = ["blob", "dots", "fade"] as const;
+
+function BlobCarouselDemo() {
+  const [reveal, setReveal] = useState<(typeof reveals)[number]>("blob");
+  const [blobSize, setBlobSize] = useState(0.1);
+  const [hop, setHop] = useState(0.22);
+
+  return (
+    <Demo
+      className="block p-0 sm:p-0"
+      controls={
+        <>
+          <div role="group" aria-label="Reveal" className="flex items-center gap-1">
+            {reveals.map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={name === reveal}
+                onClick={() => setReveal(name)}
+                className={cn(demoToggle, "capitalize")}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          <RangeControl label="Blob size" value={blobSize} min={0.04} max={0.24} step={0.02} decimals={2} onChange={setBlobSize} />
+          <RangeControl label="Hop" value={hop} min={0} max={0.5} step={0.02} decimals={2} onChange={setHop} />
+        </>
+      }
+    >
+      <BlobCarousel slides={greens} label="Green photos" reveal={reveal} blobSize={blobSize} hop={hop} />
+    </Demo>
+  );
+}
+
+export function BlobAnyColorExample() {
+  return (
+    <div className="not-prose mt-6 overflow-hidden border border-foreground/10 bg-(--craft-surface)">
+      <BlobCarousel
+        slides={objects.map(({ src, alt }) => ({ src, alt }))}
+        label="Colorful photos"
+        reveal="dots"
+        className="h-[28rem]"
+      />
+    </div>
+  );
+}
+
+function BlobMorphCarouselDemo() {
+  const [hop, setHop] = useState(0.12);
+  const [swirl, setSwirl] = useState(0.5);
+  const [speed, setSpeed] = useState(1);
+
+  return (
+    <Demo
+      className="block p-0 sm:p-0"
+      controls={
+        <>
+          <RangeControl label="Hop" value={hop} min={0} max={0.4} step={0.02} decimals={2} onChange={setHop} />
+          <RangeControl label="Swirl" value={swirl} min={-3} max={3} step={0.5} decimals={1} onChange={setSwirl} />
+          <RangeControl label="Speed" value={speed} min={0.2} max={2} step={0.1} unit="×" decimals={1} onChange={setSpeed} />
+        </>
+      }
+    >
+      <BlobMorphCarousel slides={objects} label="Colorful photos" hop={hop} swirl={swirl} speed={speed} />
+    </Demo>
+  );
+}
+
+export function BlobMorphOneColorExample() {
+  return (
+    <div className="not-prose mt-6 overflow-hidden border border-foreground/10 bg-(--craft-surface)">
+      <BlobMorphCarousel
+        slides={objects}
+        label="Colorful photos, one shape color"
+        color="var(--foreground)"
+        corner={0.06}
+        className="h-[28rem]"
+      />
+    </div>
+  );
+}
+
+function SilhouetteCarouselDemo() {
+  const [wobble, setWobble] = useState(0.6);
+  const [size, setSize] = useState(0.84);
+  const [speed, setSpeed] = useState(1);
+
+  return (
+    <Demo
+      className="block p-0 sm:p-0"
+      controls={
+        <>
+          <RangeControl label="Wobble" value={wobble} min={0} max={1.5} step={0.1} decimals={1} onChange={setWobble} />
+          <RangeControl label="Photo size" value={size} min={0.5} max={1} step={0.02} decimals={2} onChange={setSize} />
+          <RangeControl label="Speed" value={speed} min={0.2} max={2} step={0.1} unit="×" decimals={1} onChange={setSpeed} />
+        </>
+      }
+    >
+      <SilhouetteCarousel slides={subjects} label="Street photos" wobble={wobble} size={size} speed={speed} />
+    </Demo>
+  );
+}
+
+export function SilhouetteTabsExample() {
+  const [index, setIndex] = useState(0);
+  const names = ["Walker", "Cat", "Skater"];
+
+  return (
+    <div className="not-prose mt-6 overflow-hidden border border-foreground/10 bg-(--craft-surface) pb-4">
+      <SilhouetteCarousel
+        slides={subjects.slice(0, 3)}
+        label="Street photos with tabs"
+        index={index}
+        onIndexChange={setIndex}
+        controls={false}
+        color="#e4572e"
+        className="h-96"
+      />
+      <div className="flex justify-center gap-1.5">
+        {names.map((name, item) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={item === index}
+            onClick={() => setIndex(item)}
+            className={demoToggle}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -272,7 +507,11 @@ export function ParticleHeadlineExample() {
 export const componentDemos: Record<string, React.ComponentType> = {
   "particle-text": ParticleTextDemo,
   "flag-select": FlagSelectDemo,
+  "card-form": CardFormDemo,
   "fold-gallery": FoldGalleryDemo,
+  "blob-carousel": BlobCarouselDemo,
+  "blob-morph-carousel": BlobMorphCarouselDemo,
+  "silhouette-carousel": SilhouetteCarouselDemo,
   "claw-footer": ClawFooterDemo,
 };
 
@@ -288,8 +527,36 @@ export function ComponentThumbnail({ slug }: { slug: string }) {
   if (slug === "flag-select") {
     return <FlagSelect options={countries} defaultValue="in" label="Country" />;
   }
+  if (slug === "card-form") {
+    return (
+      <div inert className="h-full w-64 overflow-hidden">
+        <CardForm onSubmit={() => undefined} />
+      </div>
+    );
+  }
   if (slug === "fold-gallery") {
     return <FoldGallery images={photos} className="max-w-72" />;
+  }
+  if (slug === "blob-carousel") {
+    return (
+      <div inert className="size-full">
+        <BlobCarousel slides={greens} controls={false} autoplay={4000} className="h-full" />
+      </div>
+    );
+  }
+  if (slug === "blob-morph-carousel") {
+    return (
+      <div inert className="size-full">
+        <BlobMorphCarousel slides={objects} controls={false} autoplay={3600} className="h-full" />
+      </div>
+    );
+  }
+  if (slug === "silhouette-carousel") {
+    return (
+      <div inert className="size-full">
+        <SilhouetteCarousel slides={subjects} controls={false} autoplay={4800} className="h-full" />
+      </div>
+    );
   }
   if (slug === "claw-footer") {
     return <ClawFooter word="UICraft" letter={3} className="bg-transparent" />;

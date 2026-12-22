@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { Mascot } from "@/components/mascot";
 import { CLAW_END, clawPose } from "@/components/mdx/svg-claw";
 
 // Scene in viewBox units (500 × 250). The word is "uicraft" with a dotless i.
@@ -9,7 +10,7 @@ const BASELINE = 168;
 const FONT = 96;
 const STEM = { width: 13, height: 47 };
 const GAP = 7; // space either side of the stem
-const DOT = { size: 13, above: 18, grip: 34, hold: 5, startY: -80 }; // above: gap between the dot centre and the stem top
+const DOT = { size: 19, above: 18, grip: 34, hold: 5, startY: -80 }; // above: gap between the dot centre and the stem top
 const END = CLAW_END + 200;
 
 /** The SVG claw technique as a wordmark: a claw drops the dot onto the i. Hover or tap to replay. */
@@ -20,7 +21,7 @@ export function ClawDot() {
   const carriageRef = useRef<SVGGElement>(null);
   const upperRef = useRef<SVGGElement>(null);
   const lowerRef = useRef<SVGGElement>(null);
-  const dotRef = useRef<SVGRectElement>(null);
+  const dotRef = useRef<SVGGElement>(null);
   const frameRef = useRef(0);
   const [layout, setLayout] = useState<{ start: number; stemX: number; craftX: number } | null>(null);
 
@@ -46,7 +47,8 @@ export function ClawDot() {
     carriageRef.current?.setAttribute("transform", `translate(${dotX} ${y}) rotate(90) scale(0.62)`);
     upperRef.current?.setAttribute("transform", `rotate(${-pose.angle})`);
     lowerRef.current?.setAttribute("transform", `rotate(${pose.angle})`);
-    dotRef.current?.setAttribute("y", String((pose.holding ? y + DOT.grip : dotY) - DOT.size / 2));
+    const mascotY = pose.holding ? y + DOT.grip : dotY;
+    dotRef.current?.setAttribute("transform", `translate(${dotX - DOT.size / 2} ${mascotY - DOT.size / 2})`);
   }
 
   function play() {
@@ -92,7 +94,7 @@ export function ClawDot() {
       onClick={play}
       className="w-full max-w-sm cursor-pointer text-foreground"
     >
-      <svg viewBox="0 0 500 250" className="block w-full" role="img" aria-label="A claw drops the dot onto the i of uicraft">
+      <svg viewBox="0 0 500 250" className="block w-full" role="img" aria-label="A claw places the blue mascot above the i in UICraft">
         <g
           fill="currentColor"
           fontFamily="var(--font-geist-sans), Arial, sans-serif"
@@ -107,7 +109,9 @@ export function ClawDot() {
         </g>
         {layout ? (
           <>
-            <rect ref={dotRef} x={dotX - DOT.size / 2} y={-DOT.size} width={DOT.size} height={DOT.size} rx="1" fill="currentColor" />
+            <g ref={dotRef} transform={`translate(${dotX - DOT.size / 2} ${-DOT.size})`}>
+              <Mascot size={DOT.size} />
+            </g>
             <g
               ref={carriageRef}
               fill="none"
