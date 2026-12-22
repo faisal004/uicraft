@@ -1,0 +1,16 @@
+export type ComponentCategory = {
+  slug: string;
+  title: string;
+};
+
+/** What a component is for. The sidebar and index list them in this order and skip empty ones. */
+export const componentCategories: ComponentCategory[] = [
+  { slug: "text", title: "Text" },
+  { slug: "buttons", title: "Buttons" },
+  { slug: "inputs", title: "Inputs & Forms" },
+  { slug: "cards", title: "Cards & Payments" },
+  { slug: "navigation", title: "Tabs & Navigation" },
+  { slug: "galleries", title: "Carousels & Galleries" },
+  { slug: "backgrounds", title: "Backgrounds & Effects" },
+  { slug: "sections", title: "Footers & Sections" },
+];

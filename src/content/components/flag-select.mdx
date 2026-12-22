@@ -1,0 +1,94 @@
+---
+title: Flag Select
+description: A country, currency, or language picker whose flags wave like cloth when you reach for them.
+category: inputs
+order: 1
+updatedAt: 2026-12-22
+lab: waving-flag
+dependencies: ["@base-ui/react", "lucide-react"]
+assets:
+  - { label: in.svg, href: /flags/in.svg }
+  - { label: jp.svg, href: /flags/jp.svg }
+  - { label: gb.svg, href: /flags/gb.svg }
+  - { label: us.svg, href: /flags/us.svg }
+  - { label: eu.svg, href: /flags/eu.svg }
+  - { label: fr.svg, href: /flags/fr.svg }
+  - { label: de.svg, href: /flags/de.svg }
+  - { label: it.svg, href: /flags/it.svg }
+  - { label: ae.svg, href: /flags/ae.svg }
+props:
+  - { name: options, type: "FlagOption[]", description: "The list. Each option has a value, a label, a flag image URL, and an optional hint shown on the right." }
+  - { name: value, type: string, description: "The selected value, when you control it." }
+  - { name: defaultValue, type: string, description: "The starting value, when you don't." }
+  - { name: onValueChange, type: "(value: string) => void", description: "Called with the new value." }
+  - { name: label, type: string, default: "\"Choose an option\"", description: "Name announced by screen readers." }
+  - { name: placeholder, type: string, default: "\"Select\"", description: "Shown when nothing is selected." }
+  - { name: name, type: string, description: "Form field name, so the value is submitted with a form." }
+  - { name: disabled, type: boolean, default: "false", description: "Turns the picker off." }
+  - { name: columns, type: number, default: "12", description: "Strips each flag is cut into. More strips give a smoother wave." }
+  - { name: wave, type: number, default: "1.5", description: "How far the free edge moves, in pixels. Use 0 for still flags." }
+  - { name: speed, type: number, default: "450", description: "Milliseconds for half a wave." }
+  - { name: className, type: string, description: "Classes for the button, such as its width." }
+---
+
+## Usage
+
+```tsx
+import { FlagSelect } from "@/components/flag-select"
+
+const countries = [
+  { value: "in", label: "India", flag: "/flags/in.svg", hint: "+91" },
+  { value: "jp", label: "Japan", flag: "/flags/jp.svg", hint: "+81" },
+]
+
+export function CountryField() {
+  return (
+    <FlagSelect
+      name="country"
+      label="Country"
+      options={countries}
+      defaultValue="in"
+    />
+  )
+}
+```
+
+The options decide what kind of picker it is. The component knows nothing about countries, so the same file covers the two examples below.
+
+## Currency picker
+
+Put the symbol in `hint` and control the value, so the rest of the form can react to it.
+
+<FlagCurrencyExample />
+
+```tsx
+const currencies = [
+  { value: "INR", label: "Indian rupee", flag: "/flags/in.svg", hint: "₹" },
+  { value: "USD", label: "US dollar", flag: "/flags/us.svg", hint: "$" },
+  { value: "EUR", label: "Euro", flag: "/flags/eu.svg", hint: "€" },
+]
+
+const [currency, setCurrency] = useState("INR")
+
+<FlagSelect
+  label="Currency"
+  options={currencies}
+  value={currency}
+  onValueChange={setCurrency}
+/>
+```
+
+## Language picker
+
+<FlagLanguageExample />
+
+Write each language in its own script, so people can find theirs without reading yours. A flag stands for a country, not a language, so keep the name visible and choose flags with your audience in mind.
+
+## How it behaves
+
+Each flag is a row of narrow strips showing neighboring parts of one image. Every strip moves up and down a little later than the one before it, and strips farther from the pole move farther. Only the flag you are pointing at waves, so a long list stays calm.
+
+- Selection, focus, and typing to jump to an option come from Base UI's Select.
+- Arrow keys wave the highlighted flag too, not only the mouse.
+- With reduced motion on, the flags stay still.
+- Flags are drawn at 24 × 16 pixels. Use images with a 3:2 shape so they are not stretched.

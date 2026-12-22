@@ -100,8 +100,8 @@
   --craft-surface: #fff;
   --craft-muted-surface: #f2f2f2;
   --craft-muted: #5d5e62;
-  --craft-accent: #3155d9;
-  --craft-accent-soft: rgb(49 85 217 / 8%);
+  --craft-accent: #2f59df;
+  --craft-accent-soft: rgb(47 89 223 / 8%);
   --demo-bg: var(--craft-surface);
   --demo-bar: #eeeeeb;
   --demo-ink: #181916;
@@ -151,8 +151,9 @@
   --craft-surface: #0a0a0a;
   --craft-muted-surface: #141414;
   --craft-muted: #b2b6c1;
-  --craft-accent: #91a7ff;
-  --craft-accent-soft: rgb(145 167 255 / 12%);
+  /* The same blue one step lighter, so small text stays readable on black. */
+  --craft-accent: #4a74f0;
+  --craft-accent-soft: rgb(74 116 240 / 7%);
   --demo-bar: #171717;
   --demo-ink: #f4f4f4;
   --demo-muted: #bdbdbd;
@@ -548,6 +549,33 @@ figure[data-rehype-pretty-code-figure] [data-highlighted-line] {
 .craft-preview:has(> .border:first-child, > :first-child:not(.border) > .border:first-child, > .craft-bleed:first-child, > .craft-fill:first-child) > :not(:first-child) {
   margin-inline: 1.25rem;
   margin-bottom: 1rem;
+}
+
+/* The landing workbench: each demo fills a layer, and pixel-morph.ts turns one into the next. */
+.workbench-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: safe center;
+  overflow: hidden auto;
+  background: var(--craft-page);
+}
+.workbench-layer:not(:has(> .craft-fill, > [role="region"], > [role="group"], > footer)) {
+  padding: 1.5rem;
+}
+.workbench-layer .craft-fill {
+  height: 100%;
+  min-height: 0 !important;
+}
+.workbench-layer [data-og-hide] {
+  display: none;
+}
+/* Status captions run into each other when the bench is this narrow. */
+@media (max-width: 639px) {
+  .workbench-layer .craft-fill > p:not(.sr-only) {
+    display: none;
+  }
 }
 
 /* SpinStar: hovering a `.star-trigger` spins the star two points round and splits light out of it. */

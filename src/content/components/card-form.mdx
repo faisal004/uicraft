@@ -1,0 +1,77 @@
+---
+title: Card Form
+description: A card payment form with a live card that fills in as you type, then turns into encrypted text when you pay.
+category: cards
+order: 1
+updatedAt: 2026-12-22
+lab: vault-card
+dependencies: ["lucide-react"]
+props:
+  - { name: onSubmit, type: "(card: CardDetails) => Promise<void> | void", description: "Called with valid details. Resolve to show success. Throw an Error to show its message and bring the card back." }
+  - { name: submitLabel, type: string, default: "\"Pay now\"", description: "Button text. Put the amount here, such as Pay $48.00." }
+  - { name: pendingLabel, type: string, default: "\"Processing\"", description: "Button text while onSubmit is running." }
+  - { name: successLabel, type: string, default: "\"Paid\"", description: "Button text after success." }
+  - { name: successMessage, type: string, default: "\"Payment complete.\"", description: "Line under the button after success." }
+  - { name: issuer, type: string, default: "\"Northwind\"", description: "Name printed on the card. Use your product or bank name." }
+  - { name: from, type: string, default: "\"#16205a\"", description: "First color of the card, as any CSS color." }
+  - { name: to, type: string, default: "\"#5a3fd0\"", description: "Second color of the card. The sparks use it too." }
+  - { name: duration, type: number, default: "1300", description: "Time for the seam to cross the card, in milliseconds. Success never shows sooner than this." }
+  - { name: className, type: string, description: "Classes for the form, such as its width." }
+---
+
+## Usage
+
+```tsx
+import { CardForm } from "@/components/card-form"
+
+export function Checkout() {
+  return (
+    <CardForm
+      submitLabel="Pay $48.00"
+      issuer="Acme"
+      onSubmit={async (card) => {
+        const result = await payWithProvider(card)
+        if (result.error) throw new Error(result.error)
+      }}
+    />
+  )
+}
+```
+
+`payWithProvider` stands for your payment provider's browser code. The form waits for it, so there is no loading or error state to manage yourself.
+
+## Before you take real payments
+
+The encryption here is only an animation. The component does not encrypt anything, and `onSubmit` receives the full card number and security code as plain text.
+
+- Never send those details to your own server, log them, or store them. Handling raw card numbers brings strict PCI DSS security requirements.
+- Pass them straight from the browser to a provider that accepts them and returns a token, then send only the token to your server.
+- Many providers, Stripe included, want you to use their own hosted fields instead. In that case, use this form for prototypes and keep the card and button as the design around the provider's fields.
+
+## Declined payments
+
+Throw an `Error` from `onSubmit` and the seam runs backward: the card comes back, the fields unlock with everything still filled in, and the message appears under the button. Turn on **Decline payment** in the demo to see it.
+
+```tsx
+onSubmit={async () => {
+  throw new Error("Your card was declined. Try another card.")
+}}
+```
+
+## Make it yours
+
+`from`, `to`, and `issuer` are enough to match a brand. Dark or saturated colors work best, since the text on the card is always white.
+
+```tsx
+<CardForm issuer="Fernhill" from="#0b3d2f" to="#3c9e78" onSubmit={pay} />
+```
+
+## How it behaves
+
+- The number is grouped as you type, and Amex switches to its own 4-6-5 grouping and four-digit code. Editing in the middle keeps your cursor in place.
+- It recognizes Visa, Mastercard, Amex, Discover, and RuPay, and expects 16 digits for everything except Amex.
+- The card turns over while the security code is focused.
+- Errors wait until you leave a field or press pay. Pressing pay moves focus to the first field that needs fixing.
+- Browser autofill works, because each field has the standard card autocomplete name.
+- Screen readers get the form and its messages, and skip the decorative card.
+- With reduced motion on, the card changes without the sweep, sparks, or flip.
