@@ -24,8 +24,7 @@ export default async function AppleIcon() {
           width: "100%",
         }}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse renders this image into a PNG. */}
-        <img src={mascot} width="104" height="104" alt="" />
+        <img src={mascot} width={104} height={104} alt="" />
       </div>
     ),
     size,

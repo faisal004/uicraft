@@ -5,8 +5,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 
 
 import cardSizes from "@/lib/canvas-cards.json";
 import { version as clipsVersion } from "@/lib/clips-version.json";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { cn } from "@/lib/utils";
 
 export type CanvasCraft = {
   slug: string;
@@ -34,11 +33,23 @@ const SCREENS: Record<string, number> = cardSizes.screens;
 const CARDS: Record<string, number> = cardSizes.cards;
 const LIGHT_ONLY = new Set(cardSizes.lightOnly);
 const CLIPS_URL = (process.env.NEXT_PUBLIC_CLIPS_URL ?? "").replace(/\/+$/, "");
-const TEXT_HEIGHT = 320;
+const BROWSE_ZOOM = 0.74;
+const MAX_ZOOM = 1.25;
+/** How far the camera pulls back between two crafts, relative to its closest zoom. */
+const PULL_BACK = 0.48;
+const HOLD = 2600;
+const TRAVEL = 2600;
+const RESUME_AFTER = 2200;
+const REMEMBER = 10;
 
-type Item = { kind: "craft"; craft: CanvasCraft; height: number } | { kind: "text"; height: number };
+type Item = { craft: CanvasCraft; height: number };
+type Camera = { x: number; y: number; zoom: number };
 type View = { left: number; top: number; right: number; bottom: number };
 
+const smooth = (value: number) => {
+  const t = Math.min(1, Math.max(0, value));
+  return t * t * t * (t * (t * 6 - 15) + 10);
+};
 const mod = (value: number, size: number) => ((value % size) + size) % size;
 
 
@@ -92,78 +103,69 @@ function layout(lists: { items: Item[]; screens: Item[] }, view: View): Placed[]
   return placed;
 }
 
-export function CraftCanvas({ crafts }: { crafts: CanvasCraft[] }) {
+/** Every experiment on an endless canvas. A camera tours it, resting on one craft at a time, until someone takes over. */
+export function CraftCanvas({ crafts, className }: { crafts: CanvasCraft[]; className?: string }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
   const offset = useRef({ x: 0, y: 0 });
   const target = useRef({ x: 0, y: 0 });
   const size = useRef({ width: 1440, height: 900 });
-  const frame = useRef(0);
+  const zoom = useRef(BROWSE_ZOOM);
+  const zoomTarget = useRef(BROWSE_ZOOM);
+  const browsing = useRef(true);
   const dragged = useRef(false);
-  const movedRef = useRef(false);
   const [view, setView] = useState<View>(() => viewFor(0, 0, 1440, 900));
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [moved, setMoved] = useState(false);
+  const [spotlight, setSpotlight] = useState<string | null>(null);
+  const hovered = useRef(false);
+  const focused = useRef(false);
+  const pressed = useRef(false);
+  const lastTouch = useRef(-Infinity);
   const [lists] = useState(() => {
     const items: Item[] = crafts
       .filter((craft) => !(craft.slug in SCREENS))
       .map((craft) => ({
-        kind: "craft",
         craft,
         height: CARDS[craft.slug] ?? cardSizes.defaultHeight,
       }));
-    items.splice(Math.min(3, items.length), 0, { kind: "text", height: TEXT_HEIGHT });
     const screens: Item[] = crafts
       .filter((craft) => craft.slug in SCREENS)
-      .map((craft) => ({ kind: "craft", craft, height: SCREENS[craft.slug] }));
+      .map((craft) => ({ craft, height: SCREENS[craft.slug] }));
     return { items, screens };
   });
 
   const apply = useCallback(() => {
     const { x, y } = offset.current;
     const layer = layerRef.current;
-    if (layer) layer.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-    const next = viewFor(x, y, size.current.width, size.current.height);
+    const z = zoom.current;
+    if (layer) layer.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${z})`;
+    const next = viewFor(x / z, y / z, size.current.width / z, size.current.height / z);
     setView((current) => (sameView(current, next) ? current : next));
   }, []);
 
-  const tick = useCallback(() => {
-    let last = performance.now();
-    const step = (now: number) => {
-      const dt = Math.min(64, now - last) / 1000;
-      last = now;
-      const ease = 1 - Math.exp(-SMOOTHING * dt);
-      const dx = target.current.x - offset.current.x;
-      const dy = target.current.y - offset.current.y;
-      if (Math.abs(dx) < 0.1 && Math.abs(dy) < 0.1) {
-        offset.current = { ...target.current };
-        apply();
-        frame.current = 0;
-        return;
-      }
-      offset.current = { x: offset.current.x + dx * ease, y: offset.current.y + dy * ease };
-      apply();
-      frame.current = requestAnimationFrame(step);
-    };
-    frame.current = requestAnimationFrame(step);
-  }, [apply]);
+  /** Hands the canvas to the visitor: the tour stops and every craft comes back to full strength. */
+  const takeOver = useCallback((settle = true) => {
+    lastTouch.current = performance.now();
+    if (browsing.current) return;
+    browsing.current = true;
+    target.current = { ...offset.current };
+    zoomTarget.current = settle ? Math.max(zoom.current, BROWSE_ZOOM) : zoom.current;
+    setSpotlight(null);
+  }, []);
 
   const panBy = useCallback(
     (dx: number, dy: number) => {
+      takeOver();
       target.current.x += dx;
       target.current.y += dy;
-      if (!movedRef.current) {
-        movedRef.current = true;
-        setMoved(true);
-      }
+      setMoved(true);
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         offset.current = { ...target.current };
         apply();
-        return;
       }
-      if (!frame.current) tick();
     },
-    [apply, tick],
+    [apply, takeOver],
   );
 
   useLayoutEffect(() => {
@@ -185,6 +187,8 @@ export function CraftCanvas({ crafts }: { crafts: CanvasCraft[] }) {
     const viewport = viewportRef.current;
     if (!viewport) return;
     const onWheel = (event: WheelEvent) => {
+      // Stacked layouts scroll as a page, so the wheel belongs to the page there.
+      if (document.documentElement.scrollHeight > window.innerHeight + 1) return;
       event.preventDefault();
       const scale = event.deltaMode === 1 ? 16 : 1;
 
@@ -197,19 +201,129 @@ export function CraftCanvas({ crafts }: { crafts: CanvasCraft[] }) {
   }, [panBy]);
 
   useEffect(() => {
+    const viewport = viewportRef.current;
+    const layer = layerRef.current;
+    if (!viewport || !layer) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const recent: string[] = [];
+    let trip: { from: Camera; to: Camera; key: string; lit: boolean } | null = null;
+    let elapsed = 0;
+    let request = 0;
+    let last = 0;
+
+    const focus = () => {
+      const { width, height } = size.current;
+      const stacked = width >= window.innerWidth;
+      return { x: width * (stacked ? 0.5 : 0.54), y: height / 2, room: stacked ? 0.76 : 0.6 };
+    };
+
+    const depart = () => {
+      const { width, height } = size.current;
+      const at = focus();
+      const from = {
+        x: (at.x - offset.current.x) / zoom.current,
+        y: (at.y - offset.current.y) / zoom.current,
+        zoom: zoom.current,
+      };
+      const cells = layout(lists, { left: from.x - 1100, right: from.x + 1100, top: from.y - 1000, bottom: from.y + 1000 })
+        .map((cell) => {
+          const x = cell.x + cell.width / 2;
+          const y = cell.y + cell.item.height / 2;
+          return { cell, x, y, distance: Math.hypot(x - from.x, y - from.y) };
+        })
+        .filter(({ cell }) => !recent.includes(cell.item.craft.slug));
+      if (!cells.length) return;
+      const reachable = cells.filter(({ distance }) => distance > 380 && distance < 1000);
+      const next = recent.length && reachable.length
+        ? reachable[Math.floor(Math.random() * reachable.length)]
+        : cells.reduce((best, item) => (item.distance < best.distance ? item : best));
+      recent.push(next.cell.item.craft.slug);
+      if (recent.length > REMEMBER) recent.shift();
+      const fit = Math.min(MAX_ZOOM, (width * at.room) / next.cell.width, (height * 0.72) / next.cell.item.height);
+      trip = { from, to: { x: next.x, y: next.y, zoom: fit }, key: next.cell.key, lit: false };
+      elapsed = 0;
+      browsing.current = false;
+      layer.style.willChange = "transform";
+    };
+
+    const tour = (dt: number) => {
+      if (!trip) return;
+      elapsed += dt * 1000;
+      const { from, to } = trip;
+      const t = Math.min(1, elapsed / TRAVEL);
+      const along = smooth((t - 0.12) / 0.76);
+      const near = Math.log(from.zoom) + (Math.log(to.zoom) - Math.log(from.zoom)) * smooth(t);
+      const far = Math.log(Math.min(from.zoom, to.zoom) * PULL_BACK);
+      const back = Math.sin(Math.PI * t) ** 2;
+      const at = focus();
+      zoom.current = Math.exp(near + (far - near) * back);
+      offset.current = {
+        x: at.x - (from.x + (to.x - from.x) * along) * zoom.current,
+        y: at.y - (from.y + (to.y - from.y) * along) * zoom.current,
+      };
+      if (!trip.lit && t > 0.5) {
+        trip.lit = true;
+        setSpotlight(trip.key);
+      }
+      apply();
+      if (t === 1) layer.style.willChange = "";
+    };
+
+    const browse = (dt: number) => {
+      const ease = 1 - Math.exp(-SMOOTHING * dt);
+      const grown = zoom.current + (zoomTarget.current - zoom.current) * (1 - Math.exp(-5 * dt));
+      const dx = target.current.x - offset.current.x;
+      const dy = target.current.y - offset.current.y;
+      if (Math.abs(dx) < 0.1 && Math.abs(dy) < 0.1 && Math.abs(zoomTarget.current - zoom.current) < 0.001) return;
+      const ratio = grown / zoom.current;
+      const cx = size.current.width / 2;
+      const cy = size.current.height / 2;
+      zoom.current = grown;
+      target.current = { x: cx + (target.current.x - cx) * ratio, y: cy + (target.current.y - cy) * ratio };
+      offset.current = {
+        x: cx + (offset.current.x - cx) * ratio + dx * ratio * ease,
+        y: cy + (offset.current.y - cy) * ratio + dy * ratio * ease,
+      };
+      apply();
+    };
+
+    const step = (now: number) => {
+      const dt = Math.min(64, now - last) / 1000;
+      last = now;
+      const waiting = pressed.current || still.matches;
+      const held = waiting || hovered.current || focused.current;
+      if (browsing.current) {
+        browse(dt);
+        if (!held && now - lastTouch.current > RESUME_AFTER) depart();
+      } else if (elapsed < TRAVEL) {
+        if (!waiting) tour(dt);
+      } else if (!held) {
+        elapsed += dt * 1000;
+        if (elapsed > TRAVEL + HOLD) depart();
+      }
+      request = requestAnimationFrame(step);
+    };
+
+    const observer = new IntersectionObserver(([entry]) => {
+      cancelAnimationFrame(request);
+      if (!entry?.isIntersecting) return;
+      last = performance.now();
+      request = requestAnimationFrame(step);
+    });
+    observer.observe(viewport);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(request);
+    };
+  }, [apply, lists]);
+
+  useEffect(() => {
     const read = () => setTheme(document.documentElement.classList.contains("dark") ? "dark" : "light");
     read();
     const observer = new MutationObserver(read);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     return () => observer.disconnect();
   }, []);
-
-  useEffect(
-    () => () => {
-      cancelAnimationFrame(frame.current);
-    },
-    [],
-  );
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -220,6 +334,7 @@ export function CraftCanvas({ crafts }: { crafts: CanvasCraft[] }) {
     let velocity = { x: 0, y: 0 };
     let panning = false;
     dragged.current = false;
+    pressed.current = true;
     target.current = { ...offset.current };
 
     const onMove = (move: PointerEvent) => {
@@ -249,6 +364,7 @@ export function CraftCanvas({ crafts }: { crafts: CanvasCraft[] }) {
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
       delete viewport.dataset.panning;
+      pressed.current = false;
       if (!panning || performance.now() - last.t > 90) return;
       panBy(velocity.x * GLIDE, velocity.y * GLIDE);
     };
@@ -280,6 +396,9 @@ export function CraftCanvas({ crafts }: { crafts: CanvasCraft[] }) {
   };
 
   const onFocusCapture = (event: React.FocusEvent) => {
+    if (!event.target.matches(":focus-visible")) return;
+    focused.current = true;
+    takeOver(false);
     const card = (event.target as HTMLElement).closest<HTMLElement>("[data-cell]");
     const viewport = viewportRef.current;
     if (!card || !viewport) return;
@@ -300,56 +419,52 @@ export function CraftCanvas({ crafts }: { crafts: CanvasCraft[] }) {
   const placed = layout(lists, view);
 
   return (
-    <div className="relative h-dvh overflow-hidden bg-(--craft-page) max-md:h-[calc(100dvh-3rem)]">
+    <div className={cn(
+        "relative overflow-hidden bg-linear-to-b from-(--craft-page) to-(--craft-muted-surface) to-50% lg:bg-linear-to-r",
+        className,
+      )}>
       <div
         ref={viewportRef}
         role="region"
         aria-label="Every experiment on an endless canvas. Drag, scroll, or use the arrow keys to look around."
         tabIndex={0}
         onPointerDownCapture={onPointerDown}
+        onPointerEnter={(event) => {
+          hovered.current = event.pointerType === "mouse";
+        }}
+        onPointerLeave={() => {
+          hovered.current = false;
+        }}
         onClickCapture={onClickCapture}
         onKeyDown={onKeyDown}
         onFocusCapture={onFocusCapture}
-        className="absolute inset-0 cursor-grab touch-none overflow-hidden select-none outline-none data-panning:cursor-grabbing"
+        onBlurCapture={() => {
+          focused.current = false;
+        }}
+        className="absolute inset-0 cursor-grab max-lg:mask-t-from-75% lg:mask-l-from-62% touch-pan-y overflow-hidden select-none outline-none focus-visible:ring-3 focus-visible:ring-(--craft-accent) focus-visible:ring-inset data-panning:cursor-grabbing lg:touch-none"
       >
-        <div ref={layerRef} className="absolute top-0 left-0 will-change-transform">
-          {placed.map((cell) =>
-            cell.item.kind === "text" ? (
-              <CanvasNote key={cell.key} x={cell.x} y={cell.y} width={cell.width} height={cell.item.height} count={crafts.length} />
-            ) : (
-              <CanvasCard
-                key={cell.key}
-                craft={cell.item.craft}
-                x={cell.x}
-                y={cell.y}
-                width={cell.width}
-                height={cell.item.height}
-                theme={theme}
-              />
-            ),
-          )}
-          <CanvasGuides placed={placed} view={view} />
+        <div ref={layerRef} className="absolute top-0 left-0 origin-top-left">
+          {placed.map((cell) => (
+            <CanvasCard
+              key={cell.key}
+              craft={cell.item.craft}
+              x={cell.x}
+              y={cell.y}
+              width={cell.width}
+              height={cell.item.height}
+              theme={theme}
+              state={spotlight === null ? "open" : spotlight === cell.key ? "lit" : "faded"}
+            />
+          ))}
+          <div className={cn("transition-opacity duration-1000", spotlight !== null && "opacity-40")}>
+            <CanvasGuides placed={placed} view={view} />
+          </div>
         </div>
-      </div>
-
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-3 p-3 sm:p-4">
-        <SidebarTrigger
-          aria-label="Show experiments list"
-          className="pointer-events-auto size-9 rounded-none border border-foreground/10 bg-(--craft-page)/90 backdrop-blur-sm max-md:hidden"
-        />
-        <div className="pointer-events-auto flex h-9 items-center gap-3 border border-foreground/10 bg-(--craft-page)/90 px-3 backdrop-blur-sm">
-          <h1 className="font-heading text-sm">Playground</h1>
-          <span className="font-mono text-[10px] tabular-nums text-foreground/45 uppercase">
-            {String(crafts.length).padStart(2, "0")} experiments
-          </span>
-        </div>
-        <ThemeToggle className="pointer-events-auto ml-auto size-9 border border-foreground/10 bg-(--craft-page)/90 backdrop-blur-sm hover:bg-foreground/10 max-md:hidden" />
-
       </div>
 
       <p
         aria-hidden="true"
-        className={`pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 border border-foreground/10 bg-(--craft-page)/90 px-3 py-1.5 font-mono text-[10px] text-foreground/55 uppercase backdrop-blur-sm transition-opacity duration-500 ${moved ? "opacity-0" : "opacity-100"}`}
+        className={`pointer-events-none absolute bottom-4 left-1/2 flex -translate-x-1/2 h-8 items-center border border-foreground/10 bg-(--craft-page)/90 px-3 font-mono text-[10px] text-foreground/60 uppercase backdrop-blur-sm transition-opacity duration-500 ${moved ? "opacity-0" : "opacity-100"}`}
       >
         Drag to explore · click to open
       </p>
@@ -409,25 +524,6 @@ const CanvasGuides = memo(function CanvasGuides({ placed, view }: { placed: Plac
   );
 });
 
-function CanvasNote({ x, y, width, height, count }: { x: number; y: number; width: number; height: number; count: number }) {
-  return (
-    <div
-      style={{ width, height, transform: `translate(${x}px, ${y}px)` }}
-      className="absolute top-0 left-0 flex flex-col overflow-hidden p-4"
-    >
-      <p className="font-mono text-[10px] text-foreground/45 uppercase">
-        UICraft · {String(count).padStart(2, "0")} experiments
-      </p>
-      <p className="hero-title font-heading mt-auto text-balance leading-[1.02]" style={{ fontSize: Math.round(width / 10) }}>
-        I experiment with what I found cool.
-      </p>
-      <p className="mt-4 max-w-[30ch] text-sm text-foreground/55">
-        Saw something, had to know how it worked, rebuilt it. Click any of them to play.
-      </p>
-    </div>
-  );
-}
-
 const CanvasCard = memo(function CanvasCard({
   craft,
   x,
@@ -435,6 +531,7 @@ const CanvasCard = memo(function CanvasCard({
   width,
   height,
   theme,
+  state,
 }: {
   craft: CanvasCraft;
   x: number;
@@ -442,6 +539,7 @@ const CanvasCard = memo(function CanvasCard({
   width: number;
   height: number;
   theme: "dark" | "light";
+  state: "open" | "lit" | "faded";
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const clip = `${CLIPS_URL}/clips/${craft.slug}-${LIGHT_ONLY.has(craft.slug) ? "light" : theme}`;
@@ -449,20 +547,23 @@ const CanvasCard = memo(function CanvasCard({
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = state === "faded" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const observer = new IntersectionObserver(([entry]) => {
       if (entry?.isIntersecting && !still) video.play().catch(() => {});
       else video.pause();
     });
     observer.observe(video);
     return () => observer.disconnect();
-  }, [clip]);
+  }, [clip, state]);
 
   return (
     <div
       data-cell=""
       style={{ width, height, transform: `translate(${x}px, ${y}px)` }}
-      className="absolute top-0 left-0 [contain:layout_style]"
+      className={cn(
+        "absolute top-0 left-0 transition-opacity duration-1000 ease-out [contain:layout_style] focus-within:opacity-100",
+        state === "faded" && "opacity-25 hover:opacity-100 hover:duration-200",
+      )}
     >
       <Link
         href={craft.href}

@@ -98,7 +98,7 @@ export async function createSiteOpenGraph() {
         >
           <div style={{ alignItems: "center", display: "flex", gap: 14 }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse renders this image into a PNG. */}
-            <img src={mascot} width="28" height="28" alt="" />
+            <img src={mascot} width={28} height={28} alt="" />
             <div style={{ display: "flex", fontFamily: "Geist", fontSize: 28, fontWeight: 500 }}>
               UICraft
             </div>
