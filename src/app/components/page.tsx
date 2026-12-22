@@ -4,6 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 
 import { ComponentThumbnail } from "@/components/library/demos";
 import { DeferredPreview } from "@/components/mdx/deferred-preview";
+import { NewBadge } from "@/components/new-badge";
 import { getComponentsByCategory } from "@/lib/library";
 import { siteConfig } from "@/lib/site";
 
@@ -32,6 +33,9 @@ export const metadata: Metadata = {
 };
 
 export default function ComponentsPage() {
+  const groups = getComponentsByCategory();
+  const dates = groups.flatMap((group) => group.components.map((component) => component.publishedAt));
+
   return (
     <div className="px-4 py-10 sm:px-8 sm:py-14 lg:px-12">
       <div className="mx-auto max-w-7xl">
@@ -42,7 +46,7 @@ export default function ComponentsPage() {
         </p>
 
         <div className="mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
-          {getComponentsByCategory().flatMap((group) =>
+          {groups.flatMap((group) =>
             group.components.map((component) => (
               <article key={component.slug}>
                 <div className="grid aspect-[16/10] place-items-center overflow-hidden border border-foreground/10 bg-(--craft-muted-surface) p-6">
@@ -56,7 +60,10 @@ export default function ComponentsPage() {
                 >
                   <p className="text-xs text-foreground/50">{group.title}</p>
                   <h2 className="mt-1 flex items-center justify-between gap-4 font-medium group-hover:text-(--craft-accent)">
-                    {component.title}
+                    <span>
+                      {component.title}
+                      <NewBadge date={component.publishedAt} among={dates} className="ml-2.5 align-middle" />
+                    </span>
                     <ArrowUpRight className="size-4 text-(--craft-accent)" aria-hidden="true" />
                   </h2>
                   <p className="mt-1 text-pretty text-sm leading-6 text-(--craft-muted)">

@@ -17,6 +17,7 @@ import { PinchFrame } from "@/components/mdx/pinch-frame";
 import { BlobCarousel } from "@/components/mdx/blob-carousel";
 import { BlobMorph } from "@/components/mdx/blob-morph";
 import { SilhouetteMorph } from "@/components/mdx/silhouette-morph";
+import { IconRemix } from "@/components/mdx/icon-remix";
 import { TimezoneSky } from "@/components/mdx/timezone-sky";
 import {
   DotMatrixTickerDemo,
@@ -120,6 +121,7 @@ export const mdxComponents = {
   BlobCarousel,
   BlobMorph,
   SilhouetteMorph,
+  IconRemix,
   TimezoneSky,
   TastefulButtonDemo,
   TastefulButtonPlayground,
@@ -181,6 +183,7 @@ export const previewCrafts: Record<string, React.ComponentType> = {
   "blob-carousel": () => createElement(BlobCarousel, { thumbnail: true }),
   "blob-morph": () => createElement(BlobMorph, { thumbnail: true }),
   "silhouette-morph": () => createElement(SilhouetteMorph, { thumbnail: true }),
+  "icon-remix": () => createElement(IconRemix, { thumbnail: true }),
   "timezone-sky": () => createElement(TimezoneSky, { thumbnail: true }),
   "svg-claw": SvgClawThumbnail,
   "line-landscapes": () => createElement(LineLandscapes, { thumbnail: true }),

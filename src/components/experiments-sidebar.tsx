@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 
 import { DotField } from "@/components/dot-field";
+import { NewBadge, NewCount } from "@/components/new-badge";
 import { headerBarClassName, SiteLogo } from "@/components/site-logo";
 
 import {
@@ -79,30 +80,27 @@ const contacts = [
 const sectionLabel =
   "mb-0.5 h-6 px-2 text-[11px] font-medium text-foreground/45 [a]:hover:text-(--craft-accent)";
 
-/** One category: an icon row that opens onto its links. The category you are in starts open. */
+/** One category: an icon row that opens onto its links. Every category starts open. */
 function SidebarCategory({
   title,
   icon: Icon,
   isActive,
-  defaultOpen = false,
   children,
 }: {
   title: string;
   icon?: LucideIcon;
   isActive: boolean;
-  defaultOpen?: boolean;
   children: ReactNode;
 }) {
   const id = useId();
-  const [toggled, setToggled] = useState<boolean | null>(null);
-  const isOpen = toggled ?? (defaultOpen || isActive);
+  const [isOpen, setIsOpen] = useState(true);
 
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
         aria-expanded={isOpen}
         aria-controls={id}
-        onClick={() => setToggled(!isOpen)}
+        onClick={() => setIsOpen(!isOpen)}
         className={cn(
           "h-8 gap-2.5 rounded-none px-2 text-[13px] text-foreground/70 hover:bg-foreground/5 hover:text-foreground",
           isActive && "font-medium text-foreground",
@@ -153,7 +151,7 @@ function SidebarLink({
       onClick={onClick}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "flex h-7 items-center truncate px-2 text-[13px] text-foreground/55 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--craft-accent)",
+        "flex h-7 items-center gap-2 px-2 text-[13px] text-foreground/55 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--craft-accent)",
         className,
         isActive && "bg-(--craft-accent-soft) font-medium text-(--craft-accent) hover:text-(--craft-accent)",
       )}
@@ -172,6 +170,8 @@ export function ExperimentsSidebar({
 }) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
+  const componentDates = componentGroups.flatMap((group) => group.components.map((component) => component.publishedAt));
+  const craftDates = groups.flatMap((group) => group.crafts.map((craft) => craft.publishedAt));
   const closeMobileSidebar = () => {
     if (isMobile) setOpenMobile(false);
   };
@@ -215,6 +215,7 @@ export function ExperimentsSidebar({
             className={cn(sectionLabel, pathname === "/components" && "text-(--craft-accent)")}
           >
             Components
+            <NewCount dates={componentDates} className="ml-2" />
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
@@ -224,7 +225,6 @@ export function ExperimentsSidebar({
                   title={group.title}
                   icon={categoryIcons[group.slug]}
                   isActive={group.components.some((component) => component.href === pathname)}
-                  defaultOpen
                 >
                   {group.components.map((component) => (
                     <SidebarLink
@@ -233,7 +233,8 @@ export function ExperimentsSidebar({
                       isActive={pathname === component.href}
                       onClick={closeMobileSidebar}
                     >
-                      {component.title}
+                      <span className="truncate">{component.title}</span>
+                      <NewBadge date={component.publishedAt} among={componentDates} className="ml-auto" />
                     </SidebarLink>
                   ))}
                 </SidebarCategory>
@@ -243,7 +244,10 @@ export function ExperimentsSidebar({
         </SidebarGroup>
 
         <SidebarGroup className="mt-5 p-0">
-          <SidebarGroupLabel className={sectionLabel}>Lab</SidebarGroupLabel>
+          <SidebarGroupLabel className={sectionLabel}>
+            Lab
+            <NewCount dates={craftDates} className="ml-2" />
+          </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {groups.map((group) => {
@@ -275,7 +279,8 @@ export function ExperimentsSidebar({
                             onClick={closeMobileSidebar}
                             className={isHowItWorks ? "font-medium text-foreground" : undefined}
                           >
-                            {craft.title}
+                            <span className="truncate">{craft.title}</span>
+                            <NewBadge date={craft.publishedAt} className="ml-auto" />
                           </SidebarLink>
                           {craft.howItWorksHref && (isActive || isHowItWorks) ? (
                             <SidebarLink

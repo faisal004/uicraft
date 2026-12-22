@@ -25,6 +25,7 @@ export type ComponentEntry = {
   category: string;
   order: number;
   href: string;
+  publishedAt?: string;
 };
 
 export type ComponentDocument = ComponentEntry & {
@@ -61,6 +62,7 @@ function readComponent(filename: string): ComponentDocument {
     category: String(data.category),
     order: Number(data.order ?? 999),
     href: `/components/${slug}`,
+    publishedAt: data.publishedAt ? new Date(data.publishedAt).toISOString().slice(0, 10) : undefined,
     updatedAt: data.updatedAt ? new Date(data.updatedAt).toISOString().slice(0, 10) : undefined,
     dependencies: data.dependencies ?? [],
     assets: data.assets ?? [],
@@ -78,13 +80,14 @@ function componentFiles() {
 export function getComponents(): ComponentEntry[] {
   return componentFiles()
     .map(readComponent)
-    .map(({ slug, title, description, category, order, href }) => ({
+    .map(({ slug, title, description, category, order, href, publishedAt }) => ({
       slug,
       title,
       description,
       category,
       order,
       href,
+      publishedAt,
     }))
     .sort((a, b) => a.order - b.order);
 }

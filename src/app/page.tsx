@@ -12,7 +12,7 @@ import { getComponent, getComponents } from "@/lib/library";
 import { author, siteConfig, siteUrl } from "@/lib/site";
 import styles from "./hero.module.css";
 
-const hiddenOnCanvas = new Set(["image-bitmap", "view-transition"]);
+const hiddenOnCanvas = new Set(["image-bitmap", "view-transition", "icon-remix"]);
 
 const buttonClassName =
   "font-heading group inline-flex items-center gap-2 rounded-md border px-4 py-3 text-base focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--craft-accent)";
@@ -51,6 +51,7 @@ export default function Home() {
       slug: craft.slug,
       title: craft.title,
       href: craft.href,
+      publishedAt: craft.publishedAt,
       concept: (craft.concept && getConcept(craft.concept)?.title) ?? "",
     }));
 

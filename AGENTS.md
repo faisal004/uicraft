@@ -21,7 +21,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Experiments live in the Lab (`/craft`). When one is useful in a real interface, build a separate component from it under `/components`; the lab craft stays as it is. Both share one sidebar.
 - A component is one self-contained file, `src/components/library/<slug>.tsx`, shaped by props. It uses Tailwind, the shadcn color names, and `cn`; it must not import other UICraft code. The Code tab reads that file, so never paste its source into MDX.
-- Its docs are `src/content/components/<slug>.mdx`. Frontmatter holds the category, npm dependencies, downloadable assets, the props table, and the `lab` craft it came from. The body covers usage, examples, when to use it, and how it behaves.
+- Its docs are `src/content/components/<slug>.mdx`. Frontmatter holds `publishedAt` (it drives the "New" badge for the first week), the category, npm dependencies, downloadable assets, the props table, and the `lab` craft it came from. The body covers usage, examples, when to use it, and how it behaves.
 - Categories describe what a component is for and live in `src/lib/component-categories.ts`. Empty ones stay hidden. Register the live demo, thumbnail, and examples in `src/components/library/demos.tsx`; examples used in MDX also go in `src/components/mdx/registry.ts`.
 
 ## Personal course workflow
