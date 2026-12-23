@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowUpRight, CalendarDays, Check, ImageIcon, ListTodo, Mail, NotebookPen, PhoneCall, Play, Plus, Rocket, Shapes, Trash2 } from "lucide-react";
 
 import { AddToCart, CartButton } from "@/components/library/add-to-cart";
@@ -25,6 +25,7 @@ import { RollButton } from "@/components/library/roll-button";
 import { SignupForm } from "@/components/library/signup-form";
 import { SilhouetteCarousel } from "@/components/library/silhouette-carousel";
 import { SlideButton } from "@/components/library/slide-button";
+import { SplitFlap, SplitFlapBoard, SplitFlapClock, type SplitFlapColumn } from "@/components/library/split-flap";
 import { TastefulButton, tastefulButtonClass } from "@/components/library/tasteful-button";
 import { TastefulSwitch } from "@/components/library/tasteful-switch";
 import { TimezonePicker, timezoneCities } from "@/components/library/timezone-picker";
@@ -1678,8 +1679,187 @@ export function CouponOffersExample() {
   );
 }
 
+const digits = "0123456789";
+
+const flightColumns: SplitFlapColumn[] = [
+  { label: "Time", length: 5, characters: `${digits}:`, className: "text-[#ffd043]" },
+  { label: "Destination", length: 10 },
+  { label: "Flight", length: 5, wideOnly: true },
+  { label: "Gate", length: 3 },
+  { label: "Remarks", length: 8, className: "text-[#ffd043]" },
+];
+
+const destinations = [
+  "Tokyo", "Lisbon", "New York", "Singapore", "Reykjavik", "Cape Town", "Seoul", "Istanbul",
+  "New Delhi", "Berlin", "Toronto", "Sydney", "Dubai", "Paris",
+];
+
+function clockAt(minute: number) {
+  const time = minute % 1440;
+  return `${String(Math.floor(time / 60)).padStart(2, "0")}:${String(time % 60).padStart(2, "0")}`;
+}
+
+function flightAt(index: number, position: number) {
+  const status = index % 5 === 3 ? "Delayed" : "On time";
+  return {
+    values: [
+      clockAt(545 + index * 7 + (index % 3) * 2),
+      destinations[index % destinations.length],
+      `${["UC", "FN", "KA", "LX"][index % 4]}${100 + ((index * 137) % 900)}`,
+      `${"ABC"[index % 3]}${((index * 7) % 24) + 1}`,
+      position === 0 ? "Boarding" : status,
+    ],
+    blinking: position === 0,
+  };
+}
+
+const flightRows = 6;
+const blankFlights = Array.from({ length: flightRows }, () => ({ values: [] }));
+
+function SplitFlapDemo() {
+  const [first, setFirst] = useState(-1);
+  const [speed, setSpeed] = useState(60);
+  const [sound, setSound] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setFirst((value) => value + 1), first < 0 ? 500 : 9000);
+    return () => clearTimeout(timer);
+  }, [first]);
+
+  return (
+    <Demo
+      className="p-3 sm:p-8"
+      action={<TweakAction onClick={() => setFirst((value) => value + 1)}>Next flight</TweakAction>}
+      tweaks={
+        <>
+          <TweakRange label="Time per flap" value={speed} min={30} max={200} step={10} unit="ms" onChange={setSpeed} />
+          <TweakSwitch label="Sound" checked={sound} onChange={setSound} />
+        </>
+      }
+    >
+      <SplitFlapBoard
+        label="Departures"
+        columns={flightColumns}
+        rows={
+          first < 0
+            ? blankFlights
+            : Array.from({ length: flightRows }, (_, position) => flightAt(first + position, position))
+        }
+        speed={speed}
+        sound={sound}
+        header={
+          <>
+            <span className="text-[1.5em] leading-none font-semibold tracking-tight">Departures</span>
+            <SplitFlap
+              value={clockAt(538 + Math.max(0, first) * 7)}
+              characters={`${digits}:`}
+              speed={speed}
+              sound={sound}
+            />
+          </>
+        }
+      />
+    </Demo>
+  );
+}
+
+const clockShells = {
+  Black: "#2f2f2f",
+  Cream: "#e6dcc3",
+  Orange: "#e8481a",
+  Blue: "#3f6480",
+  Green: "#3f6b50",
+} as const;
+const clockShellNames = Object.keys(clockShells) as (keyof typeof clockShells)[];
+
+export function SplitFlapClockExample() {
+  const [shell, setShell] = useState<keyof typeof clockShells>("Orange");
+  const [seconds, setSeconds] = useState(true);
+  const [hour12, setHour12] = useState(false);
+  const [sound, setSound] = useState(false);
+
+  return (
+    <div className="mt-6">
+      <Demo
+        className="p-4 sm:p-8"
+        tweaks={
+          <>
+            <TweakChoice label="Body" value={shell} options={clockShellNames} onChange={setShell} />
+            <div className="flex flex-wrap gap-x-10 gap-y-5">
+              <TweakSwitch label="Seconds" checked={seconds} onChange={setSeconds} />
+              <TweakSwitch label="12-hour" checked={hour12} onChange={setHour12} />
+              <TweakSwitch label="Sound" checked={sound} onChange={setSound} />
+            </div>
+          </>
+        }
+      >
+        <div className="w-full max-w-2xl" style={{ "--shell": clockShells[shell] } as CSSProperties}>
+          <SplitFlapClock seconds={seconds} hour12={hour12} sound={sound} className="[--shell:inherit]" />
+        </div>
+      </Demo>
+    </div>
+  );
+}
+
+export function SplitFlapWorldExample() {
+  return (
+    <Example>
+      <div className="grid w-full gap-6 sm:grid-cols-3">
+        <SplitFlapClock label="New York" timeZone="America/New_York" hour12 className="[--shell:#3f6480]" />
+        <SplitFlapClock label="London" timeZone="Europe/London" hour12 className="[--shell:#e6dcc3]" />
+        <SplitFlapClock label="Tokyo" timeZone="Asia/Tokyo" hour12 className="[--shell:#a33b3b]" />
+      </div>
+    </Example>
+  );
+}
+
+export function SplitFlapCounterExample() {
+  const [count, setCount] = useState(1);
+
+  return (
+    <Example>
+      <div className="grid justify-items-center gap-8">
+        <SplitFlap value={String(count)} characters={digits} speed={260} className="text-[9rem]" />
+        <TastefulButton onClick={() => setCount((value) => (value + 1) % 10)}>Flip</TastefulButton>
+      </div>
+    </Example>
+  );
+}
+
+export function SplitFlapMessageExample() {
+  const [message, setMessage] = useState("Hello");
+
+  return (
+    <Example>
+      <div className="grid w-full max-w-lg justify-items-center gap-8">
+        <SplitFlap value={message} length={10} className="text-[1.5rem] sm:text-[2.5rem]" />
+        <input
+          aria-label="Message"
+          value={message}
+          maxLength={10}
+          onChange={(event) => setMessage(event.target.value)}
+          className="h-10 w-full max-w-60 rounded-md border border-input bg-background px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
+      </div>
+    </Example>
+  );
+}
+
+export function SplitFlapColorsExample() {
+  return (
+    <Example>
+      <div className="grid justify-items-center gap-5 text-[2rem] sm:text-[3rem]">
+        <SplitFlap value="Gate 7" className="text-[#1a1a1a] [--flap:#ffc400]" />
+        <SplitFlap value="Arrive" className="[--flap:#1d3f8f]" />
+        <SplitFlap value="Closed" className="[--flap:#a3201c]" />
+      </div>
+    </Example>
+  );
+}
+
 export const componentDemos: Record<string, React.ComponentType> = {
   "particle-text": ParticleTextDemo,
+  "split-flap": SplitFlapDemo,
   "flag-select": FlagSelectDemo,
   "card-form": CardFormDemo,
   "checkout-form": CheckoutFormDemo,
@@ -1748,6 +1928,14 @@ export function ComponentBench({ slug }: { slug: string }) {
 export function ComponentThumbnail({ slug }: { slug: string }) {
   if (slug === "particle-text") {
     return <ParticleText words={["Design", "Build", "Ship"]} className="text-5xl font-bold" />;
+  }
+  if (slug === "split-flap") {
+    return (
+      <div inert className="grid justify-items-center gap-2 text-[2rem]">
+        <SplitFlap value="Tokyo" />
+        <SplitFlap value="09:41" className="text-[#ffd043]" />
+      </div>
+    );
   }
   if (slug === "flag-select") {
     return <FlagSelect options={countries} defaultValue="in" label="Country" />;
