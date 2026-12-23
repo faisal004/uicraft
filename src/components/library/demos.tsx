@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, CalendarDays, Check, ImageIcon, ListTodo, NotebookPen, Play, Plus, Rocket, Trash2 } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Check, ImageIcon, ListTodo, Mail, NotebookPen, PhoneCall, Play, Plus, Rocket, Shapes, Trash2 } from "lucide-react";
 
 import { AddToCart, CartButton } from "@/components/library/add-to-cart";
 import { AvatarGroup } from "@/components/library/avatar-group";
@@ -21,8 +21,10 @@ import { GeniePlayer } from "@/components/library/genie-player";
 import { HoldButton } from "@/components/library/hold-button";
 import { ParticleText } from "@/components/library/particle-text";
 import { GradientAvatar, ProfileCard, type Profile } from "@/components/library/profile-card";
+import { RollButton } from "@/components/library/roll-button";
 import { SignupForm } from "@/components/library/signup-form";
 import { SilhouetteCarousel } from "@/components/library/silhouette-carousel";
+import { SlideButton } from "@/components/library/slide-button";
 import { TastefulButton, tastefulButtonClass } from "@/components/library/tasteful-button";
 import { TastefulSwitch } from "@/components/library/tasteful-switch";
 import { TimezonePicker, timezoneCities } from "@/components/library/timezone-picker";
@@ -187,7 +189,7 @@ const demoToggle =
   "h-8 rounded-md px-3 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-muted aria-pressed:text-foreground";
 
 function CardFormDemo() {
-  const [theme, setTheme] = useState(cardThemes[0]);
+  const [tone, setTone] = useState(cardThemes[0]);
   const [declined, setDeclined] = useState(false);
   const [run, setRun] = useState(0);
 
@@ -751,6 +753,129 @@ export function TastefulLinkExample() {
         Open the lab craft
         <ArrowUpRight aria-hidden="true" />
       </Link>
+    </Example>
+  );
+}
+
+const ballTones = {
+  Red: "[--tone:#d6293a]",
+  Blue: "[--tone:#1f5fd6]",
+  Green: "[--tone:#0b7a4b]",
+};
+const ballToneNames = ["Red", "Blue", "Green"] as const;
+
+function RollButtonDemo() {
+  const [size, setSize] = useState<(typeof tastefulSizes)[number]>("lg");
+  const [tone, setTone] = useState<(typeof ballToneNames)[number]>("Red");
+
+  return (
+    <Demo
+      tweaks={
+        <>
+          <TweakChoice label="Size" value={size} options={tastefulSizes} onChange={setSize} />
+          <TweakChoice label="Color" value={tone} options={ballToneNames} onChange={setTone} />
+        </>
+      }
+    >
+      <RollButton size={size} reveal={<PhoneCall />} className={ballTones[tone]}>
+        Book a call
+      </RollButton>
+    </Demo>
+  );
+}
+
+export function RollLinkExample() {
+  return (
+    <Example>
+      <RollButton render={<Link href="/components" />} reveal={<Shapes />}>
+        See the components
+      </RollButton>
+    </Example>
+  );
+}
+
+export function RollColorsExample() {
+  return (
+    <Example>
+      <div className="flex flex-wrap items-center justify-center gap-4">
+        <RollButton reveal={<Mail />} className="[--tone:#0b7a4b]">
+          Say hello
+        </RollButton>
+        <RollButton reveal={<Rocket />} className="[--label:#3b2600] [--on-tone:#2b1c00] [--tone:#f5b81f] [--track:#fff1c9]">
+          Start building
+        </RollButton>
+      </div>
+    </Example>
+  );
+}
+
+function RollButtonThumbnail() {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const loop = setInterval(() => {
+      if (!document.hidden) setOpen((current) => !current);
+    }, 1800);
+    return () => clearInterval(loop);
+  }, []);
+
+  return (
+    <div inert>
+      <RollButton reveal={<PhoneCall />} data-open={open ? "" : undefined}>
+        Book a call
+      </RollButton>
+    </div>
+  );
+}
+
+function SlideButtonDemo() {
+  const [size, setSize] = useState<(typeof tastefulSizes)[number]>("lg");
+  const [tone, setTone] = useState<(typeof ballToneNames)[number]>("Blue");
+  const [run, setRun] = useState(0);
+
+  return (
+    <Demo
+      action={<TweakAction onClick={() => setRun((current) => current + 1)}>Reset</TweakAction>}
+      tweaks={
+        <>
+          <TweakChoice label="Size" value={size} options={tastefulSizes} onChange={setSize} />
+          <TweakChoice label="Color" value={tone} options={ballToneNames} onChange={setTone} />
+        </>
+      }
+    >
+      <SlideButton
+        key={run}
+        size={size}
+        pendingLabel="Booking"
+        doneLabel="Booked"
+        className={ballTones[tone]}
+        onConfirm={() => new Promise((resolve) => setTimeout(resolve, 1400))}
+      >
+        Slide to book
+      </SlideButton>
+    </Demo>
+  );
+}
+
+export function SlideRetryExample() {
+  const failed = useRef(false);
+
+  return (
+    <Example>
+      <SlideButton
+        pendingLabel="Sending"
+        doneLabel="Sent"
+        failedLabel="Slide to retry"
+        onConfirm={async () => {
+          await new Promise((resolve) => setTimeout(resolve, 1100));
+          if (failed.current) return;
+          failed.current = true;
+          throw new Error("Could not send");
+        }}
+      >
+        Slide to send
+      </SlideButton>
     </Example>
   );
 }
@@ -1570,6 +1695,8 @@ export const componentDemos: Record<string, React.ComponentType> = {
   "timezone-picker": TimezonePickerDemo,
   "tasteful-button": TastefulButtonDemo,
   "tasteful-switch": TastefulSwitchDemo,
+  "roll-button": RollButtonDemo,
+  "slide-button": SlideButtonDemo,
   "hold-button": HoldButtonDemo,
   "genie-dialog": GenieDialogDemo,
   "genie-player": GeniePlayerDemo,
@@ -1720,6 +1847,18 @@ export function ComponentThumbnail({ slug }: { slug: string }) {
     return (
       <div inert className="[zoom:1.6]">
         <TastefulSwitch defaultChecked size="lg" aria-label="Notifications" />
+      </div>
+    );
+  }
+  if (slug === "roll-button") {
+    return <RollButtonThumbnail />;
+  }
+  if (slug === "slide-button") {
+    return (
+      <div inert>
+        <SlideButton onConfirm={() => undefined} className="[--slide-open:0.62]">
+          Slide to book
+        </SlideButton>
       </div>
     );
   }
