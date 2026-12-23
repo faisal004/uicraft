@@ -17,12 +17,12 @@ const badge =
 
 /**
  * Marks something published in the last week. Decided in the browser, so it expires without a new build.
- * Pass the dates of the whole list as `among` to hide it when everything there is new.
+ * Pass the dates of the whole list as `among`: when everything there is new, only the latest day is marked.
  */
 export function NewBadge({ date, among, className }: { date?: string; among?: (string | undefined)[]; className?: string }) {
   const show = useSyncExternalStore(
     noChanges,
-    () => isNew(date) && !(among && among.length > 1 && among.every(isNew)),
+    () => isNew(date) && !(among && among.every(isNew) && among.some((other) => other! > date!)),
     () => false,
   );
   return show ? <span className={cn(badge, className)}>New</span> : null;

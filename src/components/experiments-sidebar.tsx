@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CircleUserRound,
+  AppWindow,
   ArrowUpRight,
   Box,
   Braces,
@@ -54,6 +55,7 @@ const categoryIcons: Record<string, LucideIcon> = {
   inputs: TextCursorInput,
   cards: CreditCard,
   profiles: CircleUserRound,
+  overlays: AppWindow,
   navigation: PanelsTopLeft,
   galleries: GalleryHorizontalEnd,
   backgrounds: Sparkles,

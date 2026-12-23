@@ -10,6 +10,7 @@ export const componentCategories: ComponentCategory[] = [
   { slug: "inputs", title: "Inputs & Forms" },
   { slug: "cards", title: "Cards & Payments" },
   { slug: "profiles", title: "Profiles & Avatars" },
+  { slug: "overlays", title: "Dialogs & Overlays" },
   { slug: "navigation", title: "Tabs & Navigation" },
   { slug: "galleries", title: "Carousels & Galleries" },
   { slug: "backgrounds", title: "Backgrounds & Effects" },

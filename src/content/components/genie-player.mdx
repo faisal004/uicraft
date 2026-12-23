@@ -1,0 +1,52 @@
+---
+title: Genie Player
+description: A video that funnels into a small corner player when you scroll past it, and pours back into the page when you return.
+category: galleries
+order: 5
+updatedAt: 2026-12-23
+publishedAt: 2026-12-23
+lab: genie-video
+assets:
+  - { label: reel.mp4, href: /reel.mp4 }
+props:
+  - { name: src, type: string, description: "The video file." }
+  - { name: label, type: string, description: "Name of the video for screen readers." }
+  - { name: corner, type: "\"left\" | \"right\"", default: "\"right\"", description: "Which bottom corner the mini player sits in." }
+  - { name: miniWidth, type: number, default: "280", description: "Width of the mini player in pixels." }
+  - { name: margin, type: number, default: "16", description: "Space between the mini player and the screen edges, in pixels." }
+  - { name: duration, type: number, default: "620", description: "Length of the animation in milliseconds." }
+  - { name: onDockedChange, type: "(docked: boolean) => void", description: "Called when the video moves to the corner or back." }
+  - { name: className, type: string, description: "Classes for the video in the page. Set its shape with an aspect class, such as aspect-square." }
+  - { name: "...props", type: "ComponentProps<\"video\">", description: "Other video attributes, such as poster, muted, loop and autoPlay. Not controls or ref." }
+---
+
+## Usage
+
+```tsx
+import { GeniePlayer } from "@/components/genie-player"
+
+export function PostCover() {
+  return (
+    <GeniePlayer
+      src="/reel.mp4"
+      poster="/reel-poster.jpg"
+      label="Colors in motion"
+    />
+  )
+}
+```
+
+Browsers only allow `autoPlay` when the video is also `muted`.
+
+## When to use it
+
+Use it for a video people want to keep watching while they read: a talk, a tutorial, a post cover. For a short decorative loop, a plain video is enough. Use one per page, because two would land in the same corner.
+
+## How it behaves
+
+- It only moves to the corner while it is playing. A paused video scrolls away like anything else.
+- It is the same video the whole time, so the sound and position carry on without a gap.
+- The page keeps its layout, because the space where the video was stays reserved.
+- Clicking the mini player scrolls back to the video. It also has pause and close buttons, and closing pauses it.
+- With reduced motion on, it moves to the corner without the animation and `autoPlay` is ignored.
+- The mini player uses `position: fixed`. If a parent element has a CSS transform or filter, it will stick to that parent instead of the screen.
