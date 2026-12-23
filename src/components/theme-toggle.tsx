@@ -32,14 +32,7 @@ export function ThemeToggle({
       return;
     }
 
-    const root = document.documentElement;
-    root.dataset.themeFold = nextDark ? "right" : "left";
-    const transition = document.startViewTransition(() => {
-      applyTheme(nextDark);
-    });
-    transition.finished.finally(() => {
-      delete root.dataset.themeFold;
-    });
+    document.startViewTransition(() => applyTheme(nextDark));
   }
 
   return (
