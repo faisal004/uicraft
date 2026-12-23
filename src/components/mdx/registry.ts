@@ -93,6 +93,7 @@ import { VaultCard } from "@/components/mdx/vault-card";
 import { HoldToShatter } from "@/components/mdx/hold-to-shatter";
 import { GoldenBall } from "@/components/mdx/golden-ball";
 import { WandDuel } from "@/components/mdx/wand-duel";
+import { UmbrellaQr } from "@/components/mdx/umbrella-qr";
 import { ConfettiChaos } from "@/components/mdx/confetti-chaos";
 import { TypeTunnelDemo, TypeTunnelThumbnail } from "@/components/mdx/type-tunnel";
 import { WordSwapClawDemo } from "@/components/mdx/word-swap-claw";
@@ -214,6 +215,7 @@ export const mdxComponents = {
   HoldToShatter,
   GoldenBall,
   WandDuel,
+  UmbrellaQr,
   ConfettiChaos,
   TypeTunnelDemo,
   WordSwapClawDemo,
@@ -249,6 +251,7 @@ export const previewCrafts: Record<string, React.ComponentType> = {
   "hold-to-shatter": () => createElement(HoldToShatter, { thumbnail: true }),
   "golden-ball": () => createElement(GoldenBall, { thumbnail: true }),
   "wand-duel": () => createElement(WandDuel, { thumbnail: true }),
+  "umbrella-qr": () => createElement(UmbrellaQr, { thumbnail: true }),
   "confetti-chaos": () => createElement(ConfettiChaos, { thumbnail: true }),
   "type-tunnel": TypeTunnelThumbnail,
   "word-swap-claw": WordSwapClawThumbnail,
