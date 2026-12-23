@@ -87,6 +87,35 @@ const ZOOM = { "tasteful-button": 3, "tasteful-tabs": 2.5, "waving-flag": 2.5 };
 
 // Crafts that only move when touched get a scripted touch while the video records.
 const ACTIONS = {
+  // Turn the ring through the afternoon's weather, pausing at each stop.
+  "weather-bitmap": async (page) => {
+    const box = await page.locator(".craft-stage [data-face]").boundingBox();
+    const at = (degrees) => {
+      const angle = (degrees * Math.PI) / 180;
+      return [
+        box.x + box.width / 2 + Math.cos(angle) * box.width * 0.44,
+        box.y + box.height / 2 + Math.sin(angle) * box.height * 0.44,
+      ];
+    };
+    await page.mouse.move(...at(-30));
+    await page.waitForTimeout(500);
+    await page.mouse.down();
+    for (let stop = 0; stop < 3; stop++) {
+      for (let step = 1; step <= 15; step++) {
+        await page.mouse.move(...at(-30 + stop * 30 + step * 2));
+        await page.waitForTimeout(16);
+      }
+      await page.waitForTimeout(650);
+    }
+    await page.mouse.up();
+  },
+  "bitmap-device": async (page) => {
+    await page.waitForTimeout(900);
+    for (let turn = 0; turn < 2; turn++) {
+      await page.locator('.craft-stage [aria-label="Channel"] [data-face]').click();
+      await page.waitForTimeout(1300);
+    }
+  },
   "timezone-sky": (page) => page.getByRole("tab", { name: "London", exact: true }).click(),
   "tear-off-ticket": async (page) => {
     const corner = page.locator("[data-ticket-corner]");
