@@ -9,7 +9,9 @@ import { AvatarGroup } from "@/components/library/avatar-group";
 import { BlobCarousel } from "@/components/library/blob-carousel";
 import { BlobMorphCarousel } from "@/components/library/blob-morph-carousel";
 import { CardForm } from "@/components/library/card-form";
+import { CheckoutForm } from "@/components/library/checkout-form";
 import { ClawFooter } from "@/components/library/claw-footer";
+import { CouponTicket } from "@/components/library/coupon-ticket";
 import { FlagSelect } from "@/components/library/flag-select";
 import { FoldGallery } from "@/components/library/fold-gallery";
 import { GenieDialog } from "@/components/library/genie-dialog";
@@ -22,6 +24,7 @@ import { GradientAvatar, ProfileCard, type Profile } from "@/components/library/
 import { SignupForm } from "@/components/library/signup-form";
 import { SilhouetteCarousel } from "@/components/library/silhouette-carousel";
 import { TastefulButton, tastefulButtonClass } from "@/components/library/tasteful-button";
+import { TastefulSwitch } from "@/components/library/tasteful-switch";
 import { TimezonePicker, timezoneCities } from "@/components/library/timezone-picker";
 import { TweakAction, TweakChoice, TweakRange, Tweaks, TweakSwitch } from "@/components/tweaks";
 import { cn } from "@/lib/utils";
@@ -752,6 +755,61 @@ export function TastefulLinkExample() {
   );
 }
 
+function TastefulSwitchDemo() {
+  const [size, setSize] = useState<(typeof tastefulSizes)[number]>("lg");
+  const [disabled, setDisabled] = useState(false);
+
+  return (
+    <Demo
+      tweaks={
+        <>
+          <TweakChoice label="Size" value={size} options={tastefulSizes} onChange={setSize} />
+          <TweakSwitch label="Disabled" checked={disabled} onChange={setDisabled} />
+        </>
+      }
+    >
+      <TastefulSwitch defaultChecked size={size} disabled={disabled} aria-label="Notifications" />
+    </Demo>
+  );
+}
+
+const switchSettings = [
+  { id: "digest", label: "Weekly digest", hint: "A summary every Monday morning", on: true },
+  { id: "mentions", label: "Mentions", hint: "When someone uses your name", on: true },
+  { id: "sounds", label: "Sounds", hint: "Play a sound for new messages", on: false },
+];
+
+export function SwitchSettingsExample() {
+  return (
+    <Example>
+      <div className="w-full max-w-sm divide-y divide-border">
+        {switchSettings.map(({ id, label, hint, on }) => (
+          <label key={id} className="flex cursor-pointer items-center justify-between gap-6 py-4">
+            <span className="grid gap-0.5">
+              <span className="text-sm font-medium">{label}</span>
+              <span className="text-sm text-muted-foreground">{hint}</span>
+            </span>
+            <TastefulSwitch defaultChecked={on} />
+          </label>
+        ))}
+      </div>
+    </Example>
+  );
+}
+
+export function SwitchColorsExample() {
+  return (
+    <Example>
+      <div className="flex flex-wrap items-center justify-center gap-6">
+        <TastefulSwitch defaultChecked aria-label="Green" className="[--knob:white] [--tone:#16a34a]" />
+        <TastefulSwitch defaultChecked aria-label="Blue" className="[--knob:white] [--tone:#2563eb]" />
+        <TastefulSwitch defaultChecked aria-label="Violet" className="[--knob:white] [--tone:#7c3aed]" />
+        <TastefulSwitch defaultChecked aria-label="Orange" className="[--knob:white] [--tone:#ea580c]" />
+      </div>
+    </Example>
+  );
+}
+
 const maya: Profile = {
   name: "Maya Okafor",
   handle: "maya",
@@ -1382,10 +1440,135 @@ function AddToCartThumbnail() {
   );
 }
 
+async function checkCoupon(code: string) {
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  if (code !== "WELCOME20") throw new Error("That code isn't valid. Try WELCOME20.");
+}
+
+const couponColors = {
+  Butter: { paper: "#f6e5b5", accent: "#f3bd63" },
+  Mint: { paper: "#dcebe3", accent: "#f2a07e" },
+  Rose: { paper: "#f4dbe2", accent: "#c4a8ee" },
+};
+const couponColorNames = ["Butter", "Mint", "Rose"] as const;
+
+const checkoutItems = [{ name: "Sky Runner", detail: "Light blue, size 42", price: 84, image: sneaker.src }];
+const checkoutDetails = {
+  email: "maya@example.com",
+  name: "Maya Okafor",
+  address: "14 Marina Road",
+  city: "Lagos",
+  postcode: "101241",
+};
+const ticketColors = { Yellow: "#ffd23f", Mint: "#7fe3b5", Pink: "#ffb3cf" };
+const ticketColorNames = ["Yellow", "Mint", "Pink"] as const;
+
+function CheckoutFormDemo() {
+  const [run, setRun] = useState(0);
+  const [color, setColor] = useState<(typeof ticketColorNames)[number]>("Yellow");
+  const [refuse, setRefuse] = useState(false);
+
+  return (
+    <Demo
+      className="p-4 sm:p-8"
+      action={<TweakAction onClick={() => setRun((value) => value + 1)}>Reset</TweakAction>}
+      tweaks={
+        <>
+          <TweakChoice label="Ticket" value={color} options={ticketColorNames} onChange={setColor} />
+          <TweakSwitch label="Refuse the code" checked={refuse} onChange={setRefuse} />
+        </>
+      }
+    >
+      <CheckoutForm
+        key={run}
+        items={checkoutItems}
+        defaultDetails={checkoutDetails}
+        defaultCode="WELCOME20"
+        payment="Visa ending 4242"
+        ticket={ticketColors[color]}
+        successMessage="Demo order placed. Nothing was charged."
+        onClaim={async (code) => {
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          if (refuse) throw new Error("This code has expired.");
+          if (code !== "WELCOME20") throw new Error("That code isn't valid. Try WELCOME20.");
+          return { amount: 16.8, label: "20% off" };
+        }}
+        onSubmit={() => new Promise((resolve) => setTimeout(resolve, 1200))}
+      />
+    </Demo>
+  );
+}
+
+function CouponTicketDemo() {
+  const [run, setRun] = useState(0);
+  const [color, setColor] = useState<(typeof couponColorNames)[number]>("Butter");
+  const [duration, setDuration] = useState(700);
+  const [sound, setSound] = useState(true);
+
+  return (
+    <Demo
+      className="min-h-112"
+      action={<TweakAction onClick={() => setRun((value) => value + 1)}>New ticket</TweakAction>}
+      tweaks={
+        <>
+          <TweakChoice label="Color" value={color} options={couponColorNames} onChange={setColor} />
+          <TweakRange label="Tear time" value={duration} min={300} max={2400} step={100} unit="ms" onChange={setDuration} />
+          <TweakSwitch label="Sound" checked={sound} onChange={setSound} />
+        </>
+      }
+    >
+      <CouponTicket
+        key={run}
+        title="20% off"
+        description="Your next order"
+        issuer="Corner Shop"
+        terms="Ends 31 Jan"
+        hint="Try WELCOME20"
+        duration={duration}
+        sound={sound}
+        onClaim={checkCoupon}
+        {...couponColors[color]}
+      />
+    </Demo>
+  );
+}
+
+export function CouponCheckoutExample() {
+  const [discount, setDiscount] = useState(0);
+  const money = (value: number) => `$${value.toFixed(2)}`;
+
+  return (
+    <Example>
+      <div className="grid w-full max-w-2xl items-center gap-8 sm:grid-cols-2">
+        <dl className="grid grid-cols-2 gap-y-3 text-sm [&_dd]:text-right [&_dd]:tabular-nums">
+          <dt>Sky Runner</dt>
+          <dd>{money(84)}</dd>
+          <dt className="text-muted-foreground">Discount</dt>
+          <dd className="text-muted-foreground">{discount ? `-${money(84 * discount)}` : money(0)}</dd>
+          <dt className="border-t border-border pt-3 font-semibold">Total</dt>
+          <dd className="border-t border-border pt-3 font-semibold">{money(84 * (1 - discount))}</dd>
+        </dl>
+        <CouponTicket
+          title="20% off"
+          description="Your first pair"
+          paper="#dcebe3"
+          accent="#f2a07e"
+          onClaim={async (code) => {
+            await checkCoupon(code);
+            setDiscount(0.2);
+          }}
+        />
+      </div>
+    </Example>
+  );
+}
+
 export const componentDemos: Record<string, React.ComponentType> = {
   "particle-text": ParticleTextDemo,
   "flag-select": FlagSelectDemo,
   "card-form": CardFormDemo,
+  "checkout-form": CheckoutFormDemo,
+  "coupon-ticket": CouponTicketDemo,
   "profile-card": ProfileCardDemo,
   "avatar-group": AvatarGroupDemo,
   "signup-form": SignupFormDemo,
@@ -1396,6 +1579,7 @@ export const componentDemos: Record<string, React.ComponentType> = {
   "claw-footer": ClawFooterDemo,
   "timezone-picker": TimezonePickerDemo,
   "tasteful-button": TastefulButtonDemo,
+  "tasteful-switch": TastefulSwitchDemo,
   "hold-button": HoldButtonDemo,
   "genie-dialog": GenieDialogDemo,
   "genie-player": GeniePlayerDemo,
@@ -1458,6 +1642,34 @@ export function ComponentThumbnail({ slug }: { slug: string }) {
       </div>
     );
   }
+  if (slug === "checkout-form") {
+    return (
+      <div inert className="w-3xl [zoom:0.5]">
+        <CheckoutForm
+          items={checkoutItems}
+          defaultDetails={checkoutDetails}
+          defaultCode="WELCOME20"
+          payment="Visa ending 4242"
+          onClaim={() => ({ amount: 16.8, label: "20% off" })}
+          onSubmit={() => undefined}
+        />
+      </div>
+    );
+  }
+  if (slug === "coupon-ticket") {
+    return (
+      <div inert className="w-96 [zoom:0.6]">
+        <CouponTicket
+          title="20% off"
+          description="Your next order"
+          issuer="Corner Shop"
+          terms="Ends 31 Jan"
+          defaultClaimed="WELCOME20"
+          onClaim={() => undefined}
+        />
+      </div>
+    );
+  }
   if (slug === "avatar-group") {
     return (
       <div inert>
@@ -1513,6 +1725,13 @@ export function ComponentThumbnail({ slug }: { slug: string }) {
           View project
           <ArrowUpRight aria-hidden="true" />
         </TastefulButton>
+      </div>
+    );
+  }
+  if (slug === "tasteful-switch") {
+    return (
+      <div inert className="[zoom:1.6]">
+        <TastefulSwitch defaultChecked size="lg" aria-label="Notifications" />
       </div>
     );
   }
