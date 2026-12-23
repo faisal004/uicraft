@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import {
+  AvatarGroupListExample,
   BlobAnyColorExample,
   BlobMorphOneColorExample,
   ClawWordmarkExample,
@@ -9,6 +10,8 @@ import {
   HoldListExample,
   HoldPublishExample,
   ParticleHeadlineExample,
+  ProfileAvatarExample,
+  ProfileFollowExample,
   SilhouetteTabsExample,
   TastefulColorsExample,
   TastefulLinkExample,
@@ -111,6 +114,7 @@ import { ViewTransitionThumbnail } from "@/components/mdx/thumbnails/view-transi
 import { AsciiWaveFieldThumbnail } from "@/components/mdx/thumbnails/ascii-wave-field";
 
 export const mdxComponents = {
+  AvatarGroupListExample,
   BlobAnyColorExample,
   BlobMorphOneColorExample,
   SilhouetteTabsExample,
@@ -124,6 +128,8 @@ export const mdxComponents = {
   HoldListExample,
   HoldPublishExample,
   ParticleHeadlineExample,
+  ProfileAvatarExample,
+  ProfileFollowExample,
   TimezoneClockExample,
   TimezoneEventExample,
   PortraitMorph,

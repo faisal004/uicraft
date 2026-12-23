@@ -59,6 +59,7 @@ export function SiteSearch({ entries }: { entries: SearchEntry[] }) {
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (!event.key) return;
       const typing = (event.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]");
       const shortcut = event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey);
       if (!shortcut && (event.key !== "/" || typing || event.metaKey || event.ctrlKey || event.altKey)) return;

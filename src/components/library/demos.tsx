@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, Check, Plus, Rocket, Trash2 } from "lucide-react";
 
+import { AvatarGroup } from "@/components/library/avatar-group";
 import { BlobCarousel } from "@/components/library/blob-carousel";
 import { BlobMorphCarousel } from "@/components/library/blob-morph-carousel";
 import { CardForm } from "@/components/library/card-form";
@@ -12,6 +13,8 @@ import { FlagSelect } from "@/components/library/flag-select";
 import { FoldGallery } from "@/components/library/fold-gallery";
 import { HoldButton } from "@/components/library/hold-button";
 import { ParticleText } from "@/components/library/particle-text";
+import { GradientAvatar, ProfileCard, type Profile } from "@/components/library/profile-card";
+import { SignupForm } from "@/components/library/signup-form";
 import { SilhouetteCarousel } from "@/components/library/silhouette-carousel";
 import { TastefulButton, tastefulButtonClass } from "@/components/library/tasteful-button";
 import { TimezonePicker, timezoneCities } from "@/components/library/timezone-picker";
@@ -746,10 +749,193 @@ export function TastefulLinkExample() {
   );
 }
 
+const maya: Profile = {
+  name: "Maya Okafor",
+  handle: "maya",
+  bio: "Design engineer. I make small interfaces feel alive, then write down how.",
+  location: "Lagos",
+  website: "example.com",
+};
+
+const mayaStats = [
+  { label: "Projects", value: 24 },
+  { label: "Followers", value: "1.2k" },
+  { label: "Following", value: 180 },
+];
+
+const profileViews = ["Your profile", "Someone else's"] as const;
+
+function ProfileCardDemo() {
+  const [profile, setProfile] = useState(maya);
+  const [view, setView] = useState<(typeof profileViews)[number]>("Your profile");
+  const [following, setFollowing] = useState(false);
+  const [failing, setFailing] = useState(false);
+  const [run, setRun] = useState(0);
+  const own = view === "Your profile";
+
+  return (
+    <Demo
+      action={
+        <TweakAction
+          onClick={() => {
+            setProfile(maya);
+            setRun((value) => value + 1);
+          }}
+        >
+          Reset
+        </TweakAction>
+      }
+      tweaks={
+        <>
+          <TweakChoice label="View" value={view} options={profileViews} onChange={setView} />
+          <TweakSwitch label="Fail to save" checked={failing} onChange={setFailing} />
+        </>
+      }
+    >
+      <ProfileCard
+        key={`${view}-${run}`}
+        profile={profile}
+        stats={mayaStats}
+        following={following}
+        onFollow={own ? undefined : setFollowing}
+        onSave={
+          own
+            ? async (next) => {
+                await new Promise((resolve) => setTimeout(resolve, 900));
+                if (failing) throw new Error("Could not save. Check your connection and try again.");
+                setProfile(next);
+              }
+            : undefined
+        }
+      />
+    </Demo>
+  );
+}
+
+const people = [
+  { name: "Kenji Mori", handle: "kenji", bio: "Type, grids and long walks." },
+  { name: "Priya Nair", handle: "priya", bio: "Building tools for quiet work." },
+];
+
+export function ProfileFollowExample() {
+  const [following, setFollowing] = useState<string[]>(["priya"]);
+
+  return (
+    <Example>
+      <div className="grid w-full max-w-2xl justify-items-center gap-4 sm:grid-cols-2">
+        {people.map((person) => (
+          <ProfileCard
+            key={person.handle}
+            profile={person}
+            download={false}
+            following={following.includes(person.handle)}
+            onFollow={(next) =>
+              setFollowing((current) =>
+                next ? [...current, person.handle] : current.filter((handle) => handle !== person.handle),
+              )
+            }
+          />
+        ))}
+      </div>
+    </Example>
+  );
+}
+
+export function ProfileAvatarExample() {
+  return (
+    <Example>
+      <div className="flex -space-x-3">
+        {["Theo", "Amara", "Luca", "Noor", "Wren"].map((name) => (
+          <GradientAvatar key={name} seed={name} label={name} className="box-content w-12 border-3 border-(--craft-surface)" />
+        ))}
+      </div>
+    </Example>
+  );
+}
+
+const team = ["Maya", "Kenji", "Priya", "Sofia", "Theo", "Amara", "Luca", "Noor", "Wren", "Olu", "Ivy", "Hugo"].map(
+  (name) => ({ name }),
+);
+
+const groupSurface = "[--group-background:var(--craft-surface)]";
+
+function AvatarGroupDemo() {
+  const [max, setMax] = useState(6);
+  const [size, setSize] = useState(56);
+  const [overlap, setOverlap] = useState(0.3);
+  const [run, setRun] = useState(0);
+
+  return (
+    <Demo
+      action={<TweakAction onClick={() => setRun((value) => value + 1)}>Replay</TweakAction>}
+      tweaks={
+        <>
+          <TweakRange label="Shown" value={max} min={2} max={10} step={1} onChange={setMax} />
+          <TweakRange label="Size" value={size} min={28} max={72} step={4} unit="px" onChange={setSize} />
+          <TweakRange label="Overlap" value={overlap} min={0} max={0.6} step={0.1} decimals={1} onChange={setOverlap} />
+        </>
+      }
+    >
+      <AvatarGroup key={run} people={team} max={max} size={size} overlap={overlap} label="Team" className={groupSurface} />
+    </Demo>
+  );
+}
+
+const rooms = [
+  { title: "Launch plan", people: team.slice(0, 4) },
+  { title: "Icon review", people: team.slice(4, 11) },
+  { title: "Weekly notes", people: team.slice(2, 5) },
+];
+
+export function AvatarGroupListExample() {
+  return (
+    <Example>
+      <ul className="w-full max-w-md divide-y divide-border">
+        {rooms.map((room) => (
+          <li key={room.title} className="flex items-center justify-between gap-4 py-3 text-sm">
+            {room.title}
+            <AvatarGroup people={room.people} max={3} size={28} label={`People in ${room.title}`} className={groupSurface} />
+          </li>
+        ))}
+      </ul>
+    </Example>
+  );
+}
+
+function SignupFormDemo() {
+  const [failing, setFailing] = useState(false);
+  const [run, setRun] = useState(0);
+
+  return (
+    <Demo
+      className="p-5 sm:p-10"
+      action={<TweakAction onClick={() => setRun((value) => value + 1)}>Reset form</TweakAction>}
+      tweaks={<TweakSwitch label="Email already used" checked={failing} onChange={setFailing} />}
+    >
+      <div className="grid w-full place-items-center">
+        <SignupForm
+          key={run}
+          successMessage="This is a demo, so no account was created."
+          onSubmit={async () => {
+            await new Promise((resolve) => setTimeout(resolve, 1600));
+            if (failing) throw new Error("That email already has an account. Try signing in.");
+          }}
+        />
+        <p className="mt-3 max-w-sm text-center text-xs leading-5 text-muted-foreground">
+          Nothing you type leaves this page. Use a made-up password.
+        </p>
+      </div>
+    </Demo>
+  );
+}
+
 export const componentDemos: Record<string, React.ComponentType> = {
   "particle-text": ParticleTextDemo,
   "flag-select": FlagSelectDemo,
   "card-form": CardFormDemo,
+  "profile-card": ProfileCardDemo,
+  "avatar-group": AvatarGroupDemo,
+  "signup-form": SignupFormDemo,
   "fold-gallery": FoldGalleryDemo,
   "blob-carousel": BlobCarouselDemo,
   "blob-morph-carousel": BlobMorphCarouselDemo,
@@ -811,6 +997,27 @@ export function ComponentThumbnail({ slug }: { slug: string }) {
     return (
       <div inert className="h-full w-64 overflow-hidden">
         <CardForm onSubmit={() => undefined} />
+      </div>
+    );
+  }
+  if (slug === "avatar-group") {
+    return (
+      <div inert>
+        <AvatarGroup people={team} max={4} size={52} live={false} className="[--group-background:var(--craft-muted-surface)]" />
+      </div>
+    );
+  }
+  if (slug === "signup-form") {
+    return (
+      <div inert className="w-88 [zoom:0.6]">
+        <SignupForm onSubmit={() => undefined} />
+      </div>
+    );
+  }
+  if (slug === "profile-card") {
+    return (
+      <div inert className="w-88 [zoom:0.6]">
+        <ProfileCard live={false} download={false} profile={{ ...maya, location: undefined, website: undefined }} />
       </div>
     );
   }

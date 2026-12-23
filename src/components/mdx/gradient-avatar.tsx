@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Download } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 const BUILD_TIME = 1700;
+const PNG_SIZE = 1024;
 const DITHERS = ["bayer", "fine", "dots", "lines", "weave", "grain"];
 
 const VERTEX = `
@@ -22,7 +24,6 @@ varying vec2 point;
 uniform vec3 colors[4];
 uniform float pixel;
 uniform float cell;
-
 uniform vec3 seed;
 uniform vec3 fold;
 uniform vec3 melt;
@@ -283,10 +284,10 @@ function createRenderer() {
       canvas: HTMLCanvasElement,
       context: CanvasRenderingContext2D,
       { values, style, progress }: Frame,
+      size = Math.round(canvas.clientWidth * Math.min(window.devicePixelRatio, 2)),
     ) {
-      const size = Math.round(canvas.clientWidth * Math.min(window.devicePixelRatio, 2));
-      if (!ready || size === 0) return;
-      if (surface.width < size) surface.width = surface.height = size;
+      if (!ready || size === 0) return false;
+      if (Math.min(surface.width, surface.height) < size) surface.width = surface.height = size;
       const unrest = (1 - progress) ** 2;
       const coarse = 2 ** Math.max(0, Math.ceil(3 - progress * 5));
       gl.viewport(0, 0, size, size);
@@ -303,11 +304,29 @@ function createRenderer() {
       if (canvas.width !== size) canvas.width = canvas.height = size;
       context.clearRect(0, 0, size, size);
       context.drawImage(surface, 0, surface.height - size, size, size, 0, 0, size, size);
+      return true;
     },
   };
 }
 
 let shared: ReturnType<typeof createRenderer> | undefined;
+
+function downloadAvatar(name: string) {
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  const { values, style } = createLook(name);
+  shared ??= createRenderer();
+  if (!context || !shared?.draw(canvas, context, { values, style, progress: 1 }, PNG_SIZE)) return;
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const link = document.createElement("a");
+    const slug = name.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+    link.href = URL.createObjectURL(blob);
+    link.download = `${slug || "avatar"}.png`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }, "image/png");
+}
 
 export function GradientAvatar({
   name,
@@ -393,16 +412,27 @@ export function GradientAvatarDemo({ thumbnail = false }: { thumbnail?: boolean 
   return (
     <div className="flex w-full max-w-xl flex-col items-center gap-8 px-4">
       <GradientAvatar live name={name} className="w-56 sm:w-72" />
-      <input
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        maxLength={40}
-        aria-label="Name"
-        placeholder="Type a name"
-        autoComplete="off"
-        spellCheck={false}
-        className="h-12 w-full max-w-72 rounded-full border bg-background px-5 text-center text-lg font-medium outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-      />
+      <div className="flex w-full max-w-80 items-center gap-2">
+        <input
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          maxLength={40}
+          aria-label="Name"
+          placeholder="Type a name"
+          autoComplete="off"
+          spellCheck={false}
+          className="h-12 min-w-0 flex-1 rounded-full border bg-background px-5 text-center text-lg font-medium outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        />
+        <button
+          type="button"
+          onClick={() => downloadAvatar(name)}
+          aria-label="Download as PNG"
+          title="Download as PNG"
+          className="grid size-12 shrink-0 cursor-pointer place-items-center rounded-full bg-foreground text-background outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:active:scale-100"
+        >
+          <Download aria-hidden="true" className="size-5" />
+        </button>
+      </div>
       <div className="grid grid-cols-5 gap-3 sm:gap-4">
         {PEOPLE.map((person, i) => (
           <button

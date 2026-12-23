@@ -4,6 +4,7 @@ import { Fragment, useId, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  CircleUserRound,
   ArrowUpRight,
   Box,
   Braces,
@@ -52,6 +53,7 @@ const categoryIcons: Record<string, LucideIcon> = {
   buttons: MousePointerClick,
   inputs: TextCursorInput,
   cards: CreditCard,
+  profiles: CircleUserRound,
   navigation: PanelsTopLeft,
   galleries: GalleryHorizontalEnd,
   backgrounds: Sparkles,
