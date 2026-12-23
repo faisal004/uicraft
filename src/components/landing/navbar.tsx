@@ -1,5 +1,6 @@
 import { ArrowUpRight, Menu } from "lucide-react";
 
+import { ChristmasLights } from "@/components/christmas-lights";
 import { NavStar } from "@/components/nav-star";
 import { headerBarClassName, SiteLogo } from "@/components/site-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -23,6 +24,7 @@ const iconClassName =
 export function Navbar() {
   return (
     <header className="sticky top-0 z-30 bg-(--craft-page)">
+      <ChristmasLights />
       <nav aria-label="Main" className={`${headerBarClassName} flex items-center gap-2 lg:gap-6`}>
         <div className="mr-auto">
           <SiteLogo />

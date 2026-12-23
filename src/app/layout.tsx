@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Pixel } from "next/font/google";
+import { ChristmasSnow } from "@/components/christmas-snow";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Analytics } from "@vercel/analytics/next";
 import { author, siteConfig, siteUrl } from "@/lib/site";
@@ -113,6 +114,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full">
         <TooltipProvider>{children}</TooltipProvider>
+        <ChristmasSnow />
         {/* Its script only exists on Vercel. Cloudflare adds its own from the dashboard. */}
         {process.env.VERCEL ? <Analytics /> : null}
       </body>

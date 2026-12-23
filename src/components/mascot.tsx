@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useRef } from "react";
 
+import { ChristmasCap, SnowDrift, Snowfall } from "@/components/mascot-christmas";
+import { useChristmas } from "@/lib/use-christmas";
 import { cn } from "@/lib/utils";
 
 import styles from "./mascot.module.css";
@@ -11,6 +13,7 @@ export function Mascot({ className, size = 20 }: {
   size?: number;
 }) {
   const id = useId();
+  const christmas = useChristmas();
   const root = useRef<SVGSVGElement>(null);
   const gaze = useRef<SVGGElement>(null);
 
@@ -70,7 +73,7 @@ export function Mascot({ className, size = 20 }: {
       viewBox="0 0 100 100"
       width={size}
       height={size}
-      className={cn(styles.mascot, className)}
+      className={cn("overflow-visible", styles.mascot, className)}
       aria-hidden="true"
     >
       <defs>
@@ -102,6 +105,7 @@ export function Mascot({ className, size = 20 }: {
           fill="none" strokeWidth="3"
           className="stroke-black/15 dark:stroke-white/20"
         />
+        {christmas ? <Snowfall /> : null}
         <g className={styles.body}>
           <g>
             <path d="M6 56C9 36 11 24 19 22C27 20 36 29 44 44Z" fill={`url(#${id}-body)`} />
@@ -129,6 +133,17 @@ export function Mascot({ className, size = 20 }: {
           </g>
         </g>
       </g>
+      {christmas ? (
+        <>
+          <g className={styles.body}>
+            <ChristmasCap id={id} />
+          </g>
+          <g clipPath={`url(#${id}-tile)`}>
+            <Snowfall front />
+            <SnowDrift id={id} />
+          </g>
+        </>
+      ) : null}
     </svg>
   );
 }

@@ -14,9 +14,23 @@
     animation: twitch 6s ease-in-out infinite;
   }
 
+  .snowBack {
+    animation: snow 9s linear infinite;
+  }
+
+  .snowFront {
+    animation: snow 6s linear infinite;
+  }
+
   .mascot:hover .body,
   a:hover > .mascot .body {
     animation: peek 900ms ease-in-out;
+  }
+}
+
+@keyframes snow {
+  to {
+    transform: translateY(100px);
   }
 }
 

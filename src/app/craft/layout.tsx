@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 
+import { ChristmasLights } from "@/components/christmas-lights";
 import { ExperimentsSidebar } from "@/components/experiments-sidebar";
 import { SiteFooter } from "@/components/site-footer";
 import { headerBarClassName, SiteLogo } from "@/components/site-logo";
@@ -47,6 +48,7 @@ export default function CraftLayout({ children }: { children: ReactNode }) {
             data-og-hide
             className={`${headerBarClassName} sticky top-0 z-30 flex shrink-0 items-center justify-between bg-(--craft-page) md:px-4`}
           >
+            <ChristmasLights />
             <div className="md:hidden">
               <SiteLogo />
             </div>
