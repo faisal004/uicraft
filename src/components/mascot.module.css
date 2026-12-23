@@ -8,6 +8,16 @@
     transform-origin: center;
     animation: blink 6s ease-in-out infinite;
   }
+
+  .ear {
+    transform-origin: 78px 44px;
+    animation: twitch 6s ease-in-out infinite;
+  }
+
+  .mascot:hover .body,
+  a:hover > .mascot .body {
+    animation: peek 900ms ease-in-out;
+  }
 }
 
 @keyframes blink {
@@ -17,5 +27,33 @@
 
   53.5%, 93.5% {
     transform: scaleY(0.12);
+  }
+}
+
+@keyframes peek {
+  0%, 100% {
+    transform: translateY(0);
+  }
+
+  35%, 50% {
+    transform: translateY(46px);
+  }
+
+  80% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes twitch {
+  0%, 91%, 97%, 100% {
+    transform: rotate(0deg);
+  }
+
+  92.5%, 95.5% {
+    transform: rotate(10deg);
+  }
+
+  94% {
+    transform: rotate(-3deg);
   }
 }
