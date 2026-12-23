@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowUpRight, CalendarDays, Check, ImageIcon, ListTodo, NotebookPen, Play, Plus, Rocket, Trash2 } from "lucide-react";
 
 import { AddToCart, CartButton } from "@/components/library/add-to-cart";
@@ -23,7 +23,7 @@ import { ParticleText } from "@/components/library/particle-text";
 import { GradientAvatar, ProfileCard, type Profile } from "@/components/library/profile-card";
 import { SignupForm } from "@/components/library/signup-form";
 import { SilhouetteCarousel } from "@/components/library/silhouette-carousel";
-import { SplitFlap, SplitFlapBoard, type SplitFlapColumn } from "@/components/library/split-flap";
+import { SplitFlap, SplitFlapBoard, SplitFlapClock, type SplitFlapColumn } from "@/components/library/split-flap";
 import { TastefulButton, tastefulButtonClass } from "@/components/library/tasteful-button";
 import { TastefulSwitch } from "@/components/library/tasteful-switch";
 import { TimezonePicker, timezoneCities } from "@/components/library/timezone-picker";
@@ -1635,6 +1635,56 @@ function SplitFlapDemo() {
         }
       />
     </Demo>
+  );
+}
+
+const clockShells = {
+  Black: "#2f2f2f",
+  Cream: "#e6dcc3",
+  Orange: "#e8481a",
+  Blue: "#3f6480",
+  Green: "#3f6b50",
+} as const;
+const clockShellNames = Object.keys(clockShells) as (keyof typeof clockShells)[];
+
+export function SplitFlapClockExample() {
+  const [shell, setShell] = useState<keyof typeof clockShells>("Orange");
+  const [seconds, setSeconds] = useState(true);
+  const [hour12, setHour12] = useState(false);
+  const [sound, setSound] = useState(false);
+
+  return (
+    <div className="mt-6">
+      <Demo
+        className="p-4 sm:p-8"
+        tweaks={
+          <>
+            <TweakChoice label="Body" value={shell} options={clockShellNames} onChange={setShell} />
+            <div className="flex flex-wrap gap-x-10 gap-y-5">
+              <TweakSwitch label="Seconds" checked={seconds} onChange={setSeconds} />
+              <TweakSwitch label="12-hour" checked={hour12} onChange={setHour12} />
+              <TweakSwitch label="Sound" checked={sound} onChange={setSound} />
+            </div>
+          </>
+        }
+      >
+        <div className="w-full max-w-2xl" style={{ "--shell": clockShells[shell] } as CSSProperties}>
+          <SplitFlapClock seconds={seconds} hour12={hour12} sound={sound} className="[--shell:inherit]" />
+        </div>
+      </Demo>
+    </div>
+  );
+}
+
+export function SplitFlapWorldExample() {
+  return (
+    <Example>
+      <div className="grid w-full gap-6 sm:grid-cols-3">
+        <SplitFlapClock label="New York" timeZone="America/New_York" hour12 className="[--shell:#3f6480]" />
+        <SplitFlapClock label="London" timeZone="Europe/London" hour12 className="[--shell:#e6dcc3]" />
+        <SplitFlapClock label="Tokyo" timeZone="Asia/Tokyo" hour12 className="[--shell:#a33b3b]" />
+      </div>
+    </Example>
   );
 }
 
