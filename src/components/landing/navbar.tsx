@@ -23,7 +23,7 @@ const iconClassName =
 
 export function Navbar() {
   return (
-    <header className="sticky top-0 z-30 bg-(--craft-page)">
+    <header data-track-area="header" className="sticky top-0 z-30 bg-(--craft-page)">
       <ChristmasLights />
       <nav aria-label="Main" className={`${headerBarClassName} flex items-center gap-2 lg:gap-6`}>
         <div className="mr-auto">

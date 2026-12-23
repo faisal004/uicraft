@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { track } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 
 export type SearchEntry = {
@@ -50,6 +51,7 @@ export function SiteSearch({ entries }: { entries: SearchEntry[] }) {
     : entries;
 
   function change(next: boolean) {
+    if (!next && words.length && !results.length) track("search_no_results", { query });
     setOpen(next);
     if (next) {
       setQuery("");
@@ -79,6 +81,7 @@ export function SiteSearch({ entries }: { entries: SearchEntry[] }) {
   function visit(entry: SearchEntry | undefined) {
     if (!entry) return;
     setOpen(false);
+    track("search_result_selected", { query, title: entry.title, href: entry.href, section: entry.section });
     router.push(entry.href);
   }
 

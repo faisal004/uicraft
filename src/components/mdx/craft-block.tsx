@@ -5,6 +5,7 @@ import { Tabs } from "@base-ui/react/tabs";
 import { Code2, Eye } from "lucide-react";
 
 import { TastefulTab, TastefulTabsList } from "@/components/tasteful-tabs";
+import { track } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 
 type CraftBlockProps = {
@@ -23,7 +24,10 @@ export function CraftBlock({ preview, code, framed = true }: CraftBlockProps) {
     <Tabs.Root
       id="demo"
       value={tab}
-      onValueChange={(value) => setTab(String(value))}
+      onValueChange={(value) => {
+        setTab(String(value));
+        track("demo_tab_viewed", { tab: String(value) });
+      }}
       className="mt-10 flex scroll-mt-20 flex-col gap-4"
     >
       {code ? (

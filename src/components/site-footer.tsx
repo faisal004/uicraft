@@ -14,7 +14,7 @@ export function SiteFooter({ components = getComponents() }: { components?: Comp
   const entries = [...components].sort((a, b) => a.title.localeCompare(b.title));
 
   return (
-    <footer role="contentinfo" data-og-hide className="relative z-20 mt-auto overflow-clip border-t border-foreground/10 bg-(--craft-sidebar) text-foreground">
+    <footer role="contentinfo" data-track-area="footer" data-og-hide className="relative z-20 mt-auto overflow-clip border-t border-foreground/10 bg-(--craft-sidebar) text-foreground">
       <div className="mx-auto max-w-[100rem] px-5 sm:px-8 lg:px-10">
         <div className="space-y-5 py-10 sm:py-14">
           <div className="flex flex-wrap items-center justify-between gap-3">

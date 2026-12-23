@@ -19,6 +19,7 @@ import { GenieDock } from "@/components/library/genie-dock";
 import { GenieGallery } from "@/components/library/genie-gallery";
 import { GeniePlayer } from "@/components/library/genie-player";
 import { HoldButton } from "@/components/library/hold-button";
+import { LockButton } from "@/components/library/lock-button";
 import { ParticleText } from "@/components/library/particle-text";
 import { GradientAvatar, ProfileCard, type Profile } from "@/components/library/profile-card";
 import { RevealButton } from "@/components/library/reveal-button";
@@ -30,6 +31,11 @@ import { SplitFlap, SplitFlapBoard, SplitFlapClock, type SplitFlapColumn } from 
 import { TastefulButton, tastefulButtonClass } from "@/components/library/tasteful-button";
 import { TastefulSwitch } from "@/components/library/tasteful-switch";
 import { TimezonePicker, timezoneCities } from "@/components/library/timezone-picker";
+import { LatteButton } from "@/components/library/latte-button";
+import { TubeButton } from "@/components/library/tube-button";
+import { TableButton } from "@/components/library/table-button";
+import { PressButton } from "@/components/library/press-button";
+import { FishingButton } from "@/components/library/fishing-button";
 import { TweakAction, TweakChoice, TweakRange, Tweaks, TweakSwitch } from "@/components/tweaks";
 import { cn } from "@/lib/utils";
 
@@ -962,6 +968,224 @@ export function SlideRetryExample() {
         Slide to send
       </SlideButton>
     </Example>
+  );
+}
+
+const lockTones = {
+  Plum: "",
+  Forest: "[--tone:#17513d]",
+  Ink: "[--tone:#23304f]",
+};
+const lockToneNames = ["Plum", "Forest", "Ink"] as const;
+const lockKeys = ["Right", "Wrong"] as const;
+
+function LockButtonDemo() {
+  const [size, setSize] = useState<(typeof tastefulSizes)[number]>("lg");
+  const [tone, setTone] = useState<(typeof lockToneNames)[number]>("Plum");
+  const [fit, setFit] = useState<(typeof lockKeys)[number]>("Right");
+  const [wait, setWait] = useState(1.8);
+  const [run, setRun] = useState(0);
+
+  return (
+    <Demo
+      action={<TweakAction onClick={() => setRun((current) => current + 1)}>Reset</TweakAction>}
+      tweaks={
+        <>
+          <TweakChoice label="Key" value={fit} options={lockKeys} onChange={setFit} />
+          <TweakRange label="Wait" value={wait} min={0} max={5} step={0.2} unit="s" decimals={1} onChange={setWait} />
+          <TweakChoice label="Size" value={size} options={tastefulSizes} onChange={setSize} />
+          <TweakChoice label="Color" value={tone} options={lockToneNames} onChange={setTone} />
+        </>
+      }
+    >
+      <LockButton
+        key={run}
+        size={size}
+        className={lockTones[tone]}
+        pendingLabel="Signing in"
+        doneLabel="Welcome back"
+        onUnlock={async () => {
+          await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+          if (fit === "Wrong") throw new Error("Wrong key");
+        }}
+      >
+        Sign in
+      </LockButton>
+    </Demo>
+  );
+}
+
+export function LockFormExample() {
+  const [word, setWord] = useState("");
+  const [wrong, setWrong] = useState(false);
+
+  return (
+    <Example>
+      <form className="grid w-full max-w-xs gap-3">
+        <label className="grid gap-2 text-sm font-medium">
+          Secret word
+          <input
+            required
+            value={word}
+            autoComplete="off"
+            aria-invalid={wrong || undefined}
+            aria-describedby="lock-hint"
+            onChange={(event) => {
+              setWord(event.target.value);
+              setWrong(false);
+            }}
+            className="h-11 rounded-xl border border-input bg-background px-3.5 text-base font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive"
+          />
+        </label>
+        <p id="lock-hint" className="text-sm text-muted-foreground">
+          {wrong ? "That key does not fit. The word is “sesame”." : "Try a wrong word first, then “sesame”."}
+        </p>
+        <LockButton
+          type="submit"
+          pendingLabel="Checking"
+          doneLabel="Come in"
+          className="mt-2 w-full"
+          onUnlock={async () => {
+            await new Promise((resolve) => setTimeout(resolve, 1200));
+            if (word.trim().toLowerCase() === "sesame") return;
+            setWrong(true);
+            throw new Error("Wrong word");
+          }}
+        >
+          Open
+        </LockButton>
+      </form>
+    </Example>
+  );
+}
+
+function LockButtonThumbnail() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [run, setRun] = useState(0);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const press = setTimeout(() => ref.current?.querySelector("button")?.click(), 1200);
+    const again = setTimeout(() => setRun((current) => current + 1), 6000);
+    return () => {
+      clearTimeout(press);
+      clearTimeout(again);
+    };
+  }, [run]);
+
+  return (
+    <div ref={ref} inert>
+      <LockButton
+        key={run}
+        doneLabel="Welcome back"
+        onUnlock={() => new Promise((resolve) => setTimeout(resolve, 2000))}
+      >
+        Sign in
+      </LockButton>
+    </div>
+  );
+}
+
+const sceneButtons = {
+  "latte-button": {
+    Button: LatteButton,
+    label: "Place order",
+    pending: "Placing order",
+    done: "Order placed",
+    tones: { Espresso: "", Rose: "[--tone:#a8475a]", Matcha: "[--tone:#4c6b35]" },
+  },
+  "tube-button": {
+    Button: TubeButton,
+    label: "Send invite",
+    pending: "Sending",
+    done: "Invite sent",
+    tones: { Teal: "", Navy: "[--tone:#233a7a]", Rust: "[--tone:#a04426]" },
+  },
+  "table-button": {
+    Button: TableButton,
+    label: "Reserve a table",
+    pending: "Reserving",
+    done: "Table for 2",
+    tones: { Red: "", Blue: "[--tone:#1f5a94]", Olive: "[--tone:#5d6b26]" },
+  },
+  "press-button": {
+    Button: PressButton,
+    label: "Publish post",
+    pending: "Publishing",
+    done: "Published",
+    tones: { Ink: "", Oxblood: "[--tone:#7a2230]", Moss: "[--tone:#35573a]" },
+  },
+  "fishing-button": {
+    Button: FishingButton,
+    label: "Download file",
+    pending: "Downloading",
+    done: "Downloaded",
+    tones: { Lake: "", Lagoon: "[--tone:#0c7a70]", Dusk: "[--tone:#4b4390]" },
+  },
+};
+type SceneSlug = keyof typeof sceneButtons;
+const sceneResults = ["Works", "Fails"] as const;
+
+function SceneButtonDemo({ slug }: { slug: SceneSlug }) {
+  const { Button, label, pending, done } = sceneButtons[slug];
+  const tones: Record<string, string> = sceneButtons[slug].tones;
+  const names = Object.keys(tones);
+  const [size, setSize] = useState<(typeof tastefulSizes)[number]>("lg");
+  const [tone, setTone] = useState(names[0]);
+  const [result, setResult] = useState<(typeof sceneResults)[number]>("Works");
+  const [wait, setWait] = useState(2);
+  const [run, setRun] = useState(0);
+
+  return (
+    <Demo
+      action={<TweakAction onClick={() => setRun((current) => current + 1)}>Reset</TweakAction>}
+      tweaks={
+        <>
+          <TweakChoice label="Request" value={result} options={sceneResults} onChange={setResult} />
+          <TweakRange label="Wait" value={wait} min={0} max={5} step={0.2} unit="s" decimals={1} onChange={setWait} />
+          <TweakChoice label="Size" value={size} options={tastefulSizes} onChange={setSize} />
+          <TweakChoice label="Color" value={tone} options={names} onChange={setTone} />
+        </>
+      }
+    >
+      <Button
+        key={run}
+        size={size}
+        className={tones[tone]}
+        pendingLabel={pending}
+        doneLabel={done}
+        onConfirm={async () => {
+          await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+          if (result === "Fails") throw new Error("Request failed");
+        }}
+      >
+        {label}
+      </Button>
+    </Demo>
+  );
+}
+
+function SceneButtonThumbnail({ slug }: { slug: SceneSlug }) {
+  const { Button, label, done } = sceneButtons[slug];
+  const ref = useRef<HTMLDivElement>(null);
+  const [run, setRun] = useState(0);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const press = setTimeout(() => ref.current?.querySelector("button")?.click(), 1200);
+    const again = setTimeout(() => setRun((current) => current + 1), 7000);
+    return () => {
+      clearTimeout(press);
+      clearTimeout(again);
+    };
+  }, [run]);
+
+  return (
+    <div ref={ref} inert>
+      <Button key={run} doneLabel={done} onConfirm={() => new Promise((resolve) => setTimeout(resolve, 2600))}>
+        {label}
+      </Button>
+    </div>
   );
 }
 
@@ -1962,6 +2186,12 @@ export const componentDemos: Record<string, React.ComponentType> = {
   "reveal-button": RevealButtonDemo,
   "roll-button": RollButtonDemo,
   "slide-button": SlideButtonDemo,
+  "lock-button": LockButtonDemo,
+  "latte-button": () => <SceneButtonDemo key="latte-button" slug="latte-button" />,
+  "tube-button": () => <SceneButtonDemo key="tube-button" slug="tube-button" />,
+  "table-button": () => <SceneButtonDemo key="table-button" slug="table-button" />,
+  "press-button": () => <SceneButtonDemo key="press-button" slug="press-button" />,
+  "fishing-button": () => <SceneButtonDemo key="fishing-button" slug="fishing-button" />,
   "hold-button": HoldButtonDemo,
   "genie-dialog": GenieDialogDemo,
   "genie-player": GeniePlayerDemo,
@@ -2137,6 +2367,12 @@ export function ComponentThumbnail({ slug }: { slug: string }) {
         </SlideButton>
       </div>
     );
+  }
+  if (slug in sceneButtons) {
+    return <SceneButtonThumbnail slug={slug as SceneSlug} />;
+  }
+  if (slug === "lock-button") {
+    return <LockButtonThumbnail />;
   }
   if (slug === "hold-button") {
     return <HoldButtonThumbnail />;

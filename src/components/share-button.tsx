@@ -3,6 +3,8 @@
 import { Check, Link2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { track } from "@/lib/analytics";
+
 export function ShareButton({ path }: { path: string }) {
   const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
   const resetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -17,6 +19,7 @@ export function ShareButton({ path }: { path: string }) {
     try {
       await navigator.clipboard.writeText(new URL(path, window.location.origin).href);
       setStatus("copied");
+      track("link_copied", { path });
     } catch {
       setStatus("error");
     }

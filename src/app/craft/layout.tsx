@@ -45,6 +45,7 @@ export default function CraftLayout({ children }: { children: ReactNode }) {
         <ExperimentsSidebar groups={groups} componentGroups={componentGroups} />
         <SidebarInset className="bg-(--craft-page) text-foreground">
           <header
+            data-track-area="header"
             data-og-hide
             className={`${headerBarClassName} sticky top-0 z-30 flex shrink-0 items-center justify-between bg-(--craft-page) md:px-4`}
           >
