@@ -1,19 +1,78 @@
-.lit {
-  opacity: 0.8;
+.bulb {
+  pointer-events: auto;
+}
+
+/* Hovered bulbs stay lit. */
+.bulb:hover .light {
+  animation: none;
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .lit {
-    animation: blink 2.4s ease-in-out infinite;
+  .light {
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+  }
+
+  .chase {
+    animation-name: chase;
+  }
+
+  .turns {
+    animation-name: turns;
+  }
+
+  .wave {
+    animation-name: wave;
+  }
+
+  .twinkle {
+    animation-name: twinkle;
+  }
+
+  .gap {
+    animation-name: gap;
+  }
+
+  .bulb:hover .swing {
+    animation: swing 1400ms ease-out;
   }
 }
 
-@keyframes blink {
-  0%, 40%, 100% {
-    opacity: 1;
-  }
+@keyframes swing {
+  0% { transform: rotate(0); }
+  15% { transform: rotate(32deg); }
+  35% { transform: rotate(-22deg); }
+  55% { transform: rotate(14deg); }
+  75% { transform: rotate(-7deg); }
+  100% { transform: rotate(0); }
+}
 
-  60%, 80% {
-    opacity: 0;
-  }
+@keyframes chase {
+  0%, 30% { opacity: 1; }
+  45%, 88% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes turns {
+  0%, 42% { opacity: 1; }
+  50%, 92% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes wave {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.05; }
+}
+
+@keyframes twinkle {
+  0%, 55%, 100% { opacity: 1; }
+  68% { opacity: 0.1; }
+  76% { opacity: 0.7; }
+  86% { opacity: 0; }
+}
+
+@keyframes gap {
+  0%, 72%, 100% { opacity: 1; }
+  80%, 92% { opacity: 0; }
 }
