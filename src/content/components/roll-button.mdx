@@ -1,13 +1,13 @@
 ---
 title: Roll Button
-description: A ball rests in the button. Point at it and it rolls to the other end, painting the way and turning up a new icon.
+description: A ball you roll with your cursor. Move across the button and it rolls under you, painting the way and turning up a new icon.
 category: buttons
-order: 4
+order: 5
 updatedAt: 2026-12-23
 publishedAt: 2026-12-23
 dependencies: ["@base-ui/react", "lucide-react"]
 props:
-  - { name: reveal, type: ReactNode, description: "The icon on the far side of the ball. It faces you once the ball has rolled over." }
+  - { name: reveal, type: ReactNode, description: "The icon on the far side of the ball. It faces you once you have rolled the ball to the end." }
   - { name: icon, type: ReactNode, description: "The icon that faces you at rest. An arrow if you leave it out." }
   - { name: size, type: "\"sm\" | \"md\" | \"lg\"", default: "\"md\"", description: "Height of 44, 56, or 72 pixels." }
   - { name: render, type: ReactElement, description: "Draws the button as another element, such as a link." }
@@ -59,13 +59,14 @@ A button that goes to another page should be a link. Pass one to `render`, inclu
 
 ## When to use it
 
-Use it once on a page, for the action you most want taken. Pick a `reveal` icon that shows what happens next.
+Use it where people have a moment to play, such as the main action on a landing page. A click works anywhere on the button, wherever the ball is. Pick a `reveal` icon that shows what happens next.
 
 ## How it behaves
 
-- The ball turns about as far as a real one would over that distance, so a wider button gives it more turns.
+- The ball follows your cursor with a little weight. Move back and it rolls back. Move up or down and it tilts.
+- It turns about as far as a real ball would over that distance, so a wider button gives it more turns.
+- Leave the button and it rolls home.
 - The label moves into the space the ball left, so you can still read it.
-- Leave halfway and the ball rolls back from there.
-- Keyboard focus rolls it too. Without a mouse, it rolls while it is pressed.
+- Keyboard focus rolls it all the way. On a touch screen, it follows your finger.
 - It is mirrored in right-to-left layouts.
-- With reduced motion on, the ball changes ends without rolling.
+- With reduced motion on, it does not follow you. The ball just changes ends.

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ArrowUpRight, CalendarDays, Check, ImageIcon, ListTodo, Mail, NotebookPen, PhoneCall, Play, Plus, Rocket, Shapes, Trash2 } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarDays, Check, ImageIcon, ListTodo, Mail, NotebookPen, PhoneCall, Play, Plus, Rocket, Shapes, Trash2 } from "lucide-react";
 
 import { AddToCart, CartButton } from "@/components/library/add-to-cart";
 import { AvatarGroup } from "@/components/library/avatar-group";
@@ -21,6 +21,7 @@ import { GeniePlayer } from "@/components/library/genie-player";
 import { HoldButton } from "@/components/library/hold-button";
 import { ParticleText } from "@/components/library/particle-text";
 import { GradientAvatar, ProfileCard, type Profile } from "@/components/library/profile-card";
+import { RevealButton } from "@/components/library/reveal-button";
 import { RollButton } from "@/components/library/roll-button";
 import { SignupForm } from "@/components/library/signup-form";
 import { SilhouetteCarousel } from "@/components/library/silhouette-carousel";
@@ -190,7 +191,7 @@ const demoToggle =
   "h-8 rounded-md px-3 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-muted aria-pressed:text-foreground";
 
 function CardFormDemo() {
-  const [tone, setTone] = useState(cardThemes[0]);
+  const [theme, setTheme] = useState(cardThemes[0]);
   const [declined, setDeclined] = useState(false);
   const [run, setRun] = useState(0);
 
@@ -758,6 +759,68 @@ export function TastefulLinkExample() {
   );
 }
 
+const pillThemes = {
+  Lime: "",
+  Orange: "[--from:#ffb03a] [--ink:#2b1200] [--to:#ff7a4d]",
+  Sky: "[--from:#6fd3ff] [--ink:#04192b] [--to:#8fa8ff]",
+};
+const pillThemeNames = ["Lime", "Orange", "Sky"] as const;
+
+function RevealButtonDemo() {
+  const [size, setSize] = useState<(typeof tastefulSizes)[number]>("lg");
+  const [theme, setTheme] = useState<(typeof pillThemeNames)[number]>("Lime");
+
+  return (
+    <Demo
+      tweaks={
+        <>
+          <TweakChoice label="Size" value={size} options={tastefulSizes} onChange={setSize} />
+          <TweakChoice label="Color" value={theme} options={pillThemeNames} onChange={setTheme} />
+        </>
+      }
+    >
+      <RevealButton size={size} reveal={<PhoneCall />} className={pillThemes[theme]}>
+        Book a call
+      </RevealButton>
+    </Demo>
+  );
+}
+
+export function RevealLinkExample() {
+  return (
+    <Example>
+      <RevealButton render={<Link href="/components" />} reveal={<ArrowRight />}>
+        See the components
+      </RevealButton>
+    </Example>
+  );
+}
+
+export function RevealColorsExample() {
+  return (
+    <Example>
+      <div className="flex flex-wrap items-center justify-center gap-4">
+        <RevealButton
+          reveal={
+            <>
+              <Mail /> Say hello
+            </>
+          }
+          className={pillThemes.Orange}
+        >
+          Get in touch
+        </RevealButton>
+        <RevealButton
+          reveal={<Rocket />}
+          className="[--from:#27272a] [--ink:#ffffff] [--label:#18181b] [--to:#52525b] [--track:#f4f4f5]"
+        >
+          Start building
+        </RevealButton>
+      </div>
+    </Example>
+  );
+}
+
 const ballTones = {
   Red: "[--tone:#d6293a]",
   Blue: "[--tone:#1f5fd6]",
@@ -810,20 +873,41 @@ export function RollColorsExample() {
   );
 }
 
-function RollButtonThumbnail() {
-  const [open, setOpen] = useState(false);
+function useAlternate(delay: number) {
+  const [on, setOn] = useState(false);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const loop = setInterval(() => {
-      if (!document.hidden) setOpen((current) => !current);
-    }, 1800);
+      if (!document.hidden) setOn((current) => !current);
+    }, delay);
     return () => clearInterval(loop);
-  }, []);
+  }, [delay]);
+
+  return on;
+}
+
+function RevealButtonThumbnail() {
+  const open = useAlternate(1800);
 
   return (
     <div inert>
-      <RollButton reveal={<PhoneCall />} data-open={open ? "" : undefined}>
+      <RevealButton reveal={<PhoneCall />} className={open ? "[--open:1]" : undefined}>
+        Book a call
+      </RevealButton>
+    </div>
+  );
+}
+
+function RollButtonThumbnail() {
+  const open = useAlternate(2200);
+
+  return (
+    <div inert>
+      <RollButton
+        reveal={<PhoneCall />}
+        className={cn("transition-[--roll-open] duration-1000 ease-in-out", open && "[--roll-open:1]")}
+      >
         Book a call
       </RollButton>
     </div>
@@ -1875,6 +1959,7 @@ export const componentDemos: Record<string, React.ComponentType> = {
   "timezone-picker": TimezonePickerDemo,
   "tasteful-button": TastefulButtonDemo,
   "tasteful-switch": TastefulSwitchDemo,
+  "reveal-button": RevealButtonDemo,
   "roll-button": RollButtonDemo,
   "slide-button": SlideButtonDemo,
   "hold-button": HoldButtonDemo,
@@ -2037,6 +2122,9 @@ export function ComponentThumbnail({ slug }: { slug: string }) {
         <TastefulSwitch defaultChecked size="lg" aria-label="Notifications" />
       </div>
     );
+  }
+  if (slug === "reveal-button") {
+    return <RevealButtonThumbnail />;
   }
   if (slug === "roll-button") {
     return <RollButtonThumbnail />;
