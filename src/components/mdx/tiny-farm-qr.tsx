@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 type Code = { size: number; dark: Uint8Array };
 type View = { width: number; height: number; top: number; bottom: number };
@@ -31,6 +32,7 @@ const DRIVE = 20;
 const REACH = 1.7;
 
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
+const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (a: number, b: number, x: number) => {
@@ -61,24 +63,6 @@ function aim(camera: THREE.PerspectiveCamera, target: THREE.Vector3, pitch: numb
   camera.lookAt(target);
   camera.updateProjectionMatrix();
   return distance;
-}
-
-function tinted(geometry: THREE.BufferGeometry, color: string) {
-  const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-  if (flat !== geometry) geometry.dispose();
-  const { r, g, b } = new THREE.Color(color);
-  const count = flat.getAttribute("position").count;
-  const colors = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) colors.set([r, g, b], i * 3);
-  flat.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  flat.deleteAttribute("uv");
-  return flat;
-}
-
-function join(parts: THREE.BufferGeometry[]) {
-  const merged = mergeGeometries(parts);
-  parts.forEach((part) => part.dispose());
-  return merged;
 }
 
 function normalizeLink(text: string) {
@@ -131,37 +115,58 @@ function route(size: number) {
   return spots;
 }
 
-function wheatGeometry() {
+const NOISE = `
+float speck(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float cloud(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(speck(i), speck(i + vec2(1, 0)), f.x), mix(speck(i + vec2(0, 1)), speck(i + vec2(1, 1)), f.x), f.y);
+}`;
+
+function join(parts: THREE.BufferGeometry[]) {
+  const merged = mergeGeometries(parts);
+  parts.forEach((part) => part.dispose());
+  return merged;
+}
+
+function bladesGeometry(count: number, spread: number, tall: [number, number], low: string, high: string, ears: boolean) {
   const positions: number[] = [];
   const colors: number[] = [];
-  const root = new THREE.Color("#d2a653");
-  const ear = new THREE.Color("#f6e0a6");
+  const root = new THREE.Color(low);
+  const tip = new THREE.Color(high);
   const color = new THREE.Color();
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < count; i++) {
     const angle = i * 2.4;
-    const away = 0.05 + 0.17 * Math.sqrt(i / 6);
+    const away = 0.02 + spread * Math.sqrt(i / count);
     const x = Math.cos(angle) * away;
     const z = Math.sin(angle) * away;
-    const tall = rand(0.42, 0.62);
-    const lean = [rand(-0.1, 0.1), rand(-0.1, 0.1)];
+    const height = rand(...tall);
+    const lean = [rand(-0.13, 0.13), rand(-0.13, 0.13)];
     const turn = rand(0, Math.PI);
     const c = Math.cos(turn);
     const s = Math.sin(turn);
     const at = (across: number, up: number, tone: number) => {
-      const bend = up * up;
-      positions.push(x + across * c + lean[0] * bend, up * tall, z + across * s + lean[1] * bend);
-      color.lerpColors(root, ear, tone);
+      const bend = up * up * (ears ? 1 : 1.6);
+      positions.push(x + across * c + lean[0] * bend, up * height, z + across * s + lean[1] * bend);
+      color.lerpColors(root, tip, tone);
       colors.push(color.r, color.g, color.b);
     };
-    at(-0.016, 0, 0);
-    at(0.016, 0, 0);
-    at(0, 0.8, 0.7);
-    for (const flip of [0, 1]) {
-      const wide = flip ? 0.05 : -0.05;
-      at(0, 0.62, 0.7);
-      at(wide, 0.8, 1);
-      at(0, 1.08, 1);
+    const wide = ears ? 0.009 : 0.022;
+    at(-wide, 0, 0);
+    at(wide, 0, 0);
+    at(0, ears ? 0.84 : 1, ears ? 0.6 : 1);
+    if (!ears) continue;
+    for (const flip of [-0.026, 0.026]) {
+      at(0, 0.7, 0.72);
+      at(flip, 0.83, 0.95);
+      at(0, 1.02, 1);
     }
+    at(-0.03, 1.16, 1.05);
+    at(0, 0.8, 0.8);
+    at(0.03, 1.14, 1.05);
+    if (i % 2) continue;
+    at(-0.014, 0.35, 0.3);
+    at(0.014, 0.4, 0.3);
+    at(rand(-0.16, 0.16), rand(0.42, 0.6), 0.55);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
@@ -170,126 +175,130 @@ function wheatGeometry() {
   return geometry;
 }
 
-function treeGeometry() {
-  const parts = [tinted(new THREE.CylinderGeometry(0.12, 0.2, 1.6, 7).translate(0, 0.8, 0), "#6d5138")];
-  const blobs = [[0, 2.5, 0, 1.15], [0.75, 2.1, 0.25, 0.8], [-0.7, 2.15, -0.2, 0.85], [0.1, 2.05, 0.75, 0.75], [-0.1, 2.2, -0.75, 0.75], [0.2, 3.2, 0.1, 0.7]];
-  blobs.forEach(([x, y, z, r], i) => {
-    const blob = new THREE.IcosahedronGeometry(r, 2);
-    const position = blob.getAttribute("position");
-    for (let v = 0; v < position.count; v++) {
-      const px = position.getX(v);
-      const py = position.getY(v);
-      const pz = position.getZ(v);
-      const lump = 1 + Math.sin(px * 7 + i) * Math.cos(pz * 6 + i) * 0.08 + Math.sin(py * 9) * 0.04;
-      position.setXYZ(v, px * lump + x, py * lump * 0.92 + y, pz * lump + z);
-    }
-    blob.computeVertexNormals();
-    parts.push(tinted(blob, ["#ffffff", "#f0f4e4", "#e4ecd8"][i % 3]));
-  });
-  return join(parts);
-}
-
-function wheel(radius: number, wide: number) {
-  const parts = [
-    tinted(new THREE.CylinderGeometry(radius, radius, wide, 24).rotateX(Math.PI / 2), "#1c1d1f"),
-    tinted(new THREE.CylinderGeometry(radius * 0.58, radius * 0.58, wide + 0.03, 18).rotateX(Math.PI / 2), "#e9c33f"),
-    tinted(new THREE.CylinderGeometry(radius * 0.2, radius * 0.2, wide + 0.07, 10).rotateX(Math.PI / 2), "#b8942a"),
+function foliage(count: number, size: number, place: (spot: THREE.Vector3, normal: THREE.Vector3) => number) {
+  const positions = new Float32Array(count * 18);
+  const normals = new Float32Array(count * 18);
+  const colors = new Float32Array(count * 18);
+  const spot = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  const side = new THREE.Vector3();
+  const up = new THREE.Vector3();
+  const tone = new THREE.Color();
+  const corners = [
+    [-1, 0],
+    [0, -0.55],
+    [1, 0],
+    [-1, 0],
+    [1, 0],
+    [0, 0.55],
   ];
-  for (let i = 0; i < 18; i++) {
-    const lug = new THREE.BoxGeometry(radius * 0.12, radius * 0.1, wide * 1.02).translate(0, radius, 0).rotateZ((i / 18) * Math.PI * 2);
-    parts.push(tinted(lug, "#141516"));
+  for (let leaf = 0; leaf < count; leaf++) {
+    const light = place(spot, normal);
+    side.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).cross(normal).normalize();
+    up.crossVectors(normal, side).addScaledVector(normal, rand(-0.9, 0.9)).normalize();
+    const reach = size * rand(0.7, 1.3);
+    tone.setHSL(rand(0.22, 0.29), rand(0.02, 0.18), clamp(light * rand(0.72, 1), 0, 1));
+    corners.forEach(([a, b], corner) => {
+      const at = (leaf * 6 + corner) * 3;
+      positions[at] = spot.x + (side.x * a + up.x * b) * reach;
+      positions[at + 1] = spot.y + (side.y * a + up.y * b) * reach;
+      positions[at + 2] = spot.z + (side.z * a + up.z * b) * reach;
+      normals.set([normal.x, normal.y, normal.z], at);
+      colors.set([tone.r, tone.g, tone.b], at);
+    });
   }
-  return join(parts);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return geometry;
 }
 
-function tractorGeometry() {
-  const parts: THREE.BufferGeometry[] = [];
-  const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string, lean = 0) => parts.push(tinted(new THREE.BoxGeometry(w, h, d).rotateZ(lean).translate(x, y, z), color));
-  const red = "#c8372d";
-  box(1.15, 0.42, 0.5, 0.52, 0.78, 0, red);
-  box(1.1, 0.1, 0.4, 0.5, 1.02, 0, "#d8463a");
-  box(0.05, 0.36, 0.42, 1.11, 0.78, 0, "#2a2c2e");
-  box(1.5, 0.16, 0.34, 0.3, 0.5, 0, "#2f3234");
-  box(0.6, 0.12, 0.8, -0.32, 0.62, 0, "#2f3234");
-  box(0.36, 0.1, 0.4, -0.5, 0.82, 0, "#2a2c2e");
-  box(0.08, 0.38, 0.4, -0.7, 1, 0, "#2a2c2e", 0.12);
-  for (const side of [-1, 1]) {
-    parts.push(tinted(new THREE.CylinderGeometry(0.62, 0.62, 0.3, 20, 1, false, -0.3, Math.PI * 0.85).rotateX(Math.PI / 2).translate(-0.45, 0.58, side * 0.52), red));
-    box(0.05, 0.86, 0.05, -0.76, 1.42, side * 0.36, "#2f3234");
-    box(0.05, 0.86, 0.05, -0.02, 1.42, side * 0.36, "#2f3234", 0.1);
-    parts.push(tinted(new THREE.SphereGeometry(0.07, 10, 8).translate(1.12, 0.9, side * 0.17), "#fff4cf"));
-  }
-  box(1, 0.07, 0.94, -0.4, 1.87, 0, "#e9e4d8");
-  parts.push(tinted(new THREE.CylinderGeometry(0.035, 0.035, 0.6, 8).translate(0.72, 1.3, 0.13), "#2a2c2e"));
-  parts.push(tinted(new THREE.TorusGeometry(0.13, 0.016, 6, 16).rotateY(Math.PI / 2).rotateZ(0.5).translate(-0.12, 1.17, 0), "#1c1d1f"));
-  parts.push(tinted(new THREE.CapsuleGeometry(0.14, 0.24, 4, 10).translate(-0.48, 1.12, 0), "#3f658c"));
-  parts.push(tinted(new THREE.SphereGeometry(0.115, 12, 10).translate(-0.47, 1.47, 0), "#dca47c"));
-  parts.push(tinted(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 18).translate(-0.47, 1.54, 0), "#dcb968"));
-  parts.push(tinted(new THREE.CylinderGeometry(0.1, 0.12, 0.1, 14).translate(-0.47, 1.6, 0), "#dcb968"));
-  for (const side of [-1, 1]) parts.push(tinted(new THREE.CapsuleGeometry(0.04, 0.26, 3, 7).rotateZ(1.25).translate(-0.3, 1.2, side * 0.13), "#3f658c"));
-  return join(parts);
+function rod(from: [number, number, number], to: [number, number, number], start: number, end: number, sides = 5) {
+  const a = new THREE.Vector3(...from);
+  const b = new THREE.Vector3(...to);
+  const direction = b.clone().sub(a);
+  const geometry = new THREE.CylinderGeometry(end, start, direction.length(), sides);
+  geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize()));
+  const middle = a.add(b).multiplyScalar(0.5);
+  return geometry.translate(middle.x, middle.y, middle.z);
 }
 
-function ploughGeometry() {
-  const parts: THREE.BufferGeometry[] = [];
-  parts.push(tinted(new THREE.BoxGeometry(0.1, 0.1, 0.92).translate(0, 0.4, 0), "#2f5d86"));
-  for (let i = 0; i < 4; i++) {
-    const z = -0.36 + i * 0.24;
-    parts.push(tinted(new THREE.BoxGeometry(0.05, 0.36, 0.04).rotateZ(-0.3).translate(-0.04, 0.22, z), "#8a9094"));
-    parts.push(tinted(new THREE.CylinderGeometry(0.14, 0.14, 0.025, 14).rotateX(Math.PI / 2).rotateY(0.35).translate(-0.14, 0.12, z), "#b8bdc0"));
-  }
-  return join(parts);
+function treeGeometries(leaves: number) {
+  const puffs: [number, number, number, number][] = [
+    [0, 3.55, 0, 0.95],
+    [0.72, 2.95, 0.2, 0.78],
+    [-0.62, 3.0, 0.42, 0.8],
+    [-0.2, 2.85, -0.75, 0.76],
+    [0.42, 3.25, -0.5, 0.72],
+    [0.1, 2.75, 0.72, 0.66],
+    [-0.75, 2.7, -0.25, 0.6],
+  ];
+  const crown = foliage(leaves, 0.095, (spot, normal) => {
+    const [x, y, z, radius] = pick(puffs);
+    normal.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize();
+    const depth = Math.cbrt(rand(0.15, 1.1));
+    spot.set(x, y, z).addScaledVector(normal, radius * depth);
+    normal.set(spot.x, (spot.y - 2.8) * 1.1, spot.z).normalize().lerp(new THREE.Vector3(0, 1, 0), 0.2).normalize();
+    return clamp(0.3 + (spot.y - 2.1) * 0.24 + (depth - 0.8) * 0.9, 0.16, 0.86);
+  });
+  const wood = join([
+    rod([0, 0, 0], [0.04, 1.3, 0.02], 0.15, 0.1, 9),
+    rod([0.04, 1.3, 0.02], [0, 3.3, 0], 0.1, 0.04, 7),
+    ...puffs.slice(1).map(([x, y, z], index) => rod([0.03, 1.5 + index * 0.11, 0.01], [x * 0.9, y, z * 0.9], 0.05, 0.018, 5)),
+  ]);
+  return { crown, wood };
 }
 
-function yard(size: number) {
-  const parts: THREE.BufferGeometry[] = [];
-  const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string, turn = 0) => parts.push(tinted(new THREE.BoxGeometry(w, h, d).rotateY(turn).translate(x, y, z), color));
-  const house = (x: number, z: number, w: number, d: number, tall: number, peak: number, wall: string, roof: string) => {
-    box(w, tall, d, x, tall / 2, z, wall);
-    const gable = new THREE.Shape([new THREE.Vector2(-d / 2, 0), new THREE.Vector2(d / 2, 0), new THREE.Vector2(0, peak)]);
-    parts.push(tinted(new THREE.ExtrudeGeometry(gable, { depth: w, bevelEnabled: false }).rotateY(Math.PI / 2).translate(x - w / 2, tall, z), wall));
-    const slope = Math.hypot(d / 2 + 0.3, peak + 0.1);
-    const lean = Math.atan2(peak, d / 2);
-    for (const side of [-1, 1]) parts.push(tinted(new THREE.BoxGeometry(w + 0.7, 0.14, slope).rotateX(side * lean).translate(x, tall + peak / 2 + 0.05, z + side * (d / 4 + 0.08)), roof));
-  };
-  const far = size / 2 + 13;
-  const barn = -size * 0.24;
-  house(barn, -far, 9, 6, 3.4, 2.4, "#a83a2f", "#5f646a");
-  box(2.4, 2.5, 0.1, barn, 1.25, -far + 3.04, "#8a2d24");
-  for (const side of [-1, 1]) box(0.14, 2.6, 0.16, barn + side * 1.2, 1.3, -far + 3.08, "#f1ece0");
-  box(2.5, 0.14, 0.16, barn, 2.55, -far + 3.08, "#f1ece0");
-  for (const turn of [-0.8, 0.8]) parts.push(tinted(new THREE.BoxGeometry(0.12, 3.3, 0.14).rotateZ(turn).translate(barn, 1.28, -far + 3.09), "#f1ece0"));
-  for (const x of [-3.2, 3.2]) {
-    box(1, 1, 0.1, barn + x, 1.8, -far + 3.03, "#f1ece0");
-    box(0.76, 0.76, 0.12, barn + x, 1.8, -far + 3.04, "#3a4850");
-  }
-  for (const [x, tall] of [[6.4, 6.4], [8.6, 5.2]]) {
-    parts.push(tinted(new THREE.CylinderGeometry(1, 1, tall, 20).translate(barn + x, tall / 2, -far - 0.5), "#c9cdce"));
-    parts.push(tinted(new THREE.SphereGeometry(1.02, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1).translate(barn + x, tall, -far - 0.5), "#9aa1a5"));
-    for (let i = 1; i < 5; i++) parts.push(tinted(new THREE.CylinderGeometry(1.03, 1.03, 0.07, 20).translate(barn + x, (tall * i) / 5, -far - 0.5), "#aab0b2"));
-  }
-  const home = size * 0.3;
-  house(home, -far - 0.5, 5.4, 4.2, 2.6, 1.8, "#f0eadc", "#9a5a41");
-  box(0.6, 1.6, 0.6, home + 1.5, 4.5, -far - 1.2, "#a8654c");
-  box(0.8, 1.6, 0.1, home, 0.8, -far + 1.63, "#3e6a5a");
-  for (const x of [-1.6, 1.6]) {
-    box(0.9, 0.9, 0.1, home + x, 1.5, -far + 1.62, "#ffffff");
-    box(0.74, 0.74, 0.12, home + x, 1.5, -far + 1.63, "#44545c");
-  }
-  const edge = size / 2 + 7.8;
-  for (let x = -edge; x <= edge + 0.01; x += (edge * 2) / Math.round(edge)) {
-    for (const z of [-edge, edge]) box(0.12, 0.8, 0.12, x, 0.4, z, "#efe9db");
-    for (const side of [-1, 1]) box(0.12, 0.8, 0.12, side * edge, 0.4, x, "#efe9db");
-  }
-  for (const y of [0.35, 0.65]) {
-    for (const z of [-edge, edge]) box(edge * 2, 0.07, 0.05, 0, y, z, "#efe9db");
-    for (const x of [-edge, edge]) box(0.05, 0.07, edge * 2, x, y, 0, "#efe9db");
-  }
-  for (const [x, z, turn] of [[-1, 0.2, 0.2], [0.9, -0.2, 1.2], [0, 1.6, 0.6], [2.4, 1.2, 2.1]]) {
-    const bale = new THREE.CylinderGeometry(0.75, 0.75, 1.1, 20).rotateZ(Math.PI / 2).rotateY(turn).translate(edge + 5 + x, 0.75, size * 0.18 + z * 1.3);
-    parts.push(tinted(bale, "#dcbb68"));
-  }
-  return join(parts);
+
+function skyMaterial() {
+  return new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: `varying vec3 vWay; void main() { vWay = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `varying vec3 vWay; ${NOISE}
+    void main() {
+      float h = max(vWay.y, 0.0);
+      vec3 c = mix(vec3(0.83, 0.88, 0.9), vec3(0.3, 0.5, 0.78), pow(smoothstep(0.0, 0.62, h), 0.6));
+      vec2 p = vWay.xz / (h + 0.16) * 1.5;
+      float puff = cloud(p) * 0.52 + cloud(p * 2.1 + 4.0) * 0.27 + cloud(p * 4.3 + 9.0) * 0.14 + cloud(p * 9.0) * 0.07;
+      c = mix(c, mix(vec3(0.72, 0.76, 0.81), vec3(1.0, 0.99, 0.97), smoothstep(0.5, 0.75, puff)), smoothstep(0.46, 0.68, puff) * smoothstep(0.015, 0.12, h) * 0.92);
+      c = mix(vec3(0.3, 0.33, 0.2), c, smoothstep(-0.03, 0.0, vWay.y));
+      gl_FragColor = vec4(c, 1.0);
+    }`,
+  });
+}
+
+function treelineMaterial(color: string, haze: number, tall: number) {
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: { uColor: { value: new THREE.Color(color) }, uHaze: { value: haze }, uTall: { value: tall } },
+    vertexShader: `varying vec3 vSpot; varying vec2 vWrap; void main() { vSpot = position; vWrap = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `varying vec3 vSpot; varying vec2 vWrap; uniform vec3 uColor; uniform float uHaze, uTall; ${NOISE}
+    void main() {
+      float a = vWrap.x * 620.0;
+      float top = 0.34 + 0.24 * cloud(vec2(a * 0.09, 1.0)) + 0.24 * cloud(vec2(a * 0.5, uTall)) + 0.1 * cloud(vec2(a * 2.2, 5.0)) + 0.05 * cloud(vec2(a * 9.0, vSpot.y * 3.0));
+      if (vWrap.y > top) discard;
+      vec2 p = vec2(a * 1.1, vSpot.y);
+      float leaves = cloud(p * 0.9) * 0.5 + cloud(p * 2.6) * 0.3 + cloud(p * 7.0) * 0.2;
+      vec3 c = uColor * (0.35 + 1.1 * leaves) * mix(0.55, 1.15, vWrap.y / top);
+      gl_FragColor = vec4(mix(c, vec3(0.72, 0.8, 0.83), uHaze), 1.0);
+      #include <colorspace_fragment>
+    }`,
+  });
+}
+
+function puffTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const context = canvas.getContext("2d")!;
+  const fade = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+  fade.addColorStop(0, "rgb(255 255 255 / 0.75)");
+  fade.addColorStop(0.5, "rgb(255 255 255 / 0.3)");
+  fade.addColorStop(1, "rgb(255 255 255 / 0)");
+  context.fillStyle = fade;
+  context.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(canvas);
 }
 
 function createWorld({ renderer, still, thumbnail, report }: Setup): World {
@@ -297,17 +306,32 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene();
-  const air = new THREE.Color("#dfeaf0");
+  const air = new THREE.Color("#d9e3e6");
   scene.background = air;
   const fog = new THREE.Fog(air, 60, 200);
   scene.fog = fog;
   const camera = new THREE.PerspectiveCamera(24, 1, 1, 900);
-  const sun = new THREE.DirectionalLight("#fff0d2", 2.7);
+  const sun = new THREE.DirectionalLight("#ffedcb", 3.3);
   sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(thumbnail ? 1024 : 2048);
+  sun.shadow.mapSize.setScalar(thumbnail ? 2048 : 4096);
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.05;
-  scene.add(new THREE.HemisphereLight("#eef7ff", "#a8a878", 1.5), sun, sun.target);
+  sun.shadow.autoUpdate = false;
+  scene.add(sun, sun.target);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(280, 48, 24), skyMaterial());
+  dome.renderOrder = -1;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const skyScene = new THREE.Scene();
+  skyScene.add(dome);
+  const sky = pmrem.fromScene(skyScene, 0, 1, 400);
+  pmrem.dispose();
+  scene.add(dome);
+  scene.environment = sky.texture;
+  scene.environmentIntensity = 0.72;
+  const hills = ([[92, 7.5, "#4a6420", 0.1], [128, 11, "#4c6a2c", 0.34], [186, 19, "#55704a", 0.62]] as const).map(
+    ([radius, tall, tint, mist]) => new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, tall, 96, 1, true).translate(0, tall / 2 - 0.4, 0), treelineMaterial(tint, mist, tall)),
+  );
+  scene.add(...hills);
 
   const uniforms = {
     uPlough: { value: new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat) },
@@ -325,40 +349,56 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
         "#include <common>",
         `#include <common>
         varying vec2 vSpot; uniform sampler2D uPlough; uniform float uSize;
-        float speck(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-        float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(speck(i), speck(i + vec2(1, 0)), f.x), mix(speck(i + vec2(0, 1)), speck(i + vec2(1, 1)), f.x), f.y); }`,
+        ${NOISE}
+        float clods(vec2 p, float ridge) { return ridge * 0.075 + cloud(p * 5.0) * 0.07 + cloud(p * 11.0) * 0.045 + cloud(p * 24.0) * 0.02; }
+        float tilled(vec2 cell) {
+          vec2 wobble = (vec2(cloud(cell * 2.7), cloud(cell * 2.7 + 7.0)) - 0.5) * 0.2;
+          return texture2D(uPlough, (floor(clamp(cell + wobble, vec2(0.01), vec2(uSize - 0.01))) + 0.5) / uSize).r;
+        }`,
       )
       .replace(
         "#include <color_fragment>",
         `float broad = cloud(vSpot * 0.09) * 0.6 + cloud(vSpot * 0.35) * 0.4;
-        float fine = cloud(vSpot * 5.0) * 0.5 + cloud(vSpot * 13.0) * 0.5;
-        vec3 grass = mix(vec3(0.17, 0.3, 0.075), vec3(0.34, 0.45, 0.13), broad) * (0.8 + fine * 0.4);
+        float fine = cloud(vSpot * 5.0) * 0.4 + cloud(vSpot * 13.0) * 0.35 + cloud(vSpot * 41.0) * 0.25;
+        vec3 grass = mix(vec3(0.1, 0.17, 0.035), vec3(0.23, 0.29, 0.08), broad) * (0.62 + fine * 0.76);
+        grass = mix(grass, vec3(0.36, 0.33, 0.14), smoothstep(0.55, 0.85, cloud(vSpot * 0.6 + 8.0)) * 0.35);
         float out_ = max(abs(vSpot.x), abs(vSpot.y)) - uSize * 0.5;
-        float ragged = (cloud(vSpot * 1.6) - 0.5) * 0.7;
-        vec3 straw = mix(vec3(0.64, 0.46, 0.18), vec3(0.76, 0.58, 0.27), fine);
-        vec3 track = mix(vec3(0.42, 0.31, 0.19), vec3(0.55, 0.43, 0.28), fine);
-        vec3 color = mix(track, grass, smoothstep(6.6, 7.2, out_ + ragged));
+        float ragged = (cloud(vSpot * 1.6) - 0.5) * 0.9 + (cloud(vSpot * 7.0) - 0.5) * 0.4;
+        float ruts = exp(-pow((abs(out_ - 5.3) - 0.5) * 5.0, 2.0));
+        vec3 straw = mix(vec3(0.38, 0.27, 0.11), vec3(0.66, 0.5, 0.24), fine);
+        vec3 track = mix(vec3(0.27, 0.19, 0.115), vec3(0.45, 0.345, 0.225), fine) * (1.0 - ruts * 0.28);
+        track = mix(track, grass, smoothstep(0.56, 0.72, cloud(vSpot * 1.1 + 3.0)) * (1.0 - ruts) * 0.65);
+        vec3 color = mix(track, grass, smoothstep(6.5, 7.1, out_ + ragged));
         color = mix(straw, color, smoothstep(4.0, 4.3, out_ + ragged * 0.3));
+        float relief = fine * 0.05 - ruts * 0.05;
         if (out_ < 0.0) {
           vec2 cell = vSpot + uSize * 0.5;
-          float turned = texture2D(uPlough, (floor(cell) + 0.5) / uSize).r;
-          float ridge = sin(cell.y * 6.28318 * 4.0 + sin(cell.x * 1.7) * 0.25) * 0.5 + 0.5;
-          vec3 soil = mix(vec3(0.02, 0.011, 0.006), vec3(0.075, 0.042, 0.024), ridge * 0.75 + fine * 0.35);
-          color = mix(color, soil, smoothstep(0.1, 0.7, turned));
+          float turned = smoothstep(0.1, 0.7, tilled(cell));
+          float ridge = sin(cell.y * 6.28318 * 4.0 + sin(cell.x * 1.7) * 0.35 + (cloud(cell * 3.0) - 0.5) * 2.2) * 0.5 + 0.5;
+          float lumps = clods(vSpot, ridge);
+          vec3 soil = mix(vec3(0.012, 0.0065, 0.004), vec3(0.075, 0.043, 0.026), smoothstep(0.03, 0.17, lumps));
+          color = mix(color, soil, turned);
+          relief = mix(relief, lumps * 1.5, turned);
         }
         diffuseColor.rgb = color;`,
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        `vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+        vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
+        float det = dot(sx, r1);
+        normal = normalize(abs(det) * normal - sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2));`,
       );
   };
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700).rotateX(-Math.PI / 2), groundMaterial);
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const wheatMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8 });
+  const wheatMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.75 });
   wheatMaterial.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform sampler2D uPlough; uniform float uSize, uTime;")
+      .replace("#include <common>", `#include <common>\nuniform sampler2D uPlough; uniform float uSize, uTime; varying float vRise; varying vec2 vRoot;\n${NOISE}`)
       .replace(
         "#include <begin_vertex>",
         `vec3 transformed = position;
@@ -368,41 +408,136 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
         if (min(cell.x, cell.y) > 0.0 && max(cell.x, cell.y) < uSize) cut = texture2D(uPlough, (floor(cell) + 0.5) / uSize).r;
         float gust = sin(root.x * 0.35 + root.y * 0.2 - uTime * 1.5) + 0.5 * sin(root.x * 0.9 - root.y * 0.7 - uTime * 2.3);
         transformed.xz += vec2(0.09, 0.03) * gust * position.y;
-        transformed *= 1.0 - smoothstep(0.05, 0.6, cut);`,
+        transformed *= 1.0 - smoothstep(0.05, 0.6, cut);
+        vRise = position.y; vRoot = root;`,
+      )
+      .replace("#include <beginnormal_vertex>", "vec3 objectNormal = normalize(vec3(position.x * 0.7, 1.0, position.z * 0.7));");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\nvarying float vRise; varying vec2 vRoot;\n${NOISE}`)
+      .replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;")
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        float patch_ = cloud(vRoot * 0.16) * 0.6 + cloud(vRoot * 0.6) * 0.4;
+        diffuseColor.rgb *= mix(vec3(0.86, 0.74, 0.54), vec3(1.12, 1.08, 1.02), smoothstep(0.2, 0.75, patch_)) * (0.8 + 0.34 * cloud(vRoot * 2.6));
+        diffuseColor.rgb *= mix(0.2, 1.0, smoothstep(0.02, 0.44, vRise));`,
       );
   };
-  const solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65 });
-  const wheatShape = wheatGeometry();
+  const grassMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8 });
+  grassMaterial.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = uniforms.uTime;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform float uTime;")
+      .replace("#include <begin_vertex>", "vec3 transformed = position; transformed.xz += vec2(0.12, 0.04) * position.y * sin(instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.4 - uTime * 1.7);");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;");
+  };
+  const solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+  solid.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGrain;").replace("#include <begin_vertex>", "vec3 transformed = position; vGrain = position;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\nvarying vec3 vGrain;\n${NOISE}`)
+      .replace("#include <color_fragment>", "#include <color_fragment>\nfloat along_ = vGrain.x + vGrain.z; diffuseColor.rgb *= 0.74 + 0.3 * cloud(vec2(along_ * 22.0, vGrain.y * 1.5)) + 0.22 * cloud(vec2(along_, vGrain.y) * 2.2);");
+  };
+  const paint = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.25 });
+  const glass = new THREE.MeshStandardMaterial({ color: "#10181d", roughness: 0.06, envMapIntensity: 1.6 });
+  const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.75 });
+  leaf.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;");
+  };
+  const bark = new THREE.MeshStandardMaterial({ color: "#5b4836", roughness: 0.95 });
+  const wheatShape = bladesGeometry(thumbnail ? 6 : 9, 0.2, [0.42, 0.6], "#7d5820", "#f3d58f", true);
+  const tuftShape = bladesGeometry(9, 0.2, [0.12, 0.34], "#2d4212", "#92a344", false);
   let wheat = new THREE.InstancedMesh(wheatShape, wheatMaterial, 1);
-  const buildings = new THREE.Mesh(new THREE.BufferGeometry(), solid);
-  buildings.castShadow = buildings.receiveShadow = true;
-  const trees = new THREE.InstancedMesh(treeGeometry(), solid, 64);
-  trees.castShadow = trees.receiveShadow = true;
-  trees.frustumCulled = false;
-  scene.add(wheat, buildings, trees);
+  const tufts = new THREE.InstancedMesh(tuftShape, grassMaterial, thumbnail ? 3000 : 15000);
+  tufts.receiveShadow = true;
+  tufts.frustumCulled = false;
+  const { crown, wood } = treeGeometries(thumbnail ? 1300 : 3000);
+  const trees = new THREE.InstancedMesh(crown, leaf, 44);
+  const trunks = new THREE.InstancedMesh(wood, bark, 44);
+  [trees, trunks].forEach((mesh) => {
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+  });
+  const buildings = new THREE.Group();
+  scene.add(wheat, tufts, buildings, trees, trunks);
 
   const tractor = new THREE.Group();
-  const body = new THREE.Mesh(tractorGeometry(), solid);
-  const bigWheel = wheel(0.5, 0.26);
-  const smallWheel = wheel(0.29, 0.18);
-  const wheels = [[-0.45, 0.5, 0.52, 1], [-0.45, 0.5, -0.52, 1], [0.82, 0.29, 0.4, 0], [0.82, 0.29, -0.4, 0]].map(([x, y, z, big]) => {
-    const mesh = new THREE.Mesh(big ? bigWheel : smallWheel, solid);
-    mesh.position.set(x, y, z);
-    return { mesh, radius: y };
-  });
-  const ploughShape = ploughGeometry();
+  const wheels: { mesh: THREE.Object3D; radius: number; side: number }[] = [];
   const ploughs = [-1, 0, 1].map((z) => {
-    const mesh = new THREE.Mesh(ploughShape, solid);
-    mesh.position.set(-REACH, 0, z);
-    return mesh;
+    const holder = new THREE.Group();
+    holder.position.set(-REACH, 0, z);
+    return holder;
   });
-  const beam = new THREE.Mesh(join([tinted(new THREE.BoxGeometry(0.1, 0.1, 3).translate(-REACH + 0.16, 0.56, 0), "#2f5d86"), tinted(new THREE.BoxGeometry(0.9, 0.09, 0.1).translate(-1.15, 0.56, 0), "#2f3234")]), solid);
-  tractor.add(body, beam, ...wheels.map(({ mesh }) => mesh), ...ploughs);
-  tractor.traverse((part) => (part.castShadow = true));
+  tractor.add(...ploughs);
   scene.add(tractor);
 
+  let models: THREE.Object3D | null = null;
+  let disposed = false;
+  const prop = (name: string) => {
+    const copy = models!.getObjectByName(name)!.clone();
+    copy.traverse((node) => {
+      const mesh = node as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const kind = (mesh.material as THREE.Material).name;
+      mesh.material = kind === "glass" ? glass : kind === "cloth" ? paint : solid;
+      mesh.castShadow = mesh.receiveShadow = true;
+    });
+    return copy;
+  };
+  const furnish = () => {
+    if (!models) return;
+    buildings.traverse((node) => (node as THREE.InstancedMesh).isInstancedMesh && (node as THREE.InstancedMesh).dispose());
+    buildings.clear();
+    const put = (name: string, x: number, z: number, turn = 0) => {
+      const thing = prop(name);
+      thing.position.set(x, 0, z);
+      thing.rotation.y = turn;
+      buildings.add(thing);
+    };
+    const far = size / 2 + 15.5;
+    put("barn", -size * 0.24, -far, 0.06);
+    put("silo", -size * 0.24 + 6.5, -far - 0.6);
+    put("cottage", size * 0.3, -far - 0.5, -0.12);
+    const edge = size / 2 + 9.8;
+    for (const [x, z, turn] of [[-1, 0.2, 0.2], [0.9, -0.2, 1.2], [0, 1.6, 0.6], [2.4, 1.2, 2.1]]) put("bale", edge + 5 + x, size * 0.18 + z * 1.4, turn);
+    for (const [x, turn] of [[-size * 0.24 - 6.6, 0.3], [-size * 0.24 - 7.3, 1.4]]) put("bale", x, -far + 3 + turn * 1.3, turn);
+
+    const rail = (prop("fence") as THREE.Mesh).geometry;
+    const each = Math.round(edge);
+    const step = (edge * 2) / each;
+    const fence = new THREE.InstancedMesh(rail, solid, each * 4);
+    fence.castShadow = fence.receiveShadow = true;
+    fence.frustumCulled = false;
+    for (let i = 0; i < each * 4; i++) {
+      const side = i % 4;
+      const slide = -edge + (Math.floor(i / 4) + 0.5) * step;
+      dummy.position.set(side === 0 ? slide : side === 1 ? -slide : side === 2 ? edge : -edge, rand(-0.03, 0.02), side === 0 ? edge : side === 1 ? -edge : side === 2 ? -slide : slide);
+      dummy.rotation.set(rand(-0.03, 0.03), [0, Math.PI, Math.PI / 2, -Math.PI / 2][side] + rand(-0.012, 0.012), rand(-0.008, 0.008));
+      dummy.scale.set(step / 2, rand(0.95, 1.06), 1);
+      dummy.updateMatrix();
+      fence.setMatrixAt(i, dummy.matrix);
+      fence.setColorAt(i, color.setScalar(rand(0.8, 1.12)));
+    }
+    buildings.add(fence);
+  };
+  new GLTFLoader().load("/models/farm.glb", ({ scene: file }) => {
+    if (disposed) return;
+    models = file;
+    tractor.add(prop("tractor"));
+    ploughs.forEach((holder) => holder.add(prop("plough")));
+    for (const [x, y, z] of [[-0.45, 0.5, 0.53], [-0.45, 0.5, -0.53], [0.82, 0.3, 0.42], [0.82, 0.3, -0.42]]) {
+      const mesh = prop(y > 0.4 ? "wheel_big" : "wheel_small");
+      mesh.position.set(x, y, z);
+      mesh.rotation.y = z > 0 ? 0 : Math.PI;
+      tractor.add(mesh);
+      wheels.push({ mesh, radius: y, side: Math.sign(z) });
+    }
+    if (size) furnish();
+  });
+
   const puffs = Array.from({ length: 70 }, () => ({ x: 0, y: -9, z: 0, vx: 0, vz: 0, age: 9, life: 1, size: 1, smoke: false }));
-  const dust = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.2, 1), new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.5, depthWrite: false }), puffs.length);
+  const haze = puffTexture();
+  const dust = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: haze, transparent: true, opacity: 0.55, depthWrite: false }), puffs.length);
   dust.frustumCulled = false;
   scene.add(dust);
 
@@ -438,6 +573,7 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
   let rise = 0;
   let shown = false;
   let roll = 0;
+  let beat = 0;
 
   const lay = () => {
     path = route(size);
@@ -447,8 +583,7 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
     uniforms.uPlough.value = new THREE.DataTexture(new Uint8Array(size * size), size, size, THREE.RedFormat);
     uniforms.uPlough.value.unpackAlignment = 1;
     uniforms.uSize.value = size;
-    buildings.geometry.dispose();
-    buildings.geometry = yard(size);
+    furnish();
 
     const span = size + 8;
     const each = thumbnail ? 6 : 12;
@@ -456,6 +591,7 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
     wheat.dispose();
     wheat = new THREE.InstancedMesh(wheatShape, wheatMaterial, span * span * each);
     wheat.frustumCulled = false;
+    wheat.receiveShadow = true;
     let index = 0;
     for (let row = 0; row < span; row++) {
       for (let col = 0; col < span; col++) {
@@ -464,7 +600,7 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
           dummy.position.x = clamp(dummy.position.x, col - span / 2 + 0.12, col - span / 2 + 0.88);
           dummy.position.z = clamp(dummy.position.z, row - span / 2 + 0.12, row - span / 2 + 0.88);
           dummy.rotation.set(0, rand(0, 6.3), 0);
-          dummy.scale.set(1, rand(0.8, 1.15), 1);
+          dummy.scale.set(1, rand(0.84, 1.12), 1);
           dummy.updateMatrix();
           wheat.setMatrixAt(index, dummy.matrix);
           color.setScalar(rand(0.86, 1.08));
@@ -476,24 +612,39 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
 
     for (let i = 0; i < trees.count; i++) {
       const side = i % 4;
-      const slide = rand(-1, 1) * (size / 2 + 30);
-      const far = size / 2 + rand(side === 0 ? 22 : 13, side === 0 ? 38 : 34);
+      const slide = rand(-1, 1) * (size / 2 + 34);
+      const far = size / 2 + rand(side === 0 ? 25 : 16, side === 0 ? 46 : 40);
       const [x, z] = [[slide, -far], [far + 4, slide], [slide, far + 4], [-far - 4, slide]][side];
       dummy.position.set(x, 0, z);
       dummy.rotation.set(0, rand(0, 6.3), 0);
-      dummy.scale.setScalar(side === 2 ? 0 : rand(1.1, 1.8));
+      const grown = side === 2 ? 0 : rand(1.3, 2.2);
+      dummy.scale.set(grown * rand(0.9, 1.15), grown, grown * rand(0.9, 1.15));
       dummy.updateMatrix();
       trees.setMatrixAt(i, dummy.matrix);
-      color.setHSL(rand(0.23, 0.33), rand(0.35, 0.5), rand(0.26, 0.38));
-      trees.setColorAt(i, color);
+      trunks.setMatrixAt(i, dummy.matrix);
+      trees.setColorAt(i, color.setHSL(rand(0.19, 0.26), rand(0.42, 0.58), rand(0.24, 0.36)));
     }
-    trees.instanceMatrix.needsUpdate = true;
-    if (trees.instanceColor) trees.instanceColor.needsUpdate = true;
+    for (let i = 0; i < tufts.count; i++) {
+      const side = i % 4;
+      const out = size / 2 + 6.4 + Math.pow(Math.random(), 1.5) * 14;
+      const slide = rand(-out, out);
+      const [x, z] = [[slide, -out], [out, slide], [slide, out], [-out, slide]][side];
+      dummy.position.set(x, 0, z);
+      dummy.rotation.set(0, rand(0, 6.3), 0);
+      dummy.scale.setScalar(rand(0.6, 1.25) * (Math.abs(out - size / 2 - 9.8) < 0.3 ? 1.5 : 1));
+      dummy.updateMatrix();
+      tufts.setMatrixAt(i, dummy.matrix);
+      tufts.setColorAt(i, color.setHSL(rand(0.17, 0.27), rand(0.2, 0.5), rand(0.6, 0.9)));
+    }
+    [trees, trunks, tufts].forEach((mesh) => {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    });
 
-    const reach = size / 2 + 20;
-    Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 160 });
+    const reach = size / 2 + 36;
+    Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 200 });
     sun.shadow.camera.updateProjectionMatrix();
-    sun.position.set(-38, 44, 30);
+    sun.position.set(-46, 40, 26);
   };
 
   const begin = () => {
@@ -568,8 +719,9 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
       tractor.position.set(lerp(spot.x, ahead.x, part), Math.abs(Math.sin(time * 17)) * (on && along < last ? 0.014 : 0.004), lerp(spot.z, ahead.z, part));
       const bend = Math.atan2(Math.sin(ahead.angle - spot.angle), Math.cos(ahead.angle - spot.angle));
       tractor.rotation.y = spot.angle + bend * part;
+      if (still || beat++ % (on ? 2 : 6) === 0) sun.shadow.needsUpdate = true;
       roll += (along - before) * 0.25;
-      wheels.forEach(({ mesh, radius }) => (mesh.rotation.z = -roll / radius));
+      wheels.forEach(({ mesh, radius, side }) => (mesh.rotation.z = (-roll / radius) * side));
       const heading = tractor.rotation.y;
       const col = Math.floor(tractor.position.x - Math.cos(heading) * REACH + size / 2);
       lowered = lowered.map((value, lane) => {
@@ -598,11 +750,11 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
         one.z += one.vz * dt;
         one.y += dt * (one.smoke ? 1.1 : 0.35);
         dummy.position.set(one.x, one.y, one.z);
-        dummy.rotation.set(i, i * 2, 0);
-        dummy.scale.setScalar(t < 1 ? one.size * (0.4 + t) * (1 - t * t) : 0);
+        dummy.quaternion.copy(camera.quaternion);
+        dummy.scale.setScalar(t < 1 ? one.size * (0.4 + t) * (1 - t * t) * (one.smoke ? 0.9 : 1.3) : 0);
         dummy.updateMatrix();
         dust.setMatrixAt(i, dummy.matrix);
-        dust.setColorAt(i, color.set(one.smoke ? "#8d9296" : "#9a7450"));
+        dust.setColorAt(i, color.set(one.smoke ? "#787b7c" : "#8a6d4d"));
       });
       dust.instanceMatrix.needsUpdate = true;
       if (dust.instanceColor) dust.instanceColor.needsUpdate = true;
@@ -616,7 +768,7 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
         const wide = 1.4 + (i % 3) * 0.8;
         dummy.position.set(follow.x + Math.cos(spin) * wide, 1.6 + (i % 4) * 0.45 + Math.sin(time + i) * 0.3, follow.z + Math.sin(spin) * wide);
         dummy.rotation.set(0.25, -spin - Math.PI / 2, 0);
-        dummy.scale.setScalar(still ? 0 : 1.15);
+        dummy.scale.setScalar(still ? 0 : 0.95);
         dummy.updateMatrix();
         birds.setMatrixAt(i, dummy.matrix);
       }
@@ -650,9 +802,13 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
       }
     },
     dispose: () => {
-      [ground, wheat, buildings, trees, body, beam, dust, birds].forEach((mesh) => mesh.geometry.dispose());
-      [bigWheel, smallWheel, ploughShape, groundMaterial, wheatMaterial, solid, dust.material, birdMaterial, uniforms.uPlough.value].forEach((thing) => thing.dispose());
-      [wheat, trees, dust, birds].forEach((mesh) => mesh.dispose());
+      disposed = true;
+      models?.traverse((node) => (node as THREE.Mesh).geometry?.dispose());
+      buildings.traverse((node) => (node as THREE.InstancedMesh).isInstancedMesh && (node as THREE.InstancedMesh).dispose());
+      [ground, wheat, tufts, trees, trunks, dust, birds, dome, ...hills].forEach((mesh) => mesh.geometry.dispose());
+      hills.forEach((hill) => hill.material.dispose());
+      [sky, haze, dome.material, groundMaterial, wheatMaterial, grassMaterial, solid, paint, glass, leaf, bark, dust.material, birdMaterial, uniforms.uPlough.value].forEach((thing) => thing.dispose());
+      [wheat, tufts, trees, trunks, dust, birds].forEach((mesh) => mesh.dispose());
       sun.dispose();
     },
   };
@@ -824,7 +980,7 @@ export function TinyFarmQr({ thumbnail = false }: { thumbnail?: boolean }) {
         position: "relative",
         width: "100%",
         overflow: "hidden",
-        background: "#dfeaf0",
+        background: "#d9e3e6",
         ...(thumbnail
           ? { maxWidth: "28rem", marginInline: "auto", aspectRatio: "16 / 9", pointerEvents: "none", borderRadius: 12 }
           : { minHeight: "34rem" }),

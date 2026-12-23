@@ -88,9 +88,9 @@ function encode(text: string): Code | null {
 
 function studio(renderer: THREE.WebGLRenderer) {
   const room = new THREE.Scene();
-  room.background = new THREE.Color("#5d6470");
-  const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 5.2, 5.6) });
-  const warm = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.1, 1.8) });
+  room.background = new THREE.Color("#4b4a49");
+  const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(15, 15.4, 16) });
+  const warm = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 5.8, 5.5) });
   const panel = new THREE.PlaneGeometry(1, 1);
   const place = (material: THREE.Material, x: number, y: number, z: number, w: number, h: number) => {
     const mesh = new THREE.Mesh(panel, material);
@@ -101,7 +101,9 @@ function studio(renderer: THREE.WebGLRenderer) {
   };
   place(glow, 0, 9, -2, 10, 4);
   place(glow, -9, 1, -3, 3, 9);
-  place(warm, 8, -3, -6, 4, 6);
+  place(warm, 8, -3, -6, 2, 8);
+  place(glow, 7, 5, 6, 1, 7);
+  place(glow, -5, 4, 8, 5, 1);
   const generator = new THREE.PMREMGenerator(renderer);
   const target = generator.fromScene(room, 0.03);
   generator.dispose();
@@ -128,6 +130,8 @@ function shards({ size, dark }: Code) {
   const spots: number[] = [];
   const depths: number[] = [];
   const seeds: number[] = [];
+  const cores: number[] = [];
+  const rims: number[] = [];
   const grain = 1.006;
   const add = (outline: number[][], cx: number, cy: number, scale: number, thick: number) => {
     const depth = 1 + (Math.random() < 0.5 ? -1 : 1) * Math.pow(Math.random(), 0.8) * 0.4;
@@ -135,60 +139,141 @@ function shards({ size, dark }: Code) {
     const front = outline.map(([x, y]) => ({ x: cx + x * scale, y: cy + y * scale, d: depth + rand(-0.004, 0.004) }));
     const middle = front.reduce((sum, { x, y }) => ({ x: sum.x + x / front.length, y: sum.y + y / front.length }), { x: 0, y: 0 });
     const lean = rand(0, 0.45);
-    const tip = { x: lerp(middle.x, front[0].x, lean), y: lerp(middle.y, front[0].y, lean), d: depth + thick };
-    const put = (...corners: { x: number; y: number; d: number }[]) =>
-      corners.forEach(({ x, y, d }) => {
+    const tip = { x: lerp(middle.x, front[0].x, lean), y: lerp(middle.y, front[0].y, lean), d: depth + thick, rim: 1 };
+    const put = (...corners: { x: number; y: number; d: number; rim: number }[]) =>
+      corners.forEach(({ x, y, d, rim }) => {
         spots.push(x, y, 0);
         depths.push(d);
         seeds.push(seed);
+        cores.push(middle.x, middle.y, depth);
+        rims.push(rim);
       });
-    for (let i = 1; i < front.length - 1; i++) put(front[0], front[i], front[i + 1]);
-    front.forEach((corner, i) => put(corner, tip, front[(i + 1) % front.length]));
+    const flat = front.map((corner) => ({ ...corner, rim: 1 }));
+    for (let i = 1; i < flat.length - 1; i++) put(flat[0], flat[i], flat[i + 1]);
+    const edge = front.flatMap((corner, i) => {
+      const after = front[(i + 1) % front.length];
+      return [{ ...corner, rim: 0 }, { x: (corner.x + after.x) / 2, y: (corner.y + after.y) / 2, d: (corner.d + after.d) / 2, rim: 0 }];
+    });
+    const belt = edge.map((corner) => {
+      const inward = rand(0.25, 0.55);
+      return { x: lerp(corner.x, tip.x, inward), y: lerp(corner.y, tip.y, inward), d: depth + thick * clamp(inward + rand(0, 0.4), 0, 0.95), rim: 0.6 };
+    });
+    edge.forEach((corner, i) => {
+      const after = (i + 1) % edge.length;
+      put(corner, belt[i], edge[after]);
+      put(edge[after], belt[i], belt[after]);
+      put(belt[i], tip, belt[after]);
+    });
   };
   for (let row = 0; row < size; row++) {
     for (let col = 0; col < size; col++) {
       if (!dark[row * size + col]) continue;
       const x = col - (size - 1) / 2;
       const y = (size - 1) / 2 - row;
-      splinter().forEach((outline) => add(outline, x, y, grain, rand(0.012, 0.05)));
+      splinter().forEach((outline) => add(outline, x, y, grain, rand(0.008, 0.03)));
       if (Math.random() < 0.7) add([[-0.5, -0.4], [0.5, -0.2], [0, 0.5]], x + rand(-0.3, 0.3), y + rand(-0.3, 0.3), rand(0.08, 0.26), rand(0.004, 0.012));
     }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(spots, 3));
   geometry.setAttribute("aDepth", new THREE.Float32BufferAttribute(depths, 1));
+  geometry.setAttribute("aCore", new THREE.Float32BufferAttribute(cores, 3));
+  geometry.setAttribute("aRim", new THREE.Float32BufferAttribute(rims, 1));
   geometry.setAttribute("aSeed", new THREE.Float32BufferAttribute(seeds, 1));
   return geometry;
 }
 
+function painted(width: number, height: number, stops: [number, string][], cy: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d")!;
+  const fade = context.createRadialGradient(width / 2, height * cy, 0, width / 2, height * cy, width * 0.5);
+  stops.forEach(([at, color]) => fade.addColorStop(at, color));
+  context.fillStyle = fade;
+  context.fillRect(0, 0, width, height);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+const DRIFT = `
+attribute float aDepth; attribute float aSeed; uniform float uTime; uniform float uSpread; uniform float uEye;
+vec3 hang(vec3 p) {
+  float reach = 1.0 + (aDepth - 1.0) * uSpread + sin(uTime * (0.25 + aSeed * 0.3) + aSeed * 40.0) * 0.006 * uSpread;
+  vec3 origin = vec3(0.0, 0.0, uEye);
+  return origin + (p - origin) * reach;
+}`;
+
 function createWorld({ renderer, still, thumbnail, report }: Setup): World {
   renderer.toneMapping = THREE.NeutralToneMapping;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#e9e8e6");
+  const backdrop = painted(512, 512, [[0, "#f6f5f2"], [0.55, "#ecebe7"], [1, "#d2d0cb"]], 0.46);
+  scene.background = backdrop;
   const camera = new THREE.PerspectiveCamera(20, 1, 1, 900);
   const environment = studio(renderer);
   scene.environment = environment.texture;
   scene.environmentIntensity = 0.55;
-  const key = new THREE.DirectionalLight("#ffffff", 2.2);
+  const key = new THREE.DirectionalLight("#ffffff", 3.4);
   key.position.set(-6, 9, -4);
-  const rim = new THREE.DirectionalLight("#ffd2b4", 0.7);
+  const rim = new THREE.DirectionalLight("#fff0e4", 0.7);
   rim.position.set(8, -3, -7);
-  scene.add(key, rim);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  key.castShadow = true;
+  key.shadow.mapSize.setScalar(2048);
+  key.shadow.bias = -0.002;
+  key.shadow.normalBias = 0.08;
+  scene.add(key, key.target, rim);
+  const pool = painted(256, 256, [[0, "rgb(30 28 34 / 0.4)"], [0.45, "rgb(30 28 34 / 0.17)"], [1, "rgb(30 28 34 / 0)"]], 0.5);
+  const shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: pool, transparent: true, depthWrite: false }));
+  scene.add(shade);
 
-  const uniforms = { uTime: { value: 0 }, uSpread: { value: 0 }, uEye: { value: 90 } };
-  const material = new THREE.MeshStandardMaterial({ color: "#0c0d10", roughness: 0.3, metalness: 0.15, flatShading: true, side: THREE.DoubleSide });
+  const uniforms = { uTime: { value: 0 }, uSpread: { value: 0 }, uEye: { value: 90 }, uClear: { value: 1 } };
+  const material = new THREE.MeshPhysicalMaterial({ color: "#070708", roughness: 0.13, metalness: 0, ior: 1.6, flatShading: true, side: THREE.DoubleSide });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float aDepth; attribute float aSeed; uniform float uTime; uniform float uSpread; uniform float uEye;")
+      .replace("#include <common>", `#include <common>\n${DRIFT}\nattribute vec3 aCore; attribute float aRim; varying vec3 vCut; varying float vRim; varying float vSeed;`)
+      .replace("#include <begin_vertex>", "vec3 transformed = hang(position); vCut = vec3(position.xy - aCore.xy, (aDepth - aCore.z) * uEye); vRim = aRim; vSeed = aSeed;");
+    shader.fragmentShader = shader.fragmentShader
       .replace(
-        "#include <begin_vertex>",
-        `float reach = 1.0 + (aDepth - 1.0) * uSpread + sin(uTime * (0.25 + aSeed * 0.3) + aSeed * 40.0) * 0.006 * uSpread;
-        vec3 origin = vec3(0.0, 0.0, uEye);
-        vec3 transformed = origin + (position - origin) * reach;`,
+        "#include <common>",
+        `#include <common>
+        varying vec3 vCut; varying float vRim; varying float vSeed; uniform float uClear;
+        float speck(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float cloud(vec2 p) {
+          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(speck(i), speck(i + vec2(1, 0)), f.x), mix(speck(i + vec2(0, 1)), speck(i + vec2(1, 1)), f.x), f.y);
+        }`,
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        `vec3 strike = (vec3(fract(vSeed * 17.0), fract(vSeed * 31.0), fract(vSeed * 47.0)) - 0.5) * vec3(1.3, 1.3, 2.4);
+        float blow = length((vCut - strike) * vec3(1.0, 1.0, 0.45));
+        float wander = cloud(vCut.xy * 4.0 + vCut.z * 1.3 + vSeed * 50.0);
+        float relief = (sin(blow * 21.0 + wander * 3.0) * 0.011 * smoothstep(1.4, 0.2, blow) + wander * 0.05) * uClear;
+        vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+        vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
+        float det = dot(sx, r1);
+        normal = normalize(abs(det) * normal - sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2));`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `float thin = pow(1.0 - vRim, 2.2) * uClear;
+        float smoke = 0.55 + 0.9 * cloud(vCut.xy * 3.0 + vCut.z + vSeed * 9.0);
+        totalEmissiveRadiance += mix(vec3(0.05, 0.03, 0.02), vec3(0.035, 0.036, 0.042), step(0.45, vSeed)) * thin * smoke;
+        totalEmissiveRadiance += vec3(0.5, 0.5, 0.52) * smoothstep(0.045, 0.0, vRim) * uClear * 0.4;`,
       );
   };
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+  depth.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\n${DRIFT}`).replace("#include <begin_vertex>", "vec3 transformed = hang(position);");
+  };
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+  mesh.customDepthMaterial = depth;
+  mesh.castShadow = mesh.receiveShadow = true;
   mesh.frustumCulled = false;
   scene.add(mesh);
 
@@ -212,6 +297,12 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
     uniforms.uEye.value = size * 2.7;
     mesh.geometry.dispose();
     mesh.geometry = shards(code);
+    const reach = size * 1.35;
+    key.position.set(-size * 0.9, size * 1.5, size * 0.1);
+    Object.assign(key.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: size * 5 });
+    key.shadow.camera.updateProjectionMatrix();
+    shade.scale.set(size * 2, 1, size * 3.4);
+    shade.position.set(0, -size * 0.86, 0);
   };
   const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
@@ -286,7 +377,10 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
       aim(camera, target, pitch, yaw, 2 * distance * Math.tan((fov * Math.PI) / 360), fov, aspect);
       camera.setViewOffset(view.width, view.height, 0, (view.bottom - view.top) / 2, view.width, view.height);
 
-      scene.environmentIntensity = lerp(0.12, 0.55, smooth(0.02, 0.5, off));
+      scene.environmentIntensity = lerp(0.1, 1, smooth(0.02, 0.5, off));
+      uniforms.uClear.value = smooth(0.01, 0.35, off);
+      key.intensity = lerp(0.8, 3.4, uniforms.uClear.value);
+      shade.material.opacity = smooth(0.06, 0.45, pitch);
 
       const formed = off < 0.012 && Math.abs(spread - 1) < 0.05 && !next;
       const on = formed || (flight?.yaw === 0 && flight.pitch === 0);
@@ -300,6 +394,11 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
       mesh.geometry.dispose();
       material.dispose();
       environment.dispose();
+      depth.dispose();
+      key.shadow.dispose();
+      shade.geometry.dispose();
+      shade.material.dispose();
+      [backdrop, pool].forEach((texture) => texture.dispose());
     },
   };
 }
@@ -479,7 +578,7 @@ export function ShatteredQr({ thumbnail = false }: { thumbnail?: boolean }) {
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label={on ? "Black shards lined up into a QR code" : "Black shards hanging in space like a frozen explosion"}
+        aria-label={on ? "Shards of black glass lined up into a QR code" : "Shards of black glass hanging in space like a frozen explosion"}
         className={thumbnail ? "" : "cursor-grab active:cursor-grabbing"}
         style={{ position: "absolute", inset: 0, width: "100%", height: "100%", touchAction: "none" }}
       />

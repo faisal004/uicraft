@@ -100,7 +100,8 @@ precision highp float;
 varying vec2 vSeat;
 uniform vec3 uEye, uRight, uUp, uAhead, uSun, uGlow, uShade;
 uniform vec2 uLens, uPixel;
-uniform float uSize, uLow;
+uniform float uSize, uLow, uTime;
+float leaves = 1.0;
 uniform sampler2D uCode;
 const float DEPTH = ${DEPTH.toFixed(2)};
 const float HALF = 0.455;
@@ -111,7 +112,30 @@ float cloud(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(speck(i), speck(i + vec2(1, 0)), f.x), mix(speck(i + vec2(0, 1)), speck(i + vec2(1, 1)), f.x), f.y);
 }
-float skim(vec2 p) { return cloud(p * vec2(1.1, 2.6)) * 0.6 + cloud(p * 5.0 + 7.0) * 0.3 + cloud(p * 17.0) * 0.1; }
+float skim(vec2 p) {
+  vec2 swirl = p + (vec2(cloud(p * 0.23), cloud(p * 0.23 + 19.0)) - 0.5) * 5.0;
+  return cloud(swirl * vec2(0.55, 2.1)) * 0.52 + cloud(swirl.yx * vec2(0.8, 3.4) + 5.0) * 0.24 + cloud(p * 5.0 + 7.0) * 0.16 + cloud(p * 15.0) * 0.08;
+}
+float leaf(vec2 p, float blur) {
+  float hidden = 0.0;
+  vec2 cell = floor(p), f = fract(p) - 0.5;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 o = vec2(x, y); float s = speck(cell + o + 0.5), q = speck(cell + o + 23.0);
+    if (cloud((cell + o) * 0.34 + 4.0) < 0.47) continue;
+    vec2 d = f - o - (vec2(s, q) - 0.5) * 0.7;
+    float a = 0.5 + (q - 0.5) * 1.9 + (mod(cell.x + o.x, 2.0) - 0.5) * 1.1 + 0.16 * sin(uTime * (0.7 + s * 0.6) + s * 20.0);
+    d = vec2(cos(a) * d.x + sin(a) * d.y, cos(a) * d.y - sin(a) * d.x);
+    float wide = 0.2 * (1.0 - pow(abs(d.x) / 0.62, 1.7));
+    hidden = max(hidden, smoothstep(blur, -blur, abs(d.y) - wide) * smoothstep(0.66, 0.5, abs(d.x)));
+  }
+  return hidden;
+}
+float dapple(vec2 p) {
+  if (uLow > 0.45) return 1.0;
+  vec2 q = p * 0.2 + uSun.xz / max(uSun.y, 0.2) * 1.4 + vec2(sin(uTime * 0.35), cos(uTime * 0.28)) * 0.07;
+  float near_ = leaf(q, 0.1), far_ = leaf(q * 0.62 + 7.3, 0.2);
+  return 1.0 - max(near_ * 0.72, far_ * 0.6) * (1.0 - smoothstep(0.02, 0.45, uLow));
+}
 float pock(vec2 p) {
   vec2 cell = floor(p); float s = speck(cell + 3.0);
   if (s < 0.72) return 0.0;
@@ -123,12 +147,16 @@ vec3 plaster(vec2 spot, vec3 normal, float lit, float open) {
   float here = skim(spot);
   vec2 slope = vec2(skim(spot + vec2(e, 0)) - here, skim(spot + vec2(0, e)) - here) / e;
   vec3 up = abs(normal.y) > 0.5 ? vec3(-slope.x, 0.0, -slope.y) : vec3(0.0, -slope.x, 0.0);
-  vec3 n = normalize(normal + up * 0.022);
+  vec3 n = normalize(normal + up * 0.015);
   float facing = max(dot(n, uSun), 0.0) / max(uSun.y, 0.16);
-  facing = min(facing, 1.35);
+  facing = min(facing, 1.22);
   float dent = pock(spot * 1.3);
-  vec3 light = uShade * open * (1.0 + 0.08 * (here - 0.5)) + uGlow * lit * facing;
-  return light * (0.985 + 0.03 * here) * (1.0 - dent * 0.12);
+  vec3 light = uShade * open * (1.0 + 0.08 * (here - 0.5)) + uGlow * lit * facing * leaves;
+  float stain = cloud(spot * 0.17 + 30.0);
+  float line = abs(cloud(spot * 0.31 + vec2(cloud(spot * 1.9), cloud(spot * 1.9 + 8.0)) * 0.35) - 0.5);
+  float crack = smoothstep(0.0035, 0.0, line) * smoothstep(0.5, 0.62, cloud(spot * 0.21 + 12.0));
+  light *= mix(vec3(1.0), vec3(0.985, 0.955, 0.91), smoothstep(0.45, 0.8, stain) * 0.8);
+  return light * (0.97 + 0.06 * here) * (1.0 - dent * 0.16) * (1.0 - crack * 0.22);
 }
 
 float boxShadow(vec3 p, float half_) {
@@ -136,7 +164,7 @@ float boxShadow(vec3 p, float half_) {
   vec3 a = (vec3(-half_, -TALL, -half_) - p) * inv, b = (vec3(half_, 0.0, half_) - p) * inv;
   vec3 lo = min(a, b), hi = max(a, b);
   float gap = min(min(hi.x, hi.y), hi.z) - max(max(lo.x, lo.y), lo.z);
-  return 1.0 - smoothstep(-0.05, 0.35 + length(p.xz) * 0.01, gap);
+  return 1.0 - smoothstep(-0.05, 0.25 + 0.05 * max(max(abs(p.x), abs(p.z)) - half_, 0.0), gap);
 }
 
 vec3 look(vec2 seat) {
@@ -160,13 +188,23 @@ vec3 look(vec2 seat) {
   }
   float rim = edge - max(abs(p.x), abs(p.z));
   vec3 n = vec3(0, 1, 0);
-  if (rim < 0.14) n = normalize(vec3(0, 1, 0) + (abs(p.x) > abs(p.z) ? vec3(sign(p.x), 0, 0) : vec3(0, 0, sign(p.z))) * (1.0 - rim / 0.14) * 0.8);
+  float round_ = 0.12 + 0.12 * cloud(p.xz * 1.9);
+  if (rim < round_) n = normalize(vec3(0, 1, 0) + (abs(p.x) > abs(p.z) ? vec3(sign(p.x), 0, 0) : vec3(0, 0, sign(p.z))) * (1.0 - rim / round_) * 0.6);
   vec2 grid = p.xz + uSize * 0.5;
   vec2 cell = floor(grid);
   float deep = 0.0;
   if (min(cell.x, cell.y) >= 0.0 && max(cell.x, cell.y) < uSize) deep = texture2D(uCode, (cell + 0.5) / uSize).r * DEPTH;
   vec2 f = fract(grid) - 0.5;
-  if (deep < 0.004 || max(abs(f.x), abs(f.y)) > HALF) return plaster(p.xz, n, 1.0, 1.0);
+  float lip = max(abs(f.x), abs(f.y)) - HALF;
+  if (deep < 0.004 || lip > 0.0) {
+    if (deep > 0.1) {
+      float chip = 0.012 + 0.05 * smoothstep(0.5, 0.85, cloud(grid * 2.6 + 3.0));
+      float worn = 1.0 - smoothstep(0.0, chip, lip);
+      vec2 toPit = abs(f.x) > abs(f.y) ? vec2(-sign(f.x), 0.0) : vec2(0.0, -sign(f.y));
+      n = normalize(n + vec3(toPit.x, 0.0, toPit.y) * worn * 0.55);
+    }
+    return plaster(p.xz, n, 1.0, 1.0);
+  }
   vec2 wall = (sign(ray.xz) * HALF - f) / ray.xz;
   float fall = -deep / ray.y;
   float t = min(fall, min(wall.x, wall.y));
@@ -175,7 +213,7 @@ vec3 look(vec2 seat) {
   vec2 out_ = (sign(uSun.xz) * HALF - q.xz) / (uSun.xz + vec2(1e-5));
   float exit_ = min(out_.x, out_.y);
   float clear_ = q.y + uSun.y * exit_;
-  float lit = smoothstep(-0.03, 0.03, clear_) * step(-0.001, dot(face, uSun));
+  float lit = smoothstep(-0.02 - 0.05 * exit_, 0.02 + 0.05 * exit_, clear_) * step(-0.001, dot(face, uSun));
   vec2 near_ = HALF - abs(q.xz);
   float corner = smoothstep(0.0, 0.42, near_.x) * smoothstep(0.0, 0.42, near_.y);
   float sunk = clamp(-q.y / DEPTH, 0.0, 1.0);
@@ -186,6 +224,8 @@ vec3 look(vec2 seat) {
 }
 
 void main() {
+  vec3 ahead = normalize(uAhead + uRight * vSeat.x * uLens.x + uUp * vSeat.y * uLens.y);
+  leaves = dapple((uEye - ahead * uEye.y / ahead.y).xz);
   vec3 color = vec3(0.0);
   for (int i = 0; i < 4; i++) {
     vec2 shift = vec2(i == 0 || i == 3 ? -0.125 : 0.375, i < 2 ? -0.25 : 0.25) + vec2(i == 0 ? -0.25 : 0.0, 0.0);
@@ -193,6 +233,7 @@ void main() {
   }
   color *= 0.25;
   color *= 1.0 - 0.06 * dot(vSeat, vSeat) * 0.5;
+  color *= 1.0 + (speck(gl_FragCoord.xy) - 0.5) * 0.05;
   gl_FragColor = vec4(pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
 }`;
 
@@ -211,6 +252,7 @@ function createWorld({ still, thumbnail, report, sun }: Setup): World {
     uPixel: { value: new THREE.Vector2() },
     uSize: { value: 29 },
     uLow: { value: 0 },
+    uTime: { value: 0 },
     uCode: { value: new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat) },
   };
   const geometry = new THREE.PlaneGeometry(2, 2);
@@ -219,9 +261,9 @@ function createWorld({ still, thumbnail, report, sun }: Setup): World {
   screen.frustumCulled = false;
   scene.add(screen);
 
-  const noonGlow = new THREE.Color(0.4, 0.385, 0.35);
+  const noonGlow = new THREE.Color(0.5, 0.475, 0.42);
   const duskGlow = new THREE.Color(0.86, 0.6, 0.35);
-  const noonShade = new THREE.Color(0.47, 0.485, 0.5);
+  const noonShade = new THREE.Color(0.37, 0.39, 0.42);
   const duskShade = new THREE.Color(0.052, 0.045, 0.085);
   const target = new THREE.Vector3();
   let pits = new Float32Array(1);
@@ -288,6 +330,7 @@ function createWorld({ still, thumbnail, report, sun }: Setup): World {
       uniforms.uGlow.value.lerpColors(noonGlow, duskGlow, low);
       uniforms.uShade.value.lerpColors(noonShade, duskShade, low);
       uniforms.uLow.value = low;
+      uniforms.uTime.value = still ? 0 : time;
       uniforms.uSize.value = size;
 
       const texture = uniforms.uCode.value;
@@ -563,8 +606,8 @@ export function SundialQr({ thumbnail = false }: { thumbnail?: boolean }) {
           style={{
             width: "62%",
             height: "62%",
-            background: "var(--sun)",
-            boxShadow: "0 0 0 1px rgb(255 255 255 / 0.5), 0 0 28px 6px color-mix(in srgb, var(--sun) 55%, transparent)",
+            background: "radial-gradient(circle, #fffdf4 0%, #fff3cf 38%, var(--sun) 100%)",
+            boxShadow: "0 0 12px 3px color-mix(in srgb, var(--sun) 80%, white), 0 0 44px 14px color-mix(in srgb, var(--sun) 50%, transparent), 0 0 130px 50px color-mix(in srgb, var(--sun) 26%, transparent)",
           }}
         />
       </div>

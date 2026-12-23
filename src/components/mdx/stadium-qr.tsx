@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 type Code = { size: number; dark: Uint8Array };
 type View = { width: number; height: number; top: number; bottom: number };
@@ -30,8 +31,10 @@ const LONGEST = 106;
 const STEP = 0.8;
 const RUN = 0.6;
 const WAVE = 13;
-const CARD = { y: "0.98", z: "0.44" };
-const SHIRTS = ["#b3262c", "#b3262c", "#c43a35", "#f1ede2", "#17305c", "#24457c", "#e0b13f", "#6d7f8c", "#8d3b3f", "#dcd6c8"];
+const TALL = 1.35;
+const LOOKS = ["puffer", "flatcap", "hoodie", "suit", "skirt", "trench"];
+const CARD = { y: "0.98", z: "0.55" };
+const SHIRTS = ["#8f1f24", "#8f1f24", "#a32c2a", "#7a1a20", "#cfc9bc", "#1c2c4c", "#2c4468", "#b08a3c", "#5a656c", "#2b2d30", "#3e4a3a", "#8d8576", "#d9d4c8"];
 const SKINS = ["#e9bd9a", "#cf9570", "#9c6241", "#6b3f28", "#deaa84", "#f0cbb0"];
 const HAIRS = ["#17110f", "#2b1c15", "#4a2d1c", "#101014", "#8a6238", "#b3262c", "#f1ede2"];
 
@@ -109,7 +112,7 @@ function encode(text: string): Code | null {
   return null;
 }
 
-type Person = { x: number; row: number; delay: number; block: boolean; light: number; phase: number };
+type Person = { x: number; row: number; delay: number; block: boolean; look: number; phase: number };
 
 const RAISE = `
 attribute vec4 aSeat; attribute vec4 aSelf;
@@ -127,31 +130,46 @@ vec3 tip(vec3 p, vec3 hinge, float a) {
   return vec3(p.x, c * p.y - s * p.z, s * p.y + c * p.z) + hinge;
 }`;
 
-function personGeometry() {
-  const parts: THREE.BufferGeometry[] = [];
-  const add = (geometry: THREE.BufferGeometry, part: number, dye: number, shade = 1) => {
-    const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-    flat.deleteAttribute("uv");
-    const count = flat.getAttribute("position").count;
-    const kind = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) kind.set([part, dye, shade], i * 3);
-    flat.setAttribute("aPart", new THREE.BufferAttribute(kind, 3));
-    parts.push(flat);
-  };
-  add(new THREE.CapsuleGeometry(0.15, 0.24, 4, 10).scale(1.15, 1, 0.78).translate(0, 0.62, 0), 0, 0);
-  add(new THREE.SphereGeometry(0.115, 12, 10).scale(0.94, 1.08, 1).translate(0, 1.06, 0.01), 0, 1);
-  add(new THREE.CylinderGeometry(0.045, 0.05, 0.1, 8).translate(0, 0.93, 0), 0, 1, 0.8);
-  add(new THREE.SphereGeometry(0.125, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56).rotateX(-0.42).translate(0, 1.08, -0.006), 0, 2);
-  for (const side of [-1, 1]) {
-    add(new THREE.CapsuleGeometry(0.068, 0.24, 3, 8).rotateX(Math.PI / 2).translate(side * 0.09, 0.47, 0.17), 2, 3);
-    add(new THREE.CapsuleGeometry(0.055, 0.3, 3, 8).translate(side * 0.09, 0.25, 0.32), 3, 3, 0.85);
-    add(new THREE.BoxGeometry(0.1, 0.07, 0.19).translate(side * 0.09, 0.05, 0.36), 3, 2, 0.7);
-    add(new THREE.CapsuleGeometry(0.05, 0.36, 3, 8).translate(side * 0.215, 0.6, 0), 1, 0, 0.92);
-    add(new THREE.SphereGeometry(0.052, 8, 6).translate(side * 0.215, 0.35, 0), 1, 1);
-  }
-  const merged = mergeGeometries(parts);
-  parts.forEach((part) => part.dispose());
-  return merged;
+const POSE = `
+float up = raised();
+float stand = clamp(up, 0.0, 1.0);
+float turn = sin(aSelf.z * 5.0 + sin(uTime * 0.3 + aSelf.z)) * 0.34 * (1.0 - stand);
+mat2 yaw = mat2(cos(turn), -sin(turn), sin(turn), cos(turn));`;
+
+const PLACE = `
+vec3 transformed = mix(position, position + aRaiseP, up);
+float swing = aSelf.x > 0.5 ? 0.0 : sin(uTime * 9.0 + aSelf.z) * stand;
+transformed.x += swing * 0.09 * smoothstep(0.75, 1.1, transformed.y);
+transformed.z += 0.012 * sin(uTime * 1.3 + aSelf.z) * smoothstep(0.3, 0.8, transformed.y);
+transformed.y += abs(sin(uTime * 2.2 + aSelf.z)) * 0.018 * uCheer * (1.0 - stand) * step(0.62, fract(aSelf.z * 3.7));
+transformed.xz = yaw * transformed.xz;
+transformed = transformed * ${TALL} * aSelf.w + aSeat.xyz;`;
+
+const GRAIN = `
+float speck(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float cloud(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(speck(i), speck(i + vec2(1, 0)), f.x), mix(speck(i + vec2(0, 1)), speck(i + vec2(1, 1)), f.x), f.y);
+}`;
+
+function daylight(renderer: THREE.WebGLRenderer) {
+  const room = new THREE.Scene();
+  const geometry = new THREE.SphereGeometry(50, 32, 16);
+  const material = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    vertexShader: `varying vec3 vWay; void main() { vWay = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `varying vec3 vWay; void main() {
+      vec3 sky = mix(vec3(1.0, 1.0, 0.98), vec3(0.5, 0.67, 0.92), smoothstep(0.0, 0.8, vWay.y));
+      vec3 c = mix(vec3(0.28, 0.33, 0.22), sky, smoothstep(-0.08, 0.08, vWay.y));
+      gl_FragColor = vec4(c, 1.0); }`,
+  });
+  room.add(new THREE.Mesh(geometry, material));
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const target = pmrem.fromScene(room);
+  pmrem.dispose();
+  geometry.dispose();
+  material.dispose();
+  return target;
 }
 
 function boards(text: string) {
@@ -180,44 +198,52 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
   renderer.toneMapping = THREE.NeutralToneMapping;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#cfe2ee");
-  scene.fog = new THREE.Fog("#cfe2ee", 200, 420);
+  const haze = new THREE.Fog("#cfe2ee", 200, 420);
+  scene.fog = haze;
   const camera = new THREE.PerspectiveCamera(20, 1, 1, 900);
-  const sun = new THREE.DirectionalLight("#fff1d9", 2.1);
-  sun.position.set(-14, 26, 22);
-  scene.add(new THREE.HemisphereLight("#f3f9ff", "#8f959c", 1.7), sun);
+  const sun = new THREE.DirectionalLight("#fff0d6", 3.1);
+  const sky = daylight(renderer);
+  scene.environment = sky.texture;
+  scene.environmentIntensity = 0.62;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  sun.castShadow = true;
+  sun.shadow.mapSize.setScalar(thumbnail ? 2048 : 4096);
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.03;
+  sun.shadow.autoUpdate = false;
+  scene.add(sun, sun.target);
 
   const uniforms = { uUp: { value: 0 }, uDown: { value: 0 }, uTime: { value: 0 }, uCheer: { value: 0 } };
-  const personMaterial = new THREE.MeshLambertMaterial();
-  personMaterial.onBeforeCompile = (shader) => {
+  const posed = (shader: { vertexShader: string; uniforms: Record<string, THREE.IUniform> }) => {
     Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\n${RAISE}\nattribute vec3 aRaiseP, aRaiseN;`);
+  };
+  const personMaterial = new THREE.MeshStandardMaterial({ roughness: 0.86 });
+  personMaterial.onBeforeCompile = (shader) => {
+    posed(shader);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\n${RAISE}\nattribute vec3 aPart, aShirt, aSkin, aHair; varying vec3 vDye;`)
-      .replace(
-        "#include <beginnormal_vertex>",
-        `float up = raised();
-        float armAngle = mix(-0.95, aSelf.x > 0.5 ? -2.5 : -2.95, up);
-        vec3 objectNormal = normal;
-        if (aPart.x > 0.5 && aPart.x < 1.5) objectNormal = tip(normal, vec3(0.0), armAngle);`,
-      )
+      .replace("#include <common>", "#include <common>\nattribute vec3 aShirt, aSkin, aHair; varying vec3 vDye; varying vec3 vCloth;")
+      .replace("#include <beginnormal_vertex>", `${POSE}\nvec3 objectNormal = normalize(mix(normal, normal + aRaiseN, stand)); objectNormal.xz = yaw * objectNormal.xz;`)
       .replace(
         "#include <begin_vertex>",
-        `vec3 transformed = position;
-        float stand = clamp(up, 0.0, 1.0);
-        if (aPart.x < 0.5) transformed.z += 0.02 * sin(uTime * 1.3 + aSelf.z);
-        if (aPart.x > 0.5 && aPart.x < 1.5) transformed = tip(position, vec3(position.x, 0.8, 0.0), armAngle + (aSelf.x > 0.5 ? 0.0 : sin(uTime * 9.0 + aSelf.z) * 0.2 * stand));
-        if (aPart.x > 1.5 && aPart.x < 2.5) transformed = tip(position, vec3(0.0, 0.47, 0.02), stand * 1.35);
-        if (aPart.x > 2.5) transformed.z -= 0.24 * stand;
-        if (aPart.x < 2.5) transformed.y += 0.2 * stand + abs(sin(uTime * 2.2 + aSelf.z)) * 0.025 * uCheer;
-        transformed *= aSelf.w;
-        transformed += aSeat.xyz;
-        vec3 dye = aPart.y < 0.5 ? aShirt : aPart.y < 1.5 ? aSkin : aPart.y < 2.5 ? aHair : mix(aHair, vec3(0.05, 0.07, 0.13), 0.7);
-        vDye = dye * aPart.z * mix(0.5, 1.0, smoothstep(0.0, 0.8, position.y));`,
+        `${PLACE}
+        float part = floor(uv.x + 0.5);
+        vec3 trousers = mix(vec3(0.025, 0.035, 0.07), mix(vec3(0.16, 0.15, 0.13), vec3(0.05, 0.08, 0.16), fract(aSelf.z * 1.7)), step(0.45, fract(aSelf.z)));
+        vec3 dye = part < 0.5 ? aShirt : part < 1.5 ? trousers : part < 2.5 ? aSkin : part < 3.5 ? aHair : part < 4.5 ? mix(aShirt, vec3(0.55, 0.03, 0.04), step(0.5, fract(aSelf.z * 2.3))) : part < 5.5 ? vec3(0.03, 0.028, 0.026) : vec3(0.7, 0.68, 0.63);
+        vDye = dye * mix(0.3, 1.0, uv.y); vCloth = vec3(position.xy * 60.0, part);`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vDye;")
-      .replace("#include <color_fragment>", "diffuseColor.rgb = vDye;");
+      .replace("#include <common>", `#include <common>\n${GRAIN}\nvarying vec3 vDye; varying vec3 vCloth;`)
+      .replace("#include <color_fragment>", "diffuseColor.rgb = vDye * (0.88 + 0.24 * cloud(vCloth.xy));");
   };
-  const cardMaterial = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+  const personShadow = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  personShadow.onBeforeCompile = (shader) => {
+    posed(shader);
+    shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `${POSE}\n${PLACE}`);
+  };
+  const seatMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 });
+  const cardMaterial = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.7 });
   cardMaterial.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     const lean = Math.atan2(RUN, STEP).toFixed(5);
@@ -226,7 +252,7 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
       .replace("#include <beginnormal_vertex>", `float up = raised(); float angle = mix(-1.72, ${(-Math.PI).toFixed(5)} - (${(Math.PI / 2).toFixed(5)} - ${lean}), up); vec3 objectNormal = tip(normal, vec3(0.0), angle);`)
       .replace(
         "#include <begin_vertex>",
-        `vec3 lap = vec3(0.0, 0.585, 0.3), held = vec3(0.0, ${CARD.y}, ${CARD.z});
+        `vec3 lap = vec3(0.0, 0.5, 0.3), held = vec3(0.0, ${CARD.y}, ${CARD.z});
         float arc = sin(clamp(up, 0.0, 1.0) * 3.14159);
         vec3 transformed = tip(position * mix(0.62, 1.0, clamp(up, 0.0, 1.0)), vec3(0.0), angle);
         transformed += mix(lap, held, up) + vec3(0.0, 0.25, 0.3) * arc + aSeat.xyz;
@@ -243,12 +269,26 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
         diffuseColor.rgb *= 1.0 - 0.1 * smoothstep(0.46, 0.5, max(abs(vCard.x), abs(vCard.y)));`,
       );
   };
-  const personShape = personGeometry();
   const cardShape = new THREE.PlaneGeometry(0.99, 0.99);
-  const concrete = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const concrete = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
+  concrete.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPlace;").replace("#include <begin_vertex>", "vec3 transformed = position; vPlace = position;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\n${GRAIN}\nvarying vec3 vPlace;`).replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+      vec2 flat_ = vPlace.xz + vPlace.y * vec2(0.37, 0.71);
+      float green = smoothstep(0.02, 0.08, diffuseColor.g - diffuseColor.r);
+      float wear = cloud(flat_ * 0.9) * 0.5 + cloud(flat_ * 3.1) * 0.3 + cloud(flat_ * 9.0) * 0.2;
+      float fine = cloud(flat_ * 34.0);
+      float blades = cloud(flat_ * vec2(46.0, 15.0)) * 0.6 + cloud(flat_ * vec2(19.0, 40.0)) * 0.4;
+      diffuseColor.rgb *= mix(0.68 + wear * 0.46 + fine * 0.14, 0.5 + blades * 0.72 + wear * 0.3, green);
+      float streak = smoothstep(0.62, 0.8, cloud(vec2(vPlace.x * 2.3, vPlace.z * 0.4)));
+      diffuseColor.rgb *= 1.0 - streak * 0.18 * (1.0 - green);`,
+    );
+  };
   const ad = boards("UICRAFT");
-  const adMaterial = new THREE.MeshLambertMaterial({ map: ad });
-  const flagMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const adMaterial = new THREE.MeshStandardMaterial({ map: ad, roughness: 0.4 });
+  const flagMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide });
   flagMaterial.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uniforms.uTime;
     shader.vertexShader = shader.vertexShader
@@ -256,14 +296,23 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
       .replace("#include <begin_vertex>", "vec3 transformed = position; float slack = uv.x; transformed.z += sin(uv.x * 6.0 - uTime * 4.0 + position.x * 0.7) * 0.28 * slack; transformed.y += sin(uv.x * 4.0 - uTime * 3.0) * 0.1 * slack;");
   };
 
-  const crowd = new THREE.Mesh(new THREE.InstancedBufferGeometry(), personMaterial);
+  const crowd = LOOKS.flatMap(() => [0, 1].map(() => new THREE.Mesh(new THREE.InstancedBufferGeometry(), personMaterial)));
+  crowd.forEach((mesh) => {
+    mesh.customDepthMaterial = personShadow;
+  });
+  let fans: THREE.BufferGeometry[][] = [];
+  let chair: THREE.BufferGeometry | null = null;
+  let chairs: THREE.InstancedMesh | null = null;
+  let disposed = false;
   const cards = new THREE.Mesh(new THREE.InstancedBufferGeometry(), cardMaterial);
   const stands = new THREE.Mesh(new THREE.BufferGeometry(), concrete);
   const hoarding = new THREE.Mesh(new THREE.BufferGeometry(), adMaterial);
   const flags = new THREE.Mesh(new THREE.BufferGeometry(), flagMaterial);
-  const meshes = [crowd, cards, stands, hoarding, flags];
+  const meshes: THREE.Mesh[] = [...crowd, cards, stands, hoarding, flags];
   meshes.forEach((mesh) => {
     mesh.frustumCulled = false;
+    mesh.castShadow = mesh !== cards && mesh !== hoarding;
+    mesh.receiveShadow = mesh !== cards;
     scene.add(mesh);
   });
 
@@ -277,6 +326,8 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
   let longest = 1;
   let rise = 0;
   let next: Code | null = null;
+  let current: Code | null = null;
+  let beat = 0;
   let shown = false;
 
   const build = () => {
@@ -290,27 +341,27 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
     for (let row = 0; row < rows; row++) {
       const y = row * STEP;
       const z = -row * RUN;
-      box(wide * 2, STEP, RUN + 0.02, 0, y - STEP / 2, z - RUN * 0.1, row % 2 ? "#a9adb0" : "#b1b5b7");
+      box(wide * 2, STEP, RUN + 0.02, 0, y - STEP / 2, z - RUN * 0.1, row % 2 ? "#a3a19b" : "#aba9a2");
       box(wide * 2, 0.03, 0.05, 0, y + 0.005, z + RUN * 0.39, "#d9dadb");
       for (const side of [-1, 1]) {
         box(1.1, STEP / 2, RUN / 2, side * (half + 0.7), y + STEP / 4, z - RUN * 0.3, "#c9ccce");
         box(1.1, 0.02, 0.06, side * (half + 0.7), y + 0.02, z + RUN * 0.36, "#e8c34a");
       }
-      const seat = (from: number, to: number) => {
-        box(to - from - 0.06, 0.05, 0.3, (from + to) / 2, y + 0.38, z + 0.02, "#2c4f86");
-        box(to - from - 0.06, 0.34, 0.05, (from + to) / 2, y + 0.55, z - 0.17, "#34599a");
-      };
-      seat(-half, half);
-      seat(-wide, -half - 1.4);
-      seat(half + 1.4, wide);
+      for (const [from, to] of [[-half, half], [-wide, -half - 1.4], [half + 1.4, wide]]) box(to - from, 0.012, 0.07, (from + to) / 2, y + 0.008, z + RUN * 0.33, "#c9a93e");
+      if (row % 3 === 0 && row)
+        for (const side of [-1, 1]) {
+          const x = side * (half + 0.7);
+          box(0.035, 0.95, 0.035, x, y + 0.85, z + 0.1, "#c4c8ca");
+          parts.push(tinted(new THREE.CylinderGeometry(0.022, 0.022, 1.9, 8).rotateX(-Math.atan2(RUN, STEP)).translate(x, y + 1.32, z + 0.1), "#c4c8ca"));
+        }
     }
     const back = -rows * RUN;
     box(wide * 2 + 2, 3.2, 0.6, 0, rows * STEP + 0.6, back - 0.3, "#e4e2dc");
     box(wide * 2 + 2, 0.4, 0.9, 0, rows * STEP + 2.3, back - 0.3, "#b3262c");
     box(wide * 2 + 2, rows * STEP, 0.6, 0, (rows * STEP) / 2 - 0.4, back - 0.3, "#c7c5bf");
-    box(wide * 2 + 0.6, 0.9, 0.18, 0, -0.2, 0.95, "#d8d6cf");
-    for (let stripe = 0; stripe < 14; stripe++) box(wide * 2 + 60, 0.1, 5, 0, -0.98, 6 + stripe * 5, stripe % 2 ? "#5f9a4c" : "#6ba956");
-    box(wide * 2 + 60, 0.1, 2.6, 0, -0.985, 2.2, "#b8643f");
+    box(wide * 2 + 0.6, 1.3, 0.18, 0, -0.4, 0.95, "#d8d6cf");
+    for (let stripe = 0; stripe < 14; stripe++) box(wide * 2 + 60, 0.1, 5, 0, -0.98, 6 + stripe * 5, stripe % 2 ? "#4a7a31" : "#5a8c3b");
+    box(wide * 2 + 60, 0.1, 3.4, 0, -0.985, 1.9, "#96452f");
     box(wide * 2 + 60, 0.02, 0.16, 0, -0.92, 5, "#f4f4ee");
     box(wide * 2 + 60, 0.02, 0.16, 0, -0.92, 17, "#f4f4ee");
     for (const side of [-1, 1]) {
@@ -350,10 +401,34 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
         const inside = i >= wing && i < wing + block;
         const x = inside ? i - wing - (block - 1) / 2 : i < wing ? -half - 1.4 - (wing - i) + 0.5 : half + 1.4 + (i - wing - block) + 0.5;
         if (!inside && Math.random() < 0.05) continue;
-        people.push({ x, row, delay: (x + wide) / WAVE + rand(0, 0.12) + row * 0.004, block: inside && row < block, light: 1, phase: rand(0, 6.28) });
+        people.push({ x, row, delay: (x + wide) / WAVE + rand(0, 0.12) + row * 0.004, block: inside && row < block, look: Math.floor(Math.random() * LOOKS.length), phase: rand(0, 6.28) });
       }
     }
     longest = (wide * 2) / WAVE + 1.2;
+    if (chair) {
+      if (chairs) {
+        scene.remove(chairs);
+        chairs.dispose();
+      }
+      const places = Array.from({ length: rows }, (_, row) => Array.from({ length: block + wing * 2 }, (_, i) => [i < wing ? -half - 1.4 - (wing - i) + 0.5 : i < wing + block ? i - wing - (block - 1) / 2 : half + 1.4 + (i - wing - block) + 0.5, row])).flat();
+      chairs = new THREE.InstancedMesh(chair, seatMaterial, places.length);
+      const spot = new THREE.Matrix4();
+      const paint = new THREE.Color();
+      places.forEach(([x, row], i) => {
+        chairs!.setMatrixAt(i, spot.makeScale(1.62, TALL, TALL).setPosition(x, row * STEP, -row * RUN - 0.02));
+        chairs!.setColorAt(i, paint.set("#1f4a8c").multiplyScalar(rand(0.8, 1.15)));
+      });
+      chairs.frustumCulled = false;
+      chairs.receiveShadow = true;
+      scene.add(chairs);
+    }
+    const reach = Math.max(wide, rows * 0.7) + 6;
+    sun.target.position.set(0, rows * STEP * 0.5, -rows * RUN * 0.5);
+    sun.target.updateMatrixWorld();
+    sun.position.copy(sun.target.position).add(new THREE.Vector3(-46, 50, 40));
+    Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach * 0.8, bottom: -reach * 0.8, near: 1, far: 160 });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.needsUpdate = true;
     const seats = new Float32Array(people.length * 4);
     const selves = new Float32Array(people.length * 4);
     const dyes = [new Float32Array(people.length * 3), new Float32Array(people.length * 3), new Float32Array(people.length * 3)];
@@ -377,10 +452,14 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
       geometry.instanceCount = chosen.length;
       return { geometry, chosen, take };
     };
-    const bodies = dress(personShape, () => true);
-    ["aShirt", "aSkin", "aHair"].forEach((name, slot) => bodies.geometry.setAttribute(name, bodies.take(dyes[slot], 3)));
-    crowd.geometry.dispose();
-    crowd.geometry = bodies.geometry;
+    crowd.forEach((mesh, slot) => {
+      const shape = fans[slot >> 1]?.[slot % 2];
+      if (!shape) return;
+      const bodies = dress(shape, (person) => person.look === slot >> 1 && person.block === (slot % 2 === 1));
+      ["aShirt", "aSkin", "aHair"].forEach((name, k) => bodies.geometry.setAttribute(name, bodies.take(dyes[k], 3)));
+      mesh.geometry.dispose();
+      mesh.geometry = bodies.geometry;
+    });
     const sheets = dress(cardShape, (person) => person.block);
     sheets.geometry.setAttribute("aFace", new THREE.InstancedBufferAttribute(new Float32Array(sheets.chosen.length * 2), 2));
     cards.geometry.dispose();
@@ -388,6 +467,7 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
   };
 
   const deal = (code: Code) => {
+    current = code;
     if (code.size !== size) {
       size = code.size;
       build();
@@ -402,6 +482,27 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
     }
     faces.needsUpdate = true;
   };
+
+  new GLTFLoader().load("/models/stadium.glb", ({ scene: file }) => {
+    if (disposed) return;
+    const shape = (name: string) => (file.getObjectByName(name) as THREE.Mesh).geometry;
+    fans = LOOKS.map((look) => {
+      const source = shape(`fan_${look}`);
+      return [0, 1].map((target) => {
+        const geometry = new THREE.BufferGeometry();
+        geometry.index = source.index;
+        for (const name of ["position", "normal", "uv"]) geometry.setAttribute(name, source.getAttribute(name));
+        geometry.setAttribute("aRaiseP", source.morphAttributes.position![target]);
+        geometry.setAttribute("aRaiseN", source.morphAttributes.normal![target]);
+        return geometry;
+      });
+    });
+    chair = shape("seat");
+    if (current) {
+      build();
+      deal(current);
+    }
+  });
 
   const raise = () => {
     on = true;
@@ -466,6 +567,10 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
         else raise();
       }
 
+      const moving = on ? uniforms.uUp.value < longest + 1 : uniforms.uUp.value > 0;
+      if (beat++ % (moving || uniforms.uDown.value > 0 ? 2 : 12) === 0 && !still) sun.shadow.needsUpdate = true;
+      if (still) sun.shadow.needsUpdate = true;
+
       const climbing = on && since > (still ? 0 : 1.1);
       rise = still ? (on ? 1 : 0) : clamp(rise + (climbing || (on && rise > 0) ? dt / 3.6 : on ? 0 : -dt / 3), 0, 1);
       if (!tilt.held) {
@@ -480,7 +585,10 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
       const sway = still ? 0 : Math.sin(time * 0.15) * 0.05 * (1 - k);
       target.set(lerp(-size * 0.14, 0, k), lerp(size * 0.17, middle * STEP + Number(CARD.y) - nudge * Math.cos(square), k), lerp(-size * 0.12, -middle * RUN + Number(CARD.z) + nudge * Math.sin(square), k));
       const pitch = clamp(lerp(0.3, square, k) + tilt.pitch, 0.06, 1.3);
-      aim(camera, target, pitch, lerp(0.55, 0, k) + tilt.yaw + sway, full * lerp(aspect < 1 ? 0.42 : thumbnail ? 0.36 : 0.44, 1, k), lerp(30, 9, k), aspect);
+      const away = aim(camera, target, pitch, lerp(0.55, 0, k) + tilt.yaw + sway, full * lerp(aspect < 1 ? 0.42 : thumbnail ? 0.36 : 0.44, 1, k), lerp(30, 9, k), aspect);
+
+      haze.near = away + 60;
+      haze.far = away + 420;
 
       if (on && !next && !shown && rise === 1 && (still || uniforms.uUp.value > longest)) {
         shown = true;
@@ -488,8 +596,12 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
       }
     },
     dispose: () => {
+      disposed = true;
       meshes.forEach((mesh) => mesh.geometry.dispose());
-      [personShape, cardShape, personMaterial, cardMaterial, concrete, adMaterial, flagMaterial, ad].forEach((thing) => thing.dispose());
+      chairs?.dispose();
+      fans.flat().forEach((fan) => fan.dispose());
+      sun.shadow.dispose();
+      [cardShape, sky, chair, personMaterial, personShadow, seatMaterial, cardMaterial, concrete, adMaterial, flagMaterial, ad].forEach((thing) => thing?.dispose());
     },
   };
 }

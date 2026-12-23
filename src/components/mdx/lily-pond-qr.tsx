@@ -3,6 +3,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
 import * as THREE from "three";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 type Code = { size: number; dark: Uint8Array };
 type View = { width: number; height: number; top: number; bottom: number };
@@ -31,11 +32,18 @@ const WAVES = 6;
 const SPEED = 13;
 const HOLD = 18;
 const FLOWERS = 10;
-const KOI = 7;
+const KOI = 8;
+const STONES = 15;
+const REEDS = 10;
 
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
+const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const smooth = (a: number, b: number, x: number) => {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
 const smoother = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 const damp = (a: number, b: number, rate: number, dt: number) => lerp(a, b, 1 - Math.exp(-rate * dt));
 
@@ -92,91 +100,340 @@ const WATER_VERTEX = `
 varying vec3 vSpot;
 void main() { vec4 spot = modelMatrix * vec4(position, 1.0); vSpot = spot.xyz; gl_Position = projectionMatrix * viewMatrix * spot; }`;
 
-const WATER_FRAGMENT = `
-precision highp float;
-varying vec3 vSpot;
-uniform float uTime;
-uniform vec3 uWaves[${WAVES}];
+const LIGHT = `
+uniform float uTime, uSun, uSize;
 float speck(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float cloud(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(speck(i), speck(i + vec2(1, 0)), f.x), mix(speck(i + vec2(0, 1)), speck(i + vec2(1, 1)), f.x), f.y);
 }
-float web(vec2 p) {
-  float near = 1.0, second = 1.0;
+float silt(vec2 p) { return cloud(p) * 0.5 + cloud(p * 2.3 + 5.0) * 0.28 + cloud(p * 5.1 + 9.0) * 0.14 + cloud(p * 11.0) * 0.08; }
+float web(vec2 p, float pace) {
+  float near = 9.0, second = 9.0;
   vec2 cell = floor(p), f = fract(p);
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    vec2 o = vec2(x, y); float s = speck(cell + o);
-    vec2 away = o + 0.5 + 0.42 * vec2(sin(uTime * 0.5 + s * 30.0), cos(uTime * 0.43 + s * 51.0)) - f;
+    vec2 o = vec2(x, y); float s = speck(cell + o), q = speck(cell + o + 31.0);
+    vec2 away = o + 0.5 + 0.4 * vec2(sin(uTime * pace + s * 30.0), cos(uTime * pace * 0.87 + q * 51.0)) - f;
     float d = dot(away, away);
     if (d < near) { second = near; near = d; } else if (d < second) second = d;
   }
-  return smoothstep(0.16, 0.0, sqrt(second) - sqrt(near));
+  return sqrt(second) - sqrt(near);
 }
+float caustic(vec2 p) {
+  vec2 bend = vec2(cloud(p * 0.55 + uTime * 0.16), cloud(p * 0.55 + 31.0 - uTime * 0.13)) - 0.5;
+  bend += (vec2(cloud(p * 1.7 - uTime * 0.2), cloud(p * 1.7 + 17.0 + uTime * 0.2)) - 0.5) * 0.35;
+  float a = web(p * 0.36 + bend * 0.75, 0.42);
+  float b = web(p * 0.62 + 9.0 - bend * 0.6, 0.55);
+  float knots = 0.35 + 1.25 * pow(cloud(p * 0.42 + vec2(uTime * 0.1, -uTime * 0.07)), 1.5);
+  return (exp(-a * 15.0) * 0.95 + exp(-a * 4.2) * 0.42) * knots + exp(-b * 13.0) * 0.26 * knots;
+}
+float inside(vec2 p) { return 1.0 - smoothstep(uSize * 0.5 + 2.0, uSize * 0.5 + 5.0, max(abs(p.x), abs(p.y))); }
+vec3 sunk(vec3 color, vec2 p, float deep) {
+  vec3 murk = mix(vec3(0.13, 0.27, 0.2), vec3(0.72, 0.86, 0.73), uSun);
+  return mix(color, murk, clamp(deep + uSun * 0.8 * inside(p), 0.0, 0.95));
+}`;
+
+const WATER_FRAGMENT = `
+precision highp float;
+varying vec3 vSpot;
+uniform vec3 uWaves[${WAVES}];
+${LIGHT}
 void main() {
   vec2 p = vSpot.xz;
-  vec2 slope = vec2(cloud(p * 0.7 + uTime * 0.12), cloud(p * 0.7 + 40.0 - uTime * 0.1)) - 0.5;
-  slope *= 0.35;
+  vec2 slope = vec2(cloud(p * 0.8 + uTime * 0.16), cloud(p * 0.8 + 40.0 - uTime * 0.14)) - 0.5;
+  slope += (vec2(cloud(p * 2.6 - uTime * 0.3), cloud(p * 2.6 + 23.0 + uTime * 0.27)) - 0.5) * 0.4;
+  slope *= 0.34;
   float crest = 0.0;
   for (int i = 0; i < ${WAVES}; i++) {
     float age = uTime - uWaves[i].z;
     if (age < 0.0 || age > 6.0) continue;
     vec2 away = p - uWaves[i].xy; float d = length(away);
     float x = d - age * ${SPEED.toFixed(1)};
-    float packet = exp(-x * x * 0.35) * exp(-age * 0.55) * smoothstep(0.0, 0.25, age);
-    slope += away / max(d, 0.01) * cos(x * 3.2) * packet * 1.5;
-    crest += sin(x * 3.2) * packet;
+    float packet = exp(-x * x * 0.3) * exp(-age * 0.5) * smoothstep(0.0, 0.25, age);
+    slope += away / max(d, 0.01) * cos(x * 3.0) * packet * 1.7;
+    crest += sin(x * 3.0) * packet;
   }
+  vec2 bed = p + slope * 1.5;
+  float mud = silt(bed * 0.5);
+  float grit = cloud(bed * 9.0) * 0.6 + cloud(bed * 21.0) * 0.4;
+  vec3 deep = mix(vec3(0.045, 0.115, 0.085), vec3(0.2, 0.36, 0.27), smoothstep(0.25, 0.78, mud));
+  deep *= 0.82 + grit * 0.36;
+  vec3 lit = mix(vec3(0.66, 0.8, 0.66), vec3(0.82, 0.9, 0.77), smoothstep(0.25, 0.75, mud));
+  lit *= 0.95 + grit * 0.09;
+  vec3 color = mix(deep, lit, uSun);
+  float glow = caustic(bed);
+  color += glow * mix(vec3(0.46, 0.57, 0.45), vec3(0.16, 0.13, 0.12), uSun);
+  color += dot(slope, vec2(-0.55, -0.7)) * mix(0.16, 0.12, uSun) + crest * 0.07;
+
   vec3 toEye = normalize(cameraPosition - vSpot);
-  vec3 normal = normalize(vec3(-slope.x * 0.35, 1.0, -slope.y * 0.35));
-  float depth = cloud(p * 0.06 + 3.0) * 0.6 + cloud(p * 0.15) * 0.4;
-  vec3 color = mix(vec3(0.74, 0.845, 0.80), vec3(0.87, 0.925, 0.885), smoothstep(0.2, 0.8, depth));
-  color += web(p * 0.42 + slope * 0.5) * 0.022;
-  color += web(p * 0.2 + 8.0 + slope * 0.4) * 0.022;
-  color += dot(slope, vec2(-0.55, -0.7)) * 0.13;
-  color += crest * 0.05;
-  float graze = pow(1.0 - max(dot(normal, toEye), 0.0), 3.0);
-  color = mix(color, vec3(0.95, 0.96, 0.95), graze * 0.8);
-  vec3 sun = normalize(vec3(-0.5, 0.75, -0.45));
-  color += pow(max(dot(normal, normalize(sun + toEye)), 0.0), 900.0) * 0.12;
+  vec3 normal = normalize(vec3(-slope.x * 0.5, 1.0, -slope.y * 0.5));
+  float graze = 0.02 + 0.98 * pow(1.0 - max(dot(normal, toEye), 0.0), 5.0);
+  vec3 way = reflect(-toEye, normal);
+  float leaves = smoothstep(0.42, 0.62, silt(way.xz / max(way.y, 0.15) * 2.2 + 3.0));
+  vec3 sky = mix(vec3(0.86, 0.93, 0.95), vec3(0.2, 0.32, 0.22), leaves);
+  color = mix(color, sky, clamp(graze * 1.7, 0.0, 0.8));
+  vec3 half_ = normalize(normalize(vec3(-0.5, 0.75, -0.45)) + toEye);
+  color += pow(max(dot(normal, half_), 0.0), 1400.0) * 0.5;
+  color += (speck(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) * 0.045;
   gl_FragColor = vec4(color, 1.0);
 }`;
 
-function padTexture() {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 256;
-  const context = canvas.getContext("2d")!;
-  const fill = context.createRadialGradient(128, 128, 4, 128, 128, 128);
-  fill.addColorStop(0, "#b9d49a");
-  fill.addColorStop(0.12, "#8fb27c");
-  fill.addColorStop(0.75, "#7fa572");
-  fill.addColorStop(0.93, "#6c9264");
-  fill.addColorStop(1, "#a08463");
-  context.fillStyle = fill;
-  context.fillRect(0, 0, 256, 256);
-  context.strokeStyle = "rgb(214 232 180 / 0.5)";
-  context.lineCap = "round";
-  for (let i = 0; i < 18; i++) {
-    const angle = 0.2 + (i / 17) * (Math.PI * 2 - 0.4);
-    const x = (r: number, a: number) => 128 + Math.cos(a) * r;
-    const y = (r: number, a: number) => 128 + Math.sin(a) * r;
-    context.lineWidth = 2.2;
-    context.beginPath();
-    context.moveTo(128, 128);
-    context.lineTo(x(76, angle), y(76, angle));
-    context.stroke();
-    context.lineWidth = 1.2;
-    for (const fork of [-0.12, 0.12]) {
-      context.beginPath();
-      context.moveTo(x(76, angle), y(76, angle));
-      context.lineTo(x(118, angle + fork), y(118, angle + fork));
-      context.stroke();
+const FISH_VERTEX = `
+attribute vec4 aLook; attribute vec3 aSwim;
+uniform float uTime, uShadow;
+varying vec2 vBody; varying vec4 vLook; varying vec2 vTurn; varying vec2 vSpot; varying vec2 vStroke;
+void main() {
+  vBody = position.xz; vLook = aLook;
+  float back = clamp((1.0 - position.x) / 2.35, 0.0, 1.0);
+  float beat = aSwim.y, sweep = aSwim.z, curl = aSwim.x;
+  float side = (sin(beat - back * 3.6) * 0.25 * pow(back, 1.5) - sin(beat) * 0.03 * (1.0 - back)) * sweep + curl * back * back * 0.85;
+  float lean = -((cos(beat - back * 3.6) * 0.32 * pow(back, 1.3) + sin(beat) * 0.03) * sweep + curl * back * 0.75);
+  vec3 p = vec3(position.x - sin(lean) * position.z, 0.0, side + cos(lean) * position.z);
+  vStroke = vec2(sin(uTime * 1.6 + aLook.x * 40.0), smoothstep(0.75, 1.5, sweep));
+  vec4 spot = instanceMatrix * vec4(p, 1.0);
+  vec2 ahead = normalize((instanceMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xz);
+  vTurn = vec2(ahead.x * cos(lean) - ahead.y * sin(lean), ahead.x * sin(lean) + ahead.y * cos(lean));
+  spot.xz += uShadow * vec2(0.55, 0.75);
+  vSpot = spot.xz;
+  gl_Position = projectionMatrix * viewMatrix * spot;
+}`;
+
+const FISH_FRAGMENT = `
+precision highp float;
+varying vec2 vBody; varying vec4 vLook; varying vec2 vTurn; varying vec2 vSpot; varying vec2 vStroke;
+uniform float uShadow;
+${LIGHT}
+float girth(float u) {
+  float t = clamp((u + 0.62) / 1.62, 0.0, 1.0);
+  return 0.048 * (1.0 - t) + 0.208 * pow(t, 0.62) * sqrt(max(0.0, 1.0 - pow(t, 6.5)));
+}
+vec2 fan(vec2 p, float reach, float spread) {
+  float r = length(p), a = atan(p.y, p.x);
+  float rim = reach * (1.0 - 0.22 * pow(abs(a) / spread, 2.0)) * (1.0 + 0.025 * sin(a * 26.0));
+  float mask = smoothstep(rim, rim - 0.035, r) * smoothstep(spread, spread - 0.14, abs(a));
+  return vec2(mask * (0.86 - 0.45 * r / reach), 0.72 + 0.28 * sin(a * 44.0));
+}
+vec2 spin(vec2 p, float a) { return vec2(cos(a) * p.x + sin(a) * p.y, cos(a) * p.y - sin(a) * p.x); }
+void main() {
+  float u = vBody.x, v = vBody.y, flip = sign(v), av = abs(v);
+  float w = girth(u);
+  float edge = uShadow > 0.5 ? 0.07 : 0.008;
+  float body = smoothstep(-edge, edge, w - av) * smoothstep(-0.7, -0.6, u) * step(u, 1.0);
+
+  vec2 fins = vec2(0.0, 1.0);
+  vec2 chest = fan(spin(vec2(-(u - 0.5), av - girth(0.5) * 0.72), 0.95 + vStroke.x * 0.24 * flip * (1.0 - vStroke.y) - vStroke.y * 0.62), 0.42, 0.55);
+  vec2 hip = fan(spin(vec2(-(u + 0.02), av - girth(0.0) * 0.75), 0.6 - vStroke.x * 0.1 - vStroke.y * 0.32), 0.24, 0.42);
+  if (chest.x > fins.x) fins = chest;
+  if (hip.x > fins.x) fins = hip;
+  float s = (-0.56 - u) / 0.76;
+  if (s > 0.0) {
+    float wide = 0.045 + 0.37 * pow(s, 0.85);
+    float rel = av / wide;
+    float stop = 0.55 + 0.45 * pow(rel, 1.3) + 0.018 * sin(v * 70.0);
+    float mask = smoothstep(1.0, 0.92, rel) * smoothstep(stop, stop - 0.06, s);
+    fins = vec2(mask * (0.95 - 0.5 * s), 0.7 + 0.3 * sin(rel * 32.0 + s * 3.0));
+  }
+
+  if (uShadow > 0.5) {
+    float dark = max(body, fins.x * 0.6);
+    gl_FragColor = vec4(0.01, 0.035, 0.025, dark * mix(0.5, 0.1, uSun));
+    return;
+  }
+
+  float q = clamp(v / max(w, 0.001), -1.0, 1.0);
+  float roundness = sqrt(max(0.0, 1.0 - q * q));
+  vec2 seed = vLook.xy * 37.0;
+  vec2 warp = vec2(cloud(vBody * 7.0 + seed), cloud(vBody * 7.0 + seed + 9.0)) * 0.22;
+  float map = cloud((vBody + warp) * vec2(3.2, 4.6) + seed);
+  float ink = cloud((vBody + warp) * vec2(5.0, 6.5) + seed + 20.0);
+  vec3 white = vec3(0.97, 0.94, 0.87), red = vec3(0.87, 0.25, 0.07), amber = vec3(0.95, 0.47, 0.1), gold = vec3(0.96, 0.7, 0.12), black = vec3(0.05, 0.05, 0.06);
+  vec3 skin;
+  if (vLook.z < 0.5) skin = mix(white, red, smoothstep(0.44, 0.47, map));
+  else if (vLook.z < 1.5) skin = mix(amber, white, smoothstep(0.64, 0.67, map));
+  else if (vLook.z < 2.5) skin = mix(gold, black, smoothstep(0.65, 0.67, ink));
+  else {
+    skin = mix(vec3(0.8, 0.86, 0.92), amber, smoothstep(0.58, 0.61, map));
+    skin = mix(skin, black, smoothstep(0.8, 0.84, cloud(vBody * 26.0 + seed)) * 0.75);
+  }
+  skin = mix(skin, skin * vec3(1.05, 0.9, 0.78), smoothstep(0.35, 1.0, abs(q)) * 0.6);
+
+  float scaled = smoothstep(0.62, 0.5, u) * smoothstep(-0.66, -0.5, u);
+  vec2 net = vec2(u * 21.0, asin(q) * w * 27.0);
+  net.x += mod(floor(net.y), 2.0) * 0.5;
+  vec2 tile = vec2(fract(net.x) - 0.15, fract(net.y) - 0.5);
+  float rim = smoothstep(0.42, 0.62, length(tile * vec2(0.85, 1.05)));
+  float gill = exp(-pow((u - 0.6 + av * av * 3.2) * 42.0, 2.0)) * smoothstep(0.02, 0.08, av);
+
+  vec3 n = vec3(-0.12 + rim * 0.22 * scaled, roundness, q);
+  n = normalize(vec3(vTurn.x * n.x - vTurn.y * n.z, n.y + 0.12, vTurn.y * n.x + vTurn.x * n.z));
+  vec3 sun = normalize(vec3(-0.5, 0.75, -0.45));
+  float day = max(dot(n, sun), 0.0);
+  float shine = pow(max(dot(n, normalize(sun + vec3(0.0, 1.0, 0.0))), 0.0), 60.0);
+  vec3 color = skin * (0.3 + 0.85 * day);
+  color *= 1.0 - rim * 0.24 * scaled;
+  color *= 1.0 - gill * 0.35;
+  color += shine * 0.32 * (1.0 - rim * scaled * 0.6);
+
+  float back = exp(-pow(v / 0.012, 2.0)) * smoothstep(-0.2, -0.1, u) * smoothstep(0.42, 0.3, u);
+  color = mix(color, skin * 0.55, back * 0.65);
+
+  vec2 eye = vec2(u - 0.79, av - 0.135);
+  float ball = length(eye * vec2(0.9, 1.15));
+  color = mix(color, skin * 0.8 + 0.08, smoothstep(0.045, 0.036, ball));
+  color = mix(color, vec3(0.02), smoothstep(0.027, 0.021, ball));
+  color += smoothstep(0.011, 0.004, length(eye - vec2(0.006, -0.008))) * 0.85;
+  color *= 1.0 - 0.55 * smoothstep(0.012, 0.006, length(vec2(u - 0.925, av - 0.045)));
+
+  vec3 web_ = mix(skin, white, 0.3) * (0.62 + 0.38 * day) * fins.y + 0.03;
+  float alpha = max(body, fins.x);
+  color = mix(web_, color, body);
+  color *= 0.82 + 0.25 * cloud(vSpot * 1.3);
+  color += caustic(vSpot) * vec3(0.34, 0.36, 0.28) * (0.35 + 0.65 * roundness) * (1.0 - uSun * 0.6);
+  color = mix(color, vec3(0.16, 0.32, 0.24), 0.14 * (1.0 - uSun));
+  color += (speck(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) * 0.04;
+  gl_FragColor = vec4(color, alpha * (1.0 - uSun * inside(vSpot) * 0.55));
+}`;
+
+const BED_VERTEX = `
+varying vec3 vNormal_; varying vec3 vSpot; varying float vTone; varying float vRise;
+void main() {
+  vec4 spot = instanceMatrix * vec4(position, 1.0);
+  vNormal_ = normalize(mat3(instanceMatrix) * normal);
+  vSpot = spot.xyz; vRise = position.y; vTone = fract(instanceMatrix[3].x * 7.31);
+  gl_Position = projectionMatrix * viewMatrix * spot;
+}`;
+
+const STONE_FRAGMENT = `
+precision highp float;
+varying vec3 vNormal_; varying vec3 vSpot; varying float vTone; varying float vRise;
+${LIGHT}
+void main() {
+  vec2 p = vSpot.xz;
+  float grain = silt(p * 2.4 + vTone * 30.0), fine = cloud(p * 17.0);
+  vec3 stone = mix(vec3(0.2, 0.21, 0.19), mix(vec3(0.46, 0.42, 0.33), vec3(0.36, 0.38, 0.36), step(0.5, vTone)), grain);
+  stone *= 0.75 + fine * 0.4;
+  stone = mix(stone, vec3(0.12, 0.22, 0.12), smoothstep(0.5, 0.75, cloud(p * 1.4 + 8.0)) * 0.55);
+  float vein = smoothstep(0.03, 0.0, abs(cloud(p * 0.9 + vTone * 9.0) - 0.5)) * 0.18;
+  float day = max(dot(normalize(vNormal_), normalize(vec3(-0.5, 0.75, -0.45))), 0.0);
+  vec3 color = (stone + vein) * (0.22 + 1.05 * day);
+  color += caustic(p) * vec3(0.5, 0.55, 0.42) * max(vNormal_.y, 0.0);
+  color = sunk(color, p, 0.16);
+  color += (speck(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) * 0.045;
+  gl_FragColor = vec4(color, 1.0);
+}`;
+
+const REED_FRAGMENT = `
+precision highp float;
+varying vec3 vNormal_; varying vec3 vSpot; varying float vTone; varying float vRise;
+${LIGHT}
+void main() {
+  vec2 p = vSpot.xz;
+  float day = 0.45 + 0.55 * abs(dot(normalize(vNormal_), normalize(vec3(-0.5, 0.75, -0.45))));
+  vec3 color = mix(vec3(0.03, 0.1, 0.045), vec3(0.2, 0.42, 0.13), vRise * 0.6 + 0.4 * cloud(p * 3.0)) * day * 1.25;
+  color += caustic(p) * vec3(0.2, 0.36, 0.14) * 0.5;
+  color = sunk(color, p, 0.05);
+  gl_FragColor = vec4(color, 1.0);
+}`;
+
+function stoneGeometry() {
+  const geometry = new THREE.IcosahedronGeometry(1, 5);
+  const position = geometry.getAttribute("position");
+  const way = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    way.fromBufferAttribute(position, i);
+    const lump = 1 + 0.13 * Math.sin(way.x * 2.1 + 1) * Math.cos(way.z * 1.8) + 0.05 * Math.sin(way.x * 4.6 + way.z * 3.9);
+    way.multiplyScalar(lump);
+    position.setXYZ(i, way.x * 1.2, way.y * 0.5, way.z * 0.95);
+  }
+  const smooth = mergeVertices(geometry.deleteAttribute("uv").deleteAttribute("normal"), 0.001);
+  smooth.computeVertexNormals();
+  geometry.dispose();
+  return smooth;
+}
+
+function reedGeometry() {
+  const positions: number[] = [];
+  for (let blade = 0; blade < 11; blade++) {
+    const turn = rand(-0.75, 0.75);
+    const long = rand(2.2, 5);
+    const curl = rand(-0.5, 0.5);
+    const lift = rand(0.12, 0.5);
+    const at = (t: number, side: number) => {
+      const angle = turn + curl * t;
+      const wide = 0.11 * Math.pow(Math.sin(Math.PI * Math.min(0.98, t * 0.8 + 0.16)), 0.8) * side;
+      return [Math.cos(angle) * long * t - Math.sin(angle) * wide, 0.05 + lift * Math.sin(t * Math.PI * 0.8) + (side ? 0 : -0.03), Math.sin(angle) * long * t + Math.cos(angle) * wide];
+    };
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12;
+      const b = (i + 1) / 12;
+      for (const [l, m] of [[-1, 0], [0, 1]]) positions.push(...at(a, l), ...at(b, l), ...at(b, m), ...at(a, l), ...at(b, m), ...at(a, m));
     }
   }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  return texture;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function padTextures() {
+  const size = 512;
+  const mid = size / 2;
+  const [skin, bump] = [0, 1].map(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    return canvas.getContext("2d")!;
+  });
+  const fill = skin.createRadialGradient(mid, mid, 8, mid, mid, mid);
+  fill.addColorStop(0, "#c3d68f");
+  fill.addColorStop(0.1, "#8dab63");
+  fill.addColorStop(0.7, "#6d9455");
+  fill.addColorStop(0.92, "#5a7d47");
+  fill.addColorStop(0.97, "#8a6a42");
+  fill.addColorStop(1, "#6b4a34");
+  skin.fillStyle = fill;
+  skin.fillRect(0, 0, size, size);
+  bump.fillStyle = "#808080";
+  bump.fillRect(0, 0, size, size);
+  for (let i = 0; i < 900; i++) {
+    const [x, y, r] = [rand(0, size), rand(0, size), rand(3, 34)];
+    const spot = skin.createRadialGradient(x, y, 0, x, y, r);
+    const tone = pick(["40 70 30", "150 175 90", "70 105 55", "110 95 50"]);
+    spot.addColorStop(0, `rgb(${tone} / ${rand(0.04, 0.16)})`);
+    spot.addColorStop(1, `rgb(${tone} / 0)`);
+    skin.fillStyle = spot;
+    skin.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  const vein = (x: number, y: number, angle: number, long: number, wide: number, depth: number) => {
+    const bend = angle + rand(-0.07, 0.07);
+    const ex = x + Math.cos(bend) * long;
+    const ey = y + Math.sin(bend) * long;
+    for (const [context, color] of [[skin, `rgb(205 222 150 / ${0.62 - depth * 0.13})`], [bump, `rgb(255 255 255 / ${0.75 - depth * 0.16})`]] as const) {
+      context.strokeStyle = color;
+      context.lineWidth = wide;
+      context.beginPath();
+      context.moveTo(x, y);
+      context.quadraticCurveTo((x + ex) / 2 + rand(-3, 3), (y + ey) / 2 + rand(-3, 3), ex, ey);
+      context.stroke();
+    }
+    if (depth < 3) for (const side of [-1, 1]) vein(ex, ey, bend + side * rand(0.16, 0.34), long * rand(0.5, 0.68), wide * 0.6, depth + 1);
+  };
+  for (let i = 0; i < 17; i++) vein(mid, mid, 0.16 + (i / 16) * (Math.PI * 2 - 0.32), rand(92, 112), 4.2, 0);
+  for (let i = 0; i < 16; i++) {
+    const [x, y, r] = [rand(70, size - 70), rand(70, size - 70), rand(3, 9)];
+    const drop = skin.createRadialGradient(x - r * 0.35, y - r * 0.35, 0, x, y, r);
+    drop.addColorStop(0, "rgb(255 255 255 / 0.95)");
+    drop.addColorStop(0.25, "rgb(205 225 180 / 0.35)");
+    drop.addColorStop(0.8, "rgb(30 55 25 / 0.35)");
+    drop.addColorStop(1, "rgb(30 55 25 / 0)");
+    skin.fillStyle = drop;
+    skin.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  return [skin, bump].map((context, i) => {
+    const texture = new THREE.CanvasTexture(context.canvas);
+    if (!i) texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+    return texture;
+  });
 }
 
 function padGeometry() {
@@ -250,28 +507,13 @@ function lotusGeometry() {
   return geometry;
 }
 
-function koiGeometry() {
-  const outline = [[1, 0.02], [0.94, 0.1], [0.8, 0.17], [0.55, 0.21], [0.25, 0.19], [-0.1, 0.13], [-0.45, 0.065], [-0.62, 0.05], [-0.8, 0.13], [-1.05, 0.2], [-0.98, 0.02]];
-  const positions: number[] = [];
-  const quad = (a: number[], b: number[], c: number[], d: number[]) => [a, b, c, a, c, d].forEach(([x, z]) => positions.push(x, 0, z));
-  for (let i = 0; i < outline.length - 1; i++) {
-    const [x0, w0] = outline[i];
-    const [x1, w1] = outline[i + 1];
-    quad([x0, -w0], [x1, -w1], [x1, w1], [x0, w0]);
-  }
-  for (const side of [-1, 1]) quad([0.55, 0.17 * side], [0.42, 0.42 * side], [0.2, 0.38 * side], [0.34, 0.17 * side]);
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  return geometry;
-}
-
 function blurTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
   const context = canvas.getContext("2d")!;
   const fill = context.createRadialGradient(32, 32, 14, 32, 32, 32);
-  fill.addColorStop(0, "rgb(24 62 66 / 1)");
-  fill.addColorStop(1, "rgb(24 62 66 / 0)");
+  fill.addColorStop(0, "rgb(4 20 14 / 1)");
+  fill.addColorStop(1, "rgb(4 20 14 / 0)");
   context.fillStyle = fill;
   context.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(canvas);
@@ -280,22 +522,22 @@ function blurTexture() {
 function createWorld({ renderer, still, thumbnail, report }: Setup): World {
   renderer.toneMapping = THREE.NoToneMapping;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#dceae6");
+  scene.background = new THREE.Color("#2c4f3f");
   const camera = new THREE.PerspectiveCamera(20, 1, 1, 900);
   const sun = new THREE.DirectionalLight("#fff3dc", 2.3);
   sun.position.set(-5, 8, -4);
   scene.add(new THREE.HemisphereLight("#f4fbff", "#9fc0b4", 1.5), sun);
 
-  const uniforms = { uTime: { value: 0 }, uWaves: { value: Array.from({ length: WAVES }, () => new THREE.Vector3(0, 0, -99)) } };
+  const uniforms = { uTime: { value: 0 }, uSun: { value: 0 }, uSize: { value: 29 }, uWaves: { value: Array.from({ length: WAVES }, () => new THREE.Vector3(0, 0, -99)) } };
   const water = new THREE.Mesh(
     new THREE.PlaneGeometry(500, 500).rotateX(-Math.PI / 2),
     new THREE.ShaderMaterial({ uniforms, vertexShader: WATER_VERTEX, fragmentShader: WATER_FRAGMENT }),
   );
   scene.add(water);
 
-  const leaf = padTexture();
+  const [leaf, ribs] = padTextures();
   const blur = blurTexture();
-  const padMaterial = new THREE.MeshStandardMaterial({ map: leaf, roughness: 0.6, side: THREE.DoubleSide });
+  const padMaterial = new THREE.MeshPhysicalMaterial({ map: leaf, bumpMap: ribs, bumpScale: 2.2, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.35, side: THREE.DoubleSide });
   const pads = new THREE.InstancedMesh(padGeometry(), padMaterial, CAPACITY);
   const shadows = new THREE.InstancedMesh(
     new THREE.PlaneGeometry(2.3, 2.3).rotateX(-Math.PI / 2),
@@ -305,37 +547,23 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
   const lotusMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6, emissive: "#c77f92", emissiveIntensity: 0.32 });
   const lotuses = new THREE.InstancedMesh(lotusGeometry(), lotusMaterial, FLOWERS);
   const hearts = new THREE.InstancedMesh(new THREE.SphereGeometry(0.17, 12, 8).scale(1, 0.7, 1), new THREE.MeshStandardMaterial({ color: "#e9b63a", roughness: 0.8 }), FLOWERS);
-  const koiUniforms = { uSwim: uniforms.uTime };
-  const koiMaterial = new THREE.ShaderMaterial({
-    uniforms: koiUniforms,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    vertexShader: `
-      attribute vec3 aLook; uniform float uSwim; varying vec2 vBody; varying vec3 vLook;
-      void main() {
-        vBody = position.xz; vLook = aLook;
-        vec3 p = position; float tail = 1.0 - (p.x + 1.05) / 2.05;
-        p.z += sin(uSwim * 5.0 + aLook.x * 40.0 + tail * 3.2) * 0.2 * tail * tail;
-        gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(p, 1.0);
-      }`,
-    fragmentShader: `
-      varying vec2 vBody; varying vec3 vLook;
-      float speck(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-      float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(speck(i), speck(i + vec2(1, 0)), f.x), mix(speck(i + vec2(0, 1)), speck(i + vec2(1, 1)), f.x), f.y); }
-      void main() {
-        float patch_ = smoothstep(0.42, 0.52, cloud(vBody * vec2(2.6, 3.4) + vLook.x * 30.0));
-        vec3 color = mix(vec3(0.99, 0.95, 0.9), mix(vec3(0.95, 0.45, 0.2), vec3(0.96, 0.66, 0.28), vLook.y), patch_);
-        color *= 1.0 - 0.18 * smoothstep(0.06, 0.2, abs(vBody.y));
-        gl_FragColor = vec4(mix(color, vec3(0.76, 0.89, 0.86), 0.24), 0.86);
-      }`,
-  });
-  const koiShape = koiGeometry();
-  const school = Array.from({ length: thumbnail ? 4 : KOI }, () => ({ x: rand(-14, 14), z: rand(-9, 9), heading: rand(0, 6), turn: 0, speed: rand(1, 1.8), size: rand(1.1, 1.7), aim: new THREE.Vector2(), rest: 0 }));
-  koiShape.setAttribute("aLook", new THREE.InstancedBufferAttribute(new Float32Array(school.flatMap(() => [Math.random(), Math.random(), 0])), 3));
-  const koi = new THREE.InstancedMesh(koiShape, koiMaterial, school.length);
-  const layers = [koi, shadows, pads, lotuses, hearts];
+  const school = Array.from({ length: thumbnail ? 5 : KOI }, (_, i) => ({ x: rand(-13, 13), z: rand(-8, 8), heading: rand(0, 6), turn: 0, speed: rand(0.5, 1.4), size: rand(2.05, 2.85), look: i % 4, aim: new THREE.Vector2(), rest: 0, effort: 0, kick: rand(0, 2), beat: rand(0, 6), sweep: 0.2, wait: -1, jolt: 0, alarm: 0, escape: 0, power: 0 }));
+  const koiShape = new THREE.PlaneGeometry(2.42, 1.3, 40, 8).rotateX(-Math.PI / 2).translate(-0.18, 0, 0);
+  const bends = new THREE.InstancedBufferAttribute(new Float32Array(school.length * 3), 3);
+  koiShape.setAttribute("aLook", new THREE.InstancedBufferAttribute(new Float32Array(school.flatMap((fish) => [Math.random(), Math.random(), fish.look, 0])), 4));
+  koiShape.setAttribute("aSwim", bends);
+  const [koi, koiShade] = [0, 1].map(
+    (shadow) =>
+      new THREE.InstancedMesh(
+        koiShape,
+        new THREE.ShaderMaterial({ uniforms: { ...uniforms, uShadow: { value: shadow } }, vertexShader: FISH_VERTEX, fragmentShader: FISH_FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+        school.length,
+      ),
+  );
+  const stones = new THREE.InstancedMesh(stoneGeometry(), new THREE.ShaderMaterial({ uniforms, vertexShader: BED_VERTEX, fragmentShader: STONE_FRAGMENT }), STONES);
+  const stoneShade = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.6, 3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blur, transparent: true, opacity: 0.6, depthWrite: false }), STONES);
+  const reeds = new THREE.InstancedMesh(reedGeometry(), new THREE.ShaderMaterial({ uniforms, vertexShader: BED_VERTEX, fragmentShader: REED_FRAGMENT, side: THREE.DoubleSide }), REEDS);
+  const layers = [stoneShade, stones, koiShade, koi, shadows, reeds, pads, lotuses, hearts];
   layers.forEach((mesh, order) => {
     mesh.frustumCulled = false;
     mesh.renderOrder = order + 1;
@@ -436,14 +664,64 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
     });
     if (pads.instanceColor) pads.instanceColor.needsUpdate = true;
     dirty = false;
+    uniforms.uSize.value = size;
+    const beside = aspect > 1;
+    for (let i = 0; i < STONES; i++) {
+      const loner = i % 3 === 0;
+      const side = i % 2 ? 1 : -1;
+      const out = size / 2 + rand(3, 7);
+      const [x, z] = loner ? [rand(-area.w, area.w) * 0.8, rand(-area.h, area.h) * 0.7] : beside ? [side * out, rand(-area.h, area.h)] : [rand(-area.w, area.w), side * out];
+      const big = loner ? rand(0.5, 1) : rand(0.7, 1.9);
+      dummy.position.set(x, -0.42 * big, z);
+      dummy.rotation.set(0, rand(0, 6.3), 0);
+      dummy.scale.set(big, big, big);
+      dummy.updateMatrix();
+      stones.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(x + 0.3 * big, 0.003, z + 0.4 * big);
+      dummy.updateMatrix();
+      stoneShade.setMatrixAt(i, dummy.matrix);
+    }
+    for (let i = 0; i < REEDS; i++) {
+      const side = i % 2 ? 1 : -1;
+      const out = size / 2 + (beside ? rand(4.6, 7) : rand(6, 9));
+      const along = (((i >> 1) + 0.5) / (REEDS / 2)) * 2 - 1;
+      dummy.position.set(beside ? side * out : along * area.w, 0.02, beside ? along * area.h : side * out);
+      dummy.rotation.set(0, (beside ? (side > 0 ? Math.PI : 0) : (side * Math.PI) / 2) + rand(-1.1, 1.1), 0);
+      dummy.scale.setScalar(rand(0.7, 1.1));
+      dummy.updateMatrix();
+      reeds.setMatrixAt(i, dummy.matrix);
+    }
   };
 
   const ripple = (x: number, z: number) => {
     uniforms.uWaves.value[wave].set(x, z, time);
     wave = (wave + 1) % WAVES;
   };
+  const touching = (x: number, z: number) =>
+    school.map((fish) => {
+      const [cos, sin] = [Math.cos(fish.heading), -Math.sin(fish.heading)];
+      const [dx, dz] = [x - fish.x, z - fish.z];
+      const along = clamp(dx * cos + dz * sin, -1.2 * fish.size, fish.size);
+      return { fish, along, side: dz * cos - dx * sin, gap: Math.hypot(dx - along * cos, dz - along * sin) };
+    });
+  const startle = (x: number, z: number, reach: number) => {
+    if (still) return;
+    touching(x, z).forEach(({ fish, along, side, gap }) => {
+      if (gap > reach) return;
+      const direct = gap < 0.7;
+      const flip = side === 0 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(side);
+      const away = direct ? fish.heading + flip * (along > 0.2 * fish.size ? rand(1.3, 2) : rand(0.35, 0.8)) : Math.atan2(-(fish.z - z), fish.x - x) + rand(-0.35, 0.35);
+      const open = [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, Math.PI].find((bend) => Math.abs(fish.x + Math.cos(away + bend) * 9) < area.w && Math.abs(fish.z - Math.sin(away + bend) * 9) < area.h);
+      fish.escape = away + (open ?? 0);
+      fish.power = direct ? 1 : 1 - (gap / reach) * 0.65;
+      fish.wait = direct ? 0.02 : gap / 45 + rand(0, 0.06);
+      fish.rest = rand(3, 5);
+      fish.aim.set(fish.x + Math.cos(fish.escape) * 16, fish.z - Math.sin(fish.escape) * 16);
+    });
+  };
   const gather = (x: number, z: number) => {
     ripple(x, z);
+    startle(x, z, 13);
     gathered = true;
     since = 0;
     formedAt = -1;
@@ -485,7 +763,11 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
       const spot = caster.ray.intersectPlane(floor, new THREE.Vector3());
       tilt.held = true;
       if (!spot) return;
-      if (gathered && formedAt > 0) {
+      if (touching(spot.x, spot.z).some(({ gap }) => gap < 0.75)) {
+        ripple(spot.x, spot.z);
+        startle(spot.x, spot.z, 6);
+      } else if (gathered && formedAt > 0) {
+        startle(spot.x, spot.z, 6);
         ripple(spot.x, spot.z);
         formedAt = time;
       } else gather(spot.x, spot.z);
@@ -558,7 +840,7 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
           hearts.setMatrixAt(flower, dummy.matrix);
           flower++;
         }
-        dummy.position.set(pad.x + 0.16, 0.012, pad.z + 0.2);
+        dummy.position.set(pad.x + lerp(0.34, 0.14, rise), 0.012, pad.z + lerp(0.44, 0.18, rise));
         dummy.rotation.set(0, 0, 0);
         dummy.scale.setScalar(pad.r * pad.grow);
         dummy.updateMatrix();
@@ -570,26 +852,60 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
       school.forEach((fish, i) => {
         fish.rest -= dt;
         const wide = aspect > 1;
-        if (fish.rest < 0 || (gathered && since < 0.1)) {
-          fish.rest = rand(3, 7);
+        if (fish.rest < 0) {
+          fish.rest = rand(4, 9);
           const side = Math.random() < 0.5 ? -1 : 1;
           const outer = size / 2 + rand(4, 8);
           if (gathered) fish.aim.set(wide ? side * outer : rand(-area.w, area.w), wide ? rand(-area.h, area.h) : side * outer);
           else fish.aim.set(rand(-area.w, area.w) * 0.9, rand(-area.h, area.h) * 0.8);
         }
-        const want = Math.atan2(-(fish.aim.y - fish.z), fish.aim.x - fish.x);
+        if (fish.wait >= 0) {
+          fish.wait -= dt;
+          if (fish.wait < 0) Object.assign(fish, { jolt: 0.24, alarm: 1.1 + fish.power, beat: Math.sin(fish.escape - fish.heading) > 0 ? 1.5 : -1.5 });
+        }
+        fish.jolt = Math.max(0, fish.jolt - dt);
+        fish.alarm = Math.max(0, fish.alarm - dt);
+        const scared = fish.alarm > 0;
+
+        let pushX = 0;
+        let pushZ = 0;
+        school.forEach((other) => {
+          const [dx, dz] = [fish.x - other.x, fish.z - other.z];
+          const near = Math.hypot(dx, dz);
+          if (other === fish || near > 5 || near < 0.01) return;
+          const shove = (still ? 0 : Math.max(0, 3.4 - near) * 0.5 * dt) / near;
+          fish.x += dx * shove;
+          fish.z += dz * shove;
+          pushX += (dx / near) * (5 - near) * 1.6;
+          pushZ += (dz / near) * (5 - near) * 1.6;
+        });
+        const want = scared ? fish.escape : Math.atan2(-(fish.aim.y - fish.z + pushZ), fish.aim.x - fish.x + pushX);
         const gap = Math.atan2(Math.sin(want - fish.heading), Math.cos(want - fish.heading));
-        fish.turn = damp(fish.turn, clamp(gap, -1, 1) * (gathered ? 2.4 : 1), 2, dt);
+        const agile = fish.jolt > 0 ? 13 : scared ? 2.6 : 0.22 + fish.speed * 0.34;
+        fish.turn = damp(fish.turn, clamp(gap * (scared ? 7 : 1.2), -agile, agile), fish.jolt > 0 ? 34 : scared ? 9 : 2.2, dt);
         fish.heading += fish.turn * dt;
-        const speed = fish.speed * (gathered && since < 4 ? 4 : 1) * (still ? 0 : 1);
+
+        fish.kick -= dt;
+        if (fish.kick < 0) fish.kick = rand(1.8, 4.6);
+        const stroke = scared ? smooth(0, 0.8, fish.alarm) : smooth(0, 0.35, fish.kick) * (1 - smooth(0.7, 1.35, fish.kick));
+        fish.effort = damp(fish.effort, stroke, scared ? 20 : 4, dt);
+        const dash = fish.jolt > 0 && fish.jolt < 0.17 ? 185 * fish.power : 0;
+        fish.speed += (dash + fish.effort * (scared ? 19 : 2.6) + 0.22 - fish.speed * (scared ? 2.3 : 0.75)) * dt;
+        fish.beat += Math.min(27, 1.6 + fish.effort * 4.2 + fish.speed * (scared ? 1.7 : 0.7)) * dt;
+        fish.sweep = damp(fish.sweep, scared ? 0.7 + 1.05 * fish.effort : 0.16 + fish.effort * 0.72, scared ? 16 : 4, dt);
+        const curl = fish.jolt > 0 ? clamp(fish.turn * 0.24, -1.7, 1.7) : clamp(fish.turn * 0.7, -0.9, 0.9);
+        bends.setXYZ(i, damp(bends.getX(i), curl, fish.jolt > 0 ? 30 : 6, dt), fish.beat % (Math.PI * 200), fish.sweep);
+        const speed = still ? 0 : fish.speed;
         fish.x += Math.cos(fish.heading) * speed * dt;
         fish.z -= Math.sin(fish.heading) * speed * dt;
-        dummy.position.set(fish.x, 0.006, fish.z);
+        dummy.position.set(fish.x, 0.008, fish.z);
         dummy.rotation.set(0, fish.heading, 0);
         dummy.scale.setScalar(fish.size);
         dummy.updateMatrix();
         koi.setMatrixAt(i, dummy.matrix);
+        koiShade.setMatrixAt(i, dummy.matrix);
       });
+      bends.needsUpdate = true;
       layers.forEach((mesh) => (mesh.instanceMatrix.needsUpdate = true));
 
       const climbing = gathered && since > 0.9;
@@ -599,6 +915,10 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
         tilt.pitch = damp(tilt.pitch, 0, 3, dt);
       }
       const k = smoother(rise);
+      uniforms.uSun.value = k;
+      padMaterial.color.setScalar(lerp(1.55, 0.95, k));
+      (shadows.material as THREE.MeshBasicMaterial).opacity = lerp(0.5, 0.16, k);
+      (stoneShade.material as THREE.MeshBasicMaterial).opacity = lerp(0.6, 0.12, k);
       const { full, nudge } = framing(size, view);
       target.set(0, 0, nudge * k);
       aim(camera, target, lerp(0.72, Math.PI / 2, k) - tilt.pitch * k, lerp(0.22, 0, k) + tilt.yaw + (still ? 0 : (1 - k) * Math.sin(time * 0.1) * 0.05), full * lerp(thumbnail ? 0.45 : 0.6, 1, k), lerp(28, 14, k), aspect);
@@ -615,6 +935,7 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
       });
       layers.forEach((mesh) => mesh.dispose());
       leaf.dispose();
+      ribs.dispose();
       blur.dispose();
     },
   };
@@ -786,7 +1107,7 @@ export function LilyPondQr({ thumbnail = false }: { thumbnail?: boolean }) {
         position: "relative",
         width: "100%",
         overflow: "hidden",
-        background: "#dceae6",
+        background: "#2c4f3f",
         ...(thumbnail
           ? { maxWidth: "28rem", marginInline: "auto", aspectRatio: "16 / 9", pointerEvents: "none", borderRadius: 12 }
           : { minHeight: "34rem" }),
@@ -795,7 +1116,7 @@ export function LilyPondQr({ thumbnail = false }: { thumbnail?: boolean }) {
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label={on ? "Lily pads drifting into a QR code on pale water" : "Lily pads and koi drifting on a pale pond"}
+        aria-label={on ? "Lily pads drifting into a QR code on pale water" : "Lily pads and koi in a deep green pond"}
         className={thumbnail ? "" : "cursor-pointer"}
         style={{ position: "absolute", inset: 0, width: "100%", height: "100%", touchAction: "none" }}
       />
@@ -812,7 +1133,7 @@ export function LilyPondQr({ thumbnail = false }: { thumbnail?: boolean }) {
                     <span className="hidden pointer-coarse:inline">Scan it with another phone</span>
                   </>
                 ) : (
-                  "Touch the water"
+                  "Touch the water, or a koi"
                 )}
               </p>
             )}
