@@ -94,6 +94,11 @@ import { HoldToShatter } from "@/components/mdx/hold-to-shatter";
 import { GoldenBall } from "@/components/mdx/golden-ball";
 import { WandDuel } from "@/components/mdx/wand-duel";
 import { UmbrellaQr } from "@/components/mdx/umbrella-qr";
+import { SundialQr } from "@/components/mdx/sundial-qr";
+import { LilyPondQr } from "@/components/mdx/lily-pond-qr";
+import { StadiumQr } from "@/components/mdx/stadium-qr";
+import { TinyFarmQr } from "@/components/mdx/tiny-farm-qr";
+import { ShatteredQr } from "@/components/mdx/shattered-qr";
 import { ConfettiChaos } from "@/components/mdx/confetti-chaos";
 import { TypeTunnelDemo, TypeTunnelThumbnail } from "@/components/mdx/type-tunnel";
 import { WordSwapClawDemo } from "@/components/mdx/word-swap-claw";
@@ -216,6 +221,11 @@ export const mdxComponents = {
   GoldenBall,
   WandDuel,
   UmbrellaQr,
+  SundialQr,
+  LilyPondQr,
+  ShatteredQr,
+  TinyFarmQr,
+  StadiumQr,
   ConfettiChaos,
   TypeTunnelDemo,
   WordSwapClawDemo,
@@ -252,6 +262,11 @@ export const previewCrafts: Record<string, React.ComponentType> = {
   "golden-ball": () => createElement(GoldenBall, { thumbnail: true }),
   "wand-duel": () => createElement(WandDuel, { thumbnail: true }),
   "umbrella-qr": () => createElement(UmbrellaQr, { thumbnail: true }),
+  "sundial-qr": () => createElement(SundialQr, { thumbnail: true }),
+  "lily-pond-qr": () => createElement(LilyPondQr, { thumbnail: true }),
+  "stadium-qr": () => createElement(StadiumQr, { thumbnail: true }),
+  "tiny-farm-qr": () => createElement(TinyFarmQr, { thumbnail: true }),
+  "shattered-qr": () => createElement(ShatteredQr, { thumbnail: true }),
   "confetti-chaos": () => createElement(ConfettiChaos, { thumbnail: true }),
   "type-tunnel": TypeTunnelThumbnail,
   "word-swap-claw": WordSwapClawThumbnail,
