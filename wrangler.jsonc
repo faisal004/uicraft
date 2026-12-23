@@ -3,6 +3,9 @@
   "name": "uicraft",
   "main": "cloudflare/worker.js",
   "compatibility_date": "2026-12-01",
+  // The proxied www DNS record must stay in Cloudflare for this route to run.
+  "routes": [{ "pattern": "www.uicraft.in/*", "zone_name": "uicraft.in" }],
+  "workers_dev": true,
   "assets": {
     "directory": "./out",
     "binding": "ASSETS",
