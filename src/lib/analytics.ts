@@ -7,10 +7,12 @@ type Properties = Record<string, string | number | boolean | null | undefined>;
 
 let client: Promise<PostHog> | null = null;
 
-// Loaded on demand so analytics never holds up the page. Development stays silent,
-// which also keeps the OG capture script out of the numbers.
+const isLocal = () => /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(window.location.hostname);
+
+// Loaded on demand so analytics never holds up the page. Development and localhost stay
+// silent, which also keeps the OG capture script out of the numbers.
 function load() {
-  if (!key || typeof window === "undefined" || process.env.NODE_ENV !== "production") return null;
+  if (!key || typeof window === "undefined" || process.env.NODE_ENV !== "production" || isLocal()) return null;
   client ??= import("posthog-js").then(({ default: posthog }) => {
     posthog.init(key, { api_host: host, defaults: "2026-08-30" });
     return posthog;

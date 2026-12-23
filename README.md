@@ -16,7 +16,7 @@ Open <http://localhost:3000>. The craft studies are at `/craft`, grouped by conc
 
 Set `NEXT_PUBLIC_SITE_URL` to the site's production URL when deploying. It is used for canonical URLs, the sitemap, and social metadata. The Google and Bing verification values in `.env.example` are optional.
 
-Set `NEXT_PUBLIC_POSTHOG_KEY` to send usage events to PostHog. Without it, and in development, nothing is sent. Events live in `src/lib/analytics.ts`; mark a page region with `data-track-area` to label the clicks inside it.
+Set `NEXT_PUBLIC_POSTHOG_KEY` to send usage events to PostHog. Without it, and in development or on localhost, nothing is sent. Events live in `src/lib/analytics.ts`; mark a page region with `data-track-area` to label the clicks inside it.
 
 ## Deploy to Cloudflare
 
