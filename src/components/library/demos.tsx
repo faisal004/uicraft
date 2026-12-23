@@ -1445,13 +1445,6 @@ async function checkCoupon(code: string) {
   if (code !== "WELCOME20") throw new Error("That code isn't valid. Try WELCOME20.");
 }
 
-const couponColors = {
-  Butter: { paper: "#f6e5b5", accent: "#f3bd63" },
-  Mint: { paper: "#dcebe3", accent: "#f2a07e" },
-  Rose: { paper: "#f4dbe2", accent: "#c4a8ee" },
-};
-const couponColorNames = ["Butter", "Mint", "Rose"] as const;
-
 const checkoutItems = [{ name: "Sky Runner", detail: "Light blue, size 42", price: 84, image: sneaker.src }];
 const checkoutDetails = {
   email: "maya@example.com",
@@ -1501,63 +1494,60 @@ function CheckoutFormDemo() {
 
 function CouponTicketDemo() {
   const [run, setRun] = useState(0);
-  const [color, setColor] = useState<(typeof couponColorNames)[number]>("Butter");
-  const [duration, setDuration] = useState(700);
-  const [sound, setSound] = useState(true);
+  const [color, setColor] = useState<(typeof ticketColorNames)[number]>("Yellow");
+  const [refuse, setRefuse] = useState(false);
 
   return (
     <Demo
-      className="min-h-112"
-      action={<TweakAction onClick={() => setRun((value) => value + 1)}>New ticket</TweakAction>}
+      className="p-4 sm:p-10"
+      action={<TweakAction onClick={() => setRun((value) => value + 1)}>Reset</TweakAction>}
       tweaks={
         <>
-          <TweakChoice label="Color" value={color} options={couponColorNames} onChange={setColor} />
-          <TweakRange label="Tear time" value={duration} min={300} max={2400} step={100} unit="ms" onChange={setDuration} />
-          <TweakSwitch label="Sound" checked={sound} onChange={setSound} />
+          <TweakChoice label="Ticket" value={color} options={ticketColorNames} onChange={setColor} />
+          <TweakSwitch label="Refuse the code" checked={refuse} onChange={setRefuse} />
         </>
       }
     >
       <CouponTicket
         key={run}
         title="20% off"
-        description="Your next order"
-        issuer="Corner Shop"
-        terms="Ends 31 Jan"
-        hint="Try WELCOME20"
-        duration={duration}
-        sound={sound}
-        onClaim={checkCoupon}
-        {...couponColors[color]}
+        description="Your next order, until 31 January"
+        defaultCode="WELCOME20"
+        ticket={ticketColors[color]}
+        onClaim={async (code) => {
+          if (refuse) {
+            await new Promise((resolve) => setTimeout(resolve, 600));
+            throw new Error("This code has expired.");
+          }
+          await checkCoupon(code);
+        }}
       />
     </Demo>
   );
 }
 
-export function CouponCheckoutExample() {
-  const [discount, setDiscount] = useState(0);
-  const money = (value: number) => `$${value.toFixed(2)}`;
+const offers = [
+  { title: "Free shipping", description: "On any order", code: "SHIPFREE", ticket: ticketColors.Mint },
+  { title: "$10 off", description: "When you spend $50", code: "TENOFF", ticket: ticketColors.Pink },
+];
 
+export function CouponOffersExample() {
   return (
     <Example>
-      <div className="grid w-full max-w-2xl items-center gap-8 sm:grid-cols-2">
-        <dl className="grid grid-cols-2 gap-y-3 text-sm [&_dd]:text-right [&_dd]:tabular-nums">
-          <dt>Sky Runner</dt>
-          <dd>{money(84)}</dd>
-          <dt className="text-muted-foreground">Discount</dt>
-          <dd className="text-muted-foreground">{discount ? `-${money(84 * discount)}` : money(0)}</dd>
-          <dt className="border-t border-border pt-3 font-semibold">Total</dt>
-          <dd className="border-t border-border pt-3 font-semibold">{money(84 * (1 - discount))}</dd>
-        </dl>
-        <CouponTicket
-          title="20% off"
-          description="Your first pair"
-          paper="#dcebe3"
-          accent="#f2a07e"
-          onClaim={async (code) => {
-            await checkCoupon(code);
-            setDiscount(0.2);
-          }}
-        />
+      <div className="grid w-full max-w-lg gap-5">
+        {offers.map((offer) => (
+          <CouponTicket
+            key={offer.code}
+            title={offer.title}
+            description={offer.description}
+            defaultCode={offer.code}
+            ticket={offer.ticket}
+            onClaim={async (code) => {
+              await new Promise((resolve) => setTimeout(resolve, 600));
+              if (code !== offer.code) throw new Error(`That code isn't valid. Try ${offer.code}.`);
+            }}
+          />
+        ))}
       </div>
     </Example>
   );
@@ -1658,13 +1648,11 @@ export function ComponentThumbnail({ slug }: { slug: string }) {
   }
   if (slug === "coupon-ticket") {
     return (
-      <div inert className="w-96 [zoom:0.6]">
+      <div inert className="w-[30rem] shrink-0 [zoom:0.65]">
         <CouponTicket
           title="20% off"
-          description="Your next order"
-          issuer="Corner Shop"
-          terms="Ends 31 Jan"
-          defaultClaimed="WELCOME20"
+          description="Your next order, until 31 January"
+          defaultCode="WELCOME20"
           onClaim={() => undefined}
         />
       </div>

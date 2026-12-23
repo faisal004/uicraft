@@ -1,6 +1,6 @@
 ---
 title: Coupon Ticket
-description: A discount code field on a paper ticket. Claim a valid code and the stub tears off, flips over, and lands as your receipt.
+description: An offer shaped like a ticket. Claim it and the end tears off, tumbles up the page, and leaves a check behind.
 category: cards
 order: 3
 updatedAt: 2026-12-23
@@ -8,22 +8,17 @@ publishedAt: 2026-12-23
 lab: tear-off-ticket
 dependencies: ["lucide-react"]
 props:
-  - { name: onClaim, type: "(code: string) => Promise<unknown> | void", description: "Called with the code, trimmed and in capitals. Resolve to tear the ticket. Throw an Error to refuse the code and show its message." }
   - { name: title, type: string, description: "The offer, in large type. Keep it short, such as 20% off." }
-  - { name: description, type: string, description: "One line under the offer." }
-  - { name: issuer, type: string, description: "Your shop name, at the top left." }
-  - { name: terms, type: string, description: "Small print at the top right, such as an end date." }
-  - { name: label, type: string, default: "\"Discount code\"", description: "Label above the field." }
+  - { name: onClaim, type: "(code: string) => Promise<unknown> | void", description: "Called with the code in capitals. Resolve to tear the ticket. Throw an Error to refuse the code and show its message." }
+  - { name: description, type: string, description: "One line under the offer, such as when it ends." }
+  - { name: defaultCode, type: string, description: "A code to fill in, so claiming takes one click." }
+  - { name: defaultClaimed, type: boolean, default: "false", description: "Start already torn, with no animation. Pass defaultCode with it." }
+  - { name: label, type: string, default: "\"Discount code\"", description: "Placeholder and screen reader label for the field." }
   - { name: hint, type: string, description: "Help text under the field. Errors take its place." }
-  - { name: claimLabel, type: string, default: "\"Claim\"", description: "Button text." }
-  - { name: pendingLabel, type: string, default: "\"Checking\"", description: "Button text while onClaim is running." }
-  - { name: claimedLabel, type: string, default: "\"Claimed\"", description: "Text on the stamp." }
-  - { name: claimedMessage, type: ReactNode, default: "\"Discount applied to your order.\"", description: "Shown on the back of the stub, under the code." }
-  - { name: defaultClaimed, type: string, description: "A code that was already claimed. The ticket starts torn, with no animation." }
-  - { name: paper, type: string, default: "\"#f6e5b5\"", description: "Color of the ticket, as any CSS color." }
-  - { name: accent, type: string, default: "\"#f3bd63\"", description: "Color of the stub." }
-  - { name: duration, type: number, default: "700", description: "Time for the tear to cross the ticket, in milliseconds." }
-  - { name: sound, type: boolean, default: "false", description: "Play a paper crackle and a stamp." }
+  - { name: claimLabel, type: string, default: "\"Claim\"", description: "Text on the end that tears off. Keep it to one short word." }
+  - { name: claimedLabel, type: string, default: "\"You're in\"", description: "Text left where the end was." }
+  - { name: claimedMessage, type: string, default: "\"Discount applied.\"", description: "Line under the field after a claim." }
+  - { name: ticket, type: string, default: "\"#ffd23f\"", description: "Color of the ticket. Use a light one, since its text is dark." }
   - { name: className, type: string, description: "Classes for the ticket, such as its width." }
 ---
 
@@ -32,12 +27,12 @@ props:
 ```tsx
 import { CouponTicket } from "@/components/coupon-ticket"
 
-export function Discount() {
+export function Offer() {
   return (
     <CouponTicket
       title="20% off"
-      description="Your next order"
-      issuer="Corner Shop"
+      description="Your next order, until 31 January"
+      defaultCode="WELCOME20"
       onClaim={async (code) => {
         const result = await applyDiscount(code)
         if (result.error) throw new Error(result.error)
@@ -49,41 +44,25 @@ export function Discount() {
 
 `applyDiscount` stands for your own request. Check the code on your server, because anything checked only in the browser can be read or skipped.
 
-## In a checkout
+## Several offers
 
-Update the total in `onClaim`, once the code is accepted. Try `WELCOME20`.
+Give each offer its own color. Every ticket is claimed on its own.
 
-<CouponCheckoutExample />
-
-```tsx
-<CouponTicket
-  title="20% off"
-  onClaim={async (code) => {
-    const { percent } = await applyDiscount(code)
-    setDiscount(percent)
-  }}
-/>
-```
-
-## Already claimed
-
-Pass the saved code as `defaultClaimed` when someone comes back, so they see the torn ticket instead of an empty field. To start again, change the component's `key`.
+<CouponOffersExample />
 
 ```tsx
-<CouponTicket title="20% off" defaultClaimed={order.discountCode} onClaim={claim} />
+<CouponTicket title="Free shipping" ticket="#7fe3b5" defaultCode="SHIPFREE" onClaim={claim} />
+<CouponTicket title="$10 off" ticket="#ffb3cf" defaultCode="TENOFF" onClaim={claim} />
 ```
 
-## Make it yours
+## When to use it
 
-Set `paper` and `accent`. Use light colors, since the text is always dark.
-
-```tsx
-<CouponTicket title="Free shipping" paper="#dcebe3" accent="#f2a07e" onClaim={claim} />
-```
+Use it for an offer that stands alone, such as on a landing page, in an account, or after an order. Inside a checkout, use [Checkout Form](/components/checkout-form), which has a tiny version in the discount field.
 
 ## How it behaves
 
-- While a code is being checked, the first few holes give way. If it is refused, the tear closes, the ticket shakes, and the error appears with the code still filled in.
-- Codes are sent in capitals. If yours are case-sensitive, change `toUpperCase` in the component and remove the `uppercase` class.
-- After a claim, focus moves to the receipt so screen readers read the code and message.
-- With reduced motion on, the ticket goes straight to its torn, stamped state.
+- The whole end of the ticket is the button. It lifts when you point at it and tugs at its holes while the code is checked.
+- If the code is refused, the ticket shakes and the error appears with the code still filled in.
+- The torn end is drawn on top of the page, so it flies off the top of the screen even if the ticket sits in a box that hides overflow.
+- After a claim, focus moves to the text left behind, so screen readers read it.
+- With reduced motion on, the end disappears without flying.
