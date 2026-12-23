@@ -164,7 +164,6 @@ function Surface({
       shadow.style.opacity = moving ? "0" : "1";
       if (strips) {
         panel.style.opacity = moving ? "0" : "1";
-        holder.style.opacity = String(1 - smooth(0.88, 1, value));
         strips(value);
       } else {
         panel.style.opacity = String(1 - value);
@@ -284,6 +283,25 @@ function smooth(from: number, to: number, value: number) {
   return amount * amount * (3 - 2 * amount);
 }
 
+function cornerOf(element: HTMLElement, { width, height }: DOMRect) {
+  const radius = getComputedStyle(element).borderTopLeftRadius;
+  const size = parseFloat(radius) || 0;
+  const limit = Math.min(width, height) / 2;
+  return Math.min(radius.endsWith("%") ? (size / 100) * Math.min(width, height) : size, limit);
+}
+
+function cutOut(left: number, top: number, width: number, height: number, corner: number, scale: number) {
+  if (scale <= 0) return "none";
+  const w = width * scale;
+  const h = height * scale;
+  const r = corner * scale;
+  const x = left + (width - w) / 2;
+  const y = top + (height - h) / 2;
+  const arc = (dx: number, dy: number) => `a${r} ${r} 0 0 1 ${dx} ${dy}`;
+  const hole = `M${x + r} ${y}h${w - r * 2}${arc(r, r)}v${h - r * 2}${arc(-r, r)}h${r * 2 - w}${arc(-r, -r)}v${r * 2 - h}${arc(r, -r)}z`;
+  return `path(evenodd, "M-20000 -20000H40000V40000H-20000z${hole}")`;
+}
+
 function copyPanel(panel: HTMLElement, width: number, height: number) {
   const copy = panel.cloneNode(true) as HTMLElement;
   const before = [panel, ...panel.querySelectorAll<HTMLElement>("*")];
@@ -387,14 +405,28 @@ function cutStrips(panel: HTMLElement, holder: HTMLElement, source: HTMLElement)
 
   return (value: number) => {
     const from = panel.getBoundingClientRect();
+    const root = holder.getBoundingClientRect();
     if (source.isConnected) target = source.getBoundingClientRect();
 
-    const start = sideways ? from.left : from.top;
-    const side = sideways ? from.top : from.left;
-    const goalStart = sideways ? target.left : target.top;
+    const start = sideways ? from.left - root.left : from.top - root.top;
+    const side = sideways ? from.top - root.top : from.left - root.left;
+    const goalStart = sideways ? target.left - root.left : target.top - root.top;
     const goalLength = Math.max(sideways ? target.width : target.height, 1);
-    const goalSide = sideways ? target.top : target.left;
-    const goalAcross = Math.max(sideways ? target.height : target.width, 1);
+    const opening = sideways ? target.height : target.width;
+    const lip = Math.min(cornerOf(source, target), opening * 0.22);
+    const goalSide = (sideways ? target.top - root.top : target.left - root.left) + lip;
+    const goalAcross = Math.max(opening - lip * 2, 1);
+
+    const covered =
+      from.left < target.right && from.right > target.left && from.top < target.bottom && from.bottom > target.top;
+    holder.style.clipPath = cutOut(
+      target.left - root.left,
+      target.top - root.top,
+      target.width,
+      target.height,
+      cornerOf(source, target),
+      covered ? smooth(0, 0.35, value) : 1,
+    );
 
     const center = goalStart + goalLength / 2;
     const mouth = clamp(center, start, start + length);
@@ -409,7 +441,7 @@ function cutStrips(panel: HTMLElement, holder: HTMLElement, source: HTMLElement)
       const far = before ? start : start + length;
       const near = before ? goalStart : goalStart + goalLength;
       const delay = (Math.abs(row - mouth) / reach) * 0.6;
-      const position = mix(row, goalStart + part * goalLength, smooth(0, 1, slide * 1.6 - delay));
+      const position = mix(row, goalStart + (0.2 + part * 0.6) * goalLength, smooth(0, 1, slide * 1.6 - delay));
       const reached = before
         ? smooth(far, Math.max(near, far), position)
         : smooth(-far, Math.max(-near, -far), -position);

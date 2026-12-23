@@ -141,6 +141,13 @@ export function CartButton({
   );
 }
 
+function cornerOf(element: HTMLElement, { width, height }: DOMRect) {
+  const radius = getComputedStyle(element).borderTopLeftRadius;
+  const size = parseFloat(radius) || 0;
+  const shortest = Math.min(width, height);
+  return Math.min(radius.endsWith("%") ? (size / 100) * shortest : size, shortest / 2);
+}
+
 function fly(picture: HTMLImageElement, target: HTMLElement, duration: number, onDone: () => void) {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
@@ -174,7 +181,11 @@ function fly(picture: HTMLImageElement, target: HTMLElement, duration: number, o
 
     const size = Math.min(to.width, to.height) * 0.5;
     const { ctx, ratio } = fitCanvas(canvas, canvas.clientWidth, canvas.clientHeight);
-    ctx.globalAlpha = 1 - smooth(0.88, 1, progress);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, canvas.width, canvas.height);
+    ctx.roundRect(to.x * ratio, to.y * ratio, to.width * ratio, to.height * ratio, cornerOf(target, to) * ratio);
+    ctx.clip("evenodd");
     drawBend(
       ctx,
       picture,
@@ -184,6 +195,7 @@ function fly(picture: HTMLImageElement, target: HTMLElement, duration: number, o
       mix(radius, 4, smooth(0, 1, progress)),
       ratio,
     );
+    ctx.restore();
     raf = requestAnimationFrame(tick);
   }
 
