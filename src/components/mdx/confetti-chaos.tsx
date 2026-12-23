@@ -179,6 +179,7 @@ export function ConfettiChaos({ thumbnail = false }: { thumbnail?: boolean }) {
     let holding = false;
     let charge = 0;
     let owed = 0;
+    let swirl = 0;
     let sweep = -1;
     let shake = 0;
     let dirty = true;
@@ -276,7 +277,7 @@ export function ConfettiChaos({ thumbnail = false }: { thumbnail?: boolean }) {
       piece.color = Math.floor(rand(0, PALETTE.length));
       piece.seed = Math.random();
       piece.sink = rand(-2, 12);
-      piece.deposit = piece.kind === 2 ? 45 : piece.length * piece.width * 0.24;
+      piece.deposit = piece.kind === 2 ? 32 : piece.length * piece.width * 0.16;
       piece.x = x + rand(-8, 8);
       piece.y = y + rand(-8, 8);
       piece.z = rand(-60, 60);
@@ -355,6 +356,7 @@ export function ConfettiChaos({ thumbnail = false }: { thumbnail?: boolean }) {
 
       if (holding) {
         charge = Math.min(1, charge + dt / CHARGE_TIME);
+        swirl += dt * (2 + charge * 5);
         if (charge > 0.08 && charge < 1) {
           owed += dt * 420;
           for (; owed >= 1; owed--) {
@@ -383,7 +385,7 @@ export function ConfettiChaos({ thumbnail = false }: { thumbnail?: boolean }) {
         const dx = piece.x - pointer.x;
         const dy = piece.y - pointer.y;
         const distance = pull || fanning ? Math.hypot(dx, dy) || 1 : 1e9;
-        const swept = piece.x < front && piece.x > front - 700;
+        const swept = piece.x < front;
 
         if (piece.state === REST) {
           const surface = floor - pileAt(piece.x);
@@ -403,7 +405,7 @@ export function ConfettiChaos({ thumbnail = false }: { thumbnail?: boolean }) {
             } else {
               piece.vy = 0;
             }
-            const shade = 1 - clamp((piece.y - surface - 4) / 46, 0, 1) * 0.42;
+            const shade = 1 - clamp((piece.y - surface - 4) / 60, 0, 1) * 0.28;
             if (Math.abs(piece.restTilt - piece.tilt) + Math.abs(shade - piece.shade) > 0.01) moving = true;
             piece.tilt += (piece.restTilt - piece.tilt) * ease;
             piece.turn += (piece.restTurn - piece.turn) * ease;
@@ -416,15 +418,18 @@ export function ConfettiChaos({ thumbnail = false }: { thumbnail?: boolean }) {
         piece.shade += (1 - piece.shade) * Math.min(1, dt * 8);
 
         if (distance < pull) {
-          const orbit = 16 + Math.sqrt(piece.seed) * (24 + charge * 62);
-          const spin = (piece.seed > 0.5 ? 1 : 0.7) * (260 + charge * 420);
-          const grip = Math.min(1, dt * 10);
-          const inward = clamp((orbit - distance) * 7, -900, 500);
-          const nx = dx / distance;
-          const ny = dy / distance;
-          piece.vx += (nx * inward - ny * spin + pointer.vx * 0.4 - piece.vx) * grip;
-          piece.vy += (ny * inward + nx * spin + pointer.vy * 0.4 - piece.vy) * grip;
-          piece.vz += (Math.sin(piece.seed * 40 + charge * 9) * orbit * 3 - piece.z * 3 - piece.vz) * grip;
+          const orbit = Math.cbrt((piece.seed * 97) % 1) * (18 + charge * 92) * Math.min(1, unit * 1.1);
+          const longitude = piece.seed * 6283 + swirl;
+          const rise = ((piece.seed * 911) % 1) * 2 - 1;
+          const ring = Math.sqrt(1 - rise * rise) * orbit;
+          const grip = Math.min(1, dt * 12);
+          const far = clamp((distance - orbit) / 120, 0, 1);
+          const toX = pointer.x + Math.cos(longitude) * ring + rise * orbit * 0.3;
+          const toY = pointer.y + rise * orbit * 0.95 - Math.cos(longitude) * ring * 0.3;
+          const toZ = Math.sin(longitude) * ring;
+          piece.vx += (clamp((toX - piece.x) * 9, -1100, 1100) - (dy / distance) * far * 520 - piece.vx) * grip;
+          piece.vy += (clamp((toY - piece.y) * 9, -1100, 1100) + (dx / distance) * far * 520 - piece.vy) * grip;
+          piece.vz += ((toZ - piece.z) * 9 - piece.vz) * grip;
         } else {
           let airX = 0;
           let airY = 0;
@@ -695,7 +700,11 @@ export function ConfettiChaos({ thumbnail = false }: { thumbnail?: boolean }) {
           }}
         >
           <span className="text-sm font-medium tabular-nums">
-            {touched ? `${count.toLocaleString("en-US")} pieces to clean up` : "Click to pop. Hold to gather, then let go."}
+            {!touched
+              ? "Click to pop. Hold to gather, then let go."
+              : count > 0
+                ? `${count.toLocaleString("en-US")} ${count === 1 ? "piece" : "pieces"} to clean up`
+                : "All clean. Go on, make a mess."}
           </span>
           {touched && count > 0 && (
             <button
