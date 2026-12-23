@@ -39,8 +39,8 @@ function shuffle<T>(items: T[]) {
 export function ParticleText({
   words,
   interval = 2600,
-  gap = 2,
-  size = 1.6,
+  gap = 1.25,
+  size = 1.2,
   scatter = 90,
   repel = 44,
   className,

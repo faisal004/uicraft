@@ -9,8 +9,8 @@ lab: text-to-particles
 props:
   - { name: words, type: "string[]", description: "The words to show. One word stays put; two or more take turns." }
   - { name: interval, type: number, default: "2600", description: "Milliseconds each word stays before the next. Use 0 to stop the rotation." }
-  - { name: gap, type: number, default: "2", description: "Pixels between dots. Smaller is denser and easier to read." }
-  - { name: size, type: number, default: "1.6", description: "Width of each dot in pixels." }
+  - { name: gap, type: number, default: "1.25", description: "Pixels between dots, 1 or more. Smaller is denser and easier to read." }
+  - { name: size, type: number, default: "1.2", description: "Width of each dot in pixels." }
   - { name: scatter, type: number, default: "90", description: "How far from the word the dots start, and how much room they get outside the text." }
   - { name: repel, type: number, default: "44", description: "Radius around the cursor that pushes dots away. Use 0 to turn it off." }
   - { name: className, type: string, description: "Sets the font, size, weight, and color, like any text." }
@@ -35,7 +35,7 @@ There is no font or color prop. The component reads both from CSS, so the dots m
 
 ## Inside a headline
 
-It is an inline element, so it can sit in the middle of a sentence. Lower `gap` and `size` for smaller type, and lower `scatter` so the dots stay near the line.
+It is an inline element, so it can sit in the middle of a sentence. Lower `scatter` so the dots stay near the line.
 
 Left-align a line like this one. In a centered line, each new word has a different width, so the words before it jump sideways.
 
@@ -46,8 +46,6 @@ Left-align a line like this one. In a centered line, each new word has a differe
   Make it{" "}
   <ParticleText
     words={["fast", "playful", "yours"]}
-    gap={1.5}
-    size={1.3}
     scatter={50}
     className="text-blue-600"
   />

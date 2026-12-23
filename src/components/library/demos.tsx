@@ -450,8 +450,8 @@ export function ClawWordmarkExample() {
 }
 
 function ParticleTextDemo() {
-  const [gap, setGap] = useState(2);
-  const [size, setSize] = useState(1.6);
+  const [gap, setGap] = useState(1.25);
+  const [size, setSize] = useState(1.2);
   const [repel, setRepel] = useState(44);
 
   return (
@@ -459,7 +459,7 @@ function ParticleTextDemo() {
       className="overflow-hidden"
       tweaks={
         <>
-          <TweakRange label="Gap" value={gap} min={1} max={5} step={0.5} unit="px" decimals={1} onChange={setGap} />
+          <TweakRange label="Gap" value={gap} min={1} max={5} step={0.25} unit="px" decimals={2} onChange={setGap} />
           <TweakRange label="Dot size" value={size} min={0.8} max={4} step={0.2} unit="px" decimals={1} onChange={setSize} />
           <TweakRange label="Repel" value={repel} min={0} max={90} step={2} unit="px" onChange={setRepel} />
         </>
@@ -483,8 +483,6 @@ export function ParticleHeadlineExample() {
         Make it{" "}
         <ParticleText
           words={["fast", "playful", "yours"]}
-          gap={1.5}
-          size={1.3}
           scatter={50}
           className="text-(--craft-accent)"
         />
