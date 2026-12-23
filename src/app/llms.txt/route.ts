@@ -2,6 +2,8 @@ import { getCraftsByConcept } from "@/lib/content";
 import { getComponents } from "@/lib/library";
 import { author, siteConfig, siteUrl } from "@/lib/site";
 
+export const dynamic = "force-static";
+
 export function GET() {
   const groups = getCraftsByConcept();
 

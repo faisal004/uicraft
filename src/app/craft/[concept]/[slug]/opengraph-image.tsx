@@ -1,8 +1,14 @@
 import fs from "node:fs";
 
 import { getConcept } from "@/lib/concepts";
-import { getContentBySlug } from "@/lib/content";
+import { getContentBySlug, getCraftContent } from "@/lib/content";
 import { createSocialImage, socialImageSize } from "@/lib/social-image";
+
+export const dynamic = "force-static";
+
+export function generateStaticParams() {
+  return getCraftContent().map(({ concept, slug }) => ({ concept: concept!, slug }));
+}
 
 export const alt = "UICraft interaction study";
 export const size = socialImageSize;

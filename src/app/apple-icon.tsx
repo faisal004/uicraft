@@ -2,6 +2,8 @@ import { ImageResponse } from "next/og";
 
 import { getMascotImage } from "@/lib/mascot-image";
 
+export const dynamic = "force-static";
+
 export const size = {
   width: 180,
   height: 180,

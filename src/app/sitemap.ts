@@ -4,6 +4,8 @@ import { getCraftContent, getCraftsByConcept } from "@/lib/content";
 import { getComponents } from "@/lib/library";
 import { siteUrl } from "@/lib/site";
 
+export const dynamic = "force-static";
+
 export default function sitemap(): MetadataRoute.Sitemap {
   const crafts = getCraftContent();
   const publishedDates = crafts

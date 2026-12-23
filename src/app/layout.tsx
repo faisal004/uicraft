@@ -113,7 +113,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full">
         <TooltipProvider>{children}</TooltipProvider>
-        <Analytics />
+        {/* Its script only exists on Vercel. Cloudflare adds its own from the dashboard. */}
+        {process.env.VERCEL ? <Analytics /> : null}
       </body>
     </html>
   );

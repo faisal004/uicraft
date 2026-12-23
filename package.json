@@ -5,6 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:cloudflare": "node scripts/cloudflare-export.mjs",
+    "preview:cloudflare": "npx --yes wrangler@4 dev",
+    "deploy:cloudflare": "npm run build:cloudflare && npx --yes wrangler@4 deploy",
     "start": "next start",
     "lint": "eslint",
     "og": "node scripts/capture-og.mjs",
