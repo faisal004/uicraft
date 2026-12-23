@@ -2,16 +2,24 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, Check, Plus, Rocket, Trash2 } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Check, ImageIcon, ListTodo, NotebookPen, Play, Plus, Rocket, Trash2 } from "lucide-react";
 
+import { AddToCart, CartButton } from "@/components/library/add-to-cart";
+import { AvatarGroup } from "@/components/library/avatar-group";
 import { BlobCarousel } from "@/components/library/blob-carousel";
 import { BlobMorphCarousel } from "@/components/library/blob-morph-carousel";
 import { CardForm } from "@/components/library/card-form";
 import { ClawFooter } from "@/components/library/claw-footer";
 import { FlagSelect } from "@/components/library/flag-select";
 import { FoldGallery } from "@/components/library/fold-gallery";
+import { GenieDialog } from "@/components/library/genie-dialog";
+import { GenieDock } from "@/components/library/genie-dock";
+import { GenieGallery } from "@/components/library/genie-gallery";
+import { GeniePlayer } from "@/components/library/genie-player";
 import { HoldButton } from "@/components/library/hold-button";
 import { ParticleText } from "@/components/library/particle-text";
+import { GradientAvatar, ProfileCard, type Profile } from "@/components/library/profile-card";
+import { SignupForm } from "@/components/library/signup-form";
 import { SilhouetteCarousel } from "@/components/library/silhouette-carousel";
 import { TastefulButton, tastefulButtonClass } from "@/components/library/tasteful-button";
 import { TimezonePicker, timezoneCities } from "@/components/library/timezone-picker";
@@ -447,8 +455,8 @@ export function ClawWordmarkExample() {
 }
 
 function ParticleTextDemo() {
-  const [gap, setGap] = useState(2);
-  const [size, setSize] = useState(1.6);
+  const [gap, setGap] = useState(1.25);
+  const [size, setSize] = useState(1.2);
   const [repel, setRepel] = useState(44);
 
   return (
@@ -456,7 +464,7 @@ function ParticleTextDemo() {
       className="overflow-hidden"
       tweaks={
         <>
-          <TweakRange label="Gap" value={gap} min={1} max={5} step={0.5} unit="px" decimals={1} onChange={setGap} />
+          <TweakRange label="Gap" value={gap} min={1} max={5} step={0.25} unit="px" decimals={2} onChange={setGap} />
           <TweakRange label="Dot size" value={size} min={0.8} max={4} step={0.2} unit="px" decimals={1} onChange={setSize} />
           <TweakRange label="Repel" value={repel} min={0} max={90} step={2} unit="px" onChange={setRepel} />
         </>
@@ -480,8 +488,6 @@ export function ParticleHeadlineExample() {
         Make it{" "}
         <ParticleText
           words={["fast", "playful", "yours"]}
-          gap={1.5}
-          size={1.3}
           scatter={50}
           className="text-(--craft-accent)"
         />
@@ -746,10 +752,643 @@ export function TastefulLinkExample() {
   );
 }
 
+const maya: Profile = {
+  name: "Maya Okafor",
+  handle: "maya",
+  bio: "Design engineer. I make small interfaces feel alive, then write down how.",
+  location: "Lagos",
+  website: "example.com",
+};
+
+const mayaStats = [
+  { label: "Projects", value: 24 },
+  { label: "Followers", value: "1.2k" },
+  { label: "Following", value: 180 },
+];
+
+const profileViews = ["Your profile", "Someone else's"] as const;
+
+function ProfileCardDemo() {
+  const [profile, setProfile] = useState(maya);
+  const [view, setView] = useState<(typeof profileViews)[number]>("Your profile");
+  const [following, setFollowing] = useState(false);
+  const [failing, setFailing] = useState(false);
+  const [run, setRun] = useState(0);
+  const own = view === "Your profile";
+
+  return (
+    <Demo
+      action={
+        <TweakAction
+          onClick={() => {
+            setProfile(maya);
+            setRun((value) => value + 1);
+          }}
+        >
+          Reset
+        </TweakAction>
+      }
+      tweaks={
+        <>
+          <TweakChoice label="View" value={view} options={profileViews} onChange={setView} />
+          <TweakSwitch label="Fail to save" checked={failing} onChange={setFailing} />
+        </>
+      }
+    >
+      <ProfileCard
+        key={`${view}-${run}`}
+        profile={profile}
+        stats={mayaStats}
+        following={following}
+        onFollow={own ? undefined : setFollowing}
+        onSave={
+          own
+            ? async (next) => {
+                await new Promise((resolve) => setTimeout(resolve, 900));
+                if (failing) throw new Error("Could not save. Check your connection and try again.");
+                setProfile(next);
+              }
+            : undefined
+        }
+      />
+    </Demo>
+  );
+}
+
+const people = [
+  { name: "Kenji Mori", handle: "kenji", bio: "Type, grids and long walks." },
+  { name: "Priya Nair", handle: "priya", bio: "Building tools for quiet work." },
+];
+
+export function ProfileFollowExample() {
+  const [following, setFollowing] = useState<string[]>(["priya"]);
+
+  return (
+    <Example>
+      <div className="grid w-full max-w-2xl justify-items-center gap-4 sm:grid-cols-2">
+        {people.map((person) => (
+          <ProfileCard
+            key={person.handle}
+            profile={person}
+            download={false}
+            following={following.includes(person.handle)}
+            onFollow={(next) =>
+              setFollowing((current) =>
+                next ? [...current, person.handle] : current.filter((handle) => handle !== person.handle),
+              )
+            }
+          />
+        ))}
+      </div>
+    </Example>
+  );
+}
+
+export function ProfileAvatarExample() {
+  return (
+    <Example>
+      <div className="flex -space-x-3">
+        {["Theo", "Amara", "Luca", "Noor", "Wren"].map((name) => (
+          <GradientAvatar key={name} seed={name} label={name} className="box-content w-12 border-3 border-(--craft-surface)" />
+        ))}
+      </div>
+    </Example>
+  );
+}
+
+const team = ["Maya", "Kenji", "Priya", "Sofia", "Theo", "Amara", "Luca", "Noor", "Wren", "Olu", "Ivy", "Hugo"].map(
+  (name) => ({ name }),
+);
+
+const groupSurface = "[--group-background:var(--craft-surface)]";
+
+function AvatarGroupDemo() {
+  const [max, setMax] = useState(6);
+  const [size, setSize] = useState(56);
+  const [overlap, setOverlap] = useState(0.3);
+  const [run, setRun] = useState(0);
+
+  return (
+    <Demo
+      action={<TweakAction onClick={() => setRun((value) => value + 1)}>Replay</TweakAction>}
+      tweaks={
+        <>
+          <TweakRange label="Shown" value={max} min={2} max={10} step={1} onChange={setMax} />
+          <TweakRange label="Size" value={size} min={28} max={72} step={4} unit="px" onChange={setSize} />
+          <TweakRange label="Overlap" value={overlap} min={0} max={0.6} step={0.1} decimals={1} onChange={setOverlap} />
+        </>
+      }
+    >
+      <AvatarGroup key={run} people={team} max={max} size={size} overlap={overlap} label="Team" className={groupSurface} />
+    </Demo>
+  );
+}
+
+const rooms = [
+  { title: "Launch plan", people: team.slice(0, 4) },
+  { title: "Icon review", people: team.slice(4, 11) },
+  { title: "Weekly notes", people: team.slice(2, 5) },
+];
+
+export function AvatarGroupListExample() {
+  return (
+    <Example>
+      <ul className="w-full max-w-md divide-y divide-border">
+        {rooms.map((room) => (
+          <li key={room.title} className="flex items-center justify-between gap-4 py-3 text-sm">
+            {room.title}
+            <AvatarGroup people={room.people} max={3} size={28} label={`People in ${room.title}`} className={groupSurface} />
+          </li>
+        ))}
+      </ul>
+    </Example>
+  );
+}
+
+function SignupFormDemo() {
+  const [failing, setFailing] = useState(false);
+  const [run, setRun] = useState(0);
+
+  return (
+    <Demo
+      className="p-5 sm:p-10"
+      action={<TweakAction onClick={() => setRun((value) => value + 1)}>Reset form</TweakAction>}
+      tweaks={<TweakSwitch label="Email already used" checked={failing} onChange={setFailing} />}
+    >
+      <div className="grid w-full place-items-center">
+        <SignupForm
+          key={run}
+          successMessage="This is a demo, so no account was created."
+          onSubmit={async () => {
+            await new Promise((resolve) => setTimeout(resolve, 1600));
+            if (failing) throw new Error("That email already has an account. Try signing in.");
+          }}
+        />
+        <p className="mt-3 max-w-sm text-center text-xs leading-5 text-muted-foreground">
+          Nothing you type leaves this page. Use a made-up password.
+        </p>
+      </div>
+    </Demo>
+  );
+}
+
+const genieField =
+  "mt-1.5 h-10 w-full rounded-lg border border-input bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:text-sm";
+
+const geniePlaces = {
+  "Bottom left": "place-items-end justify-items-start",
+  Bottom: "place-items-end justify-items-center",
+  "Bottom right": "place-items-end",
+  Center: "place-items-center",
+} as const;
+
+type GeniePlace = keyof typeof geniePlaces;
+
+function GenieDialogDemo() {
+  const [place, setPlace] = useState<GeniePlace>("Bottom left");
+  const [duration, setDuration] = useState(560);
+
+  return (
+    <Demo
+      className={cn("min-h-[34rem]", geniePlaces[place])}
+      tweaks={
+        <>
+          <TweakChoice
+            label="Button"
+            value={place}
+            options={Object.keys(geniePlaces) as GeniePlace[]}
+            onChange={setPlace}
+          />
+          <TweakRange label="Duration" value={duration} min={300} max={2400} step={20} unit="ms" onChange={setDuration} />
+        </>
+      }
+    >
+      <GenieDialog
+        duration={duration}
+        title="New project"
+        description="Give it a name now. You can change everything later."
+        trigger={
+          <TastefulButton>
+            <Plus aria-hidden="true" />
+            New project
+          </TastefulButton>
+        }
+      >
+        {(close) => (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              close();
+            }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photos[0].src} alt={photos[0].alt} className="aspect-[2/1] w-full rounded-lg object-cover" />
+            <label className="mt-5 block text-sm font-medium">
+              Name
+              <input name="project" defaultValue="Desert notes" autoComplete="off" className={genieField} />
+            </label>
+            <div className="mt-6 flex justify-end gap-2">
+              <TastefulButton variant="light" onClick={close}>
+                Cancel
+              </TastefulButton>
+              <TastefulButton type="submit">Create</TastefulButton>
+            </div>
+          </form>
+        )}
+      </GenieDialog>
+    </Demo>
+  );
+}
+
+export function GeniePhotosExample() {
+  return (
+    <Example>
+      <ul className="flex flex-wrap justify-center gap-3">
+        {photos.map((photo) => (
+          <li key={photo.src}>
+            <GenieDialog
+              title={photo.alt}
+              className="max-w-xl"
+              trigger={
+                <button
+                  type="button"
+                  aria-label={`Open photo: ${photo.alt}`}
+                  className="block cursor-pointer overflow-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={photo.src} alt="" className="size-20 object-cover sm:size-24" />
+                </button>
+              }
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photo.src} alt={photo.alt} className="aspect-[3/2] w-full rounded-lg object-cover" />
+            </GenieDialog>
+          </li>
+        ))}
+      </ul>
+    </Example>
+  );
+}
+
+export function GenieControlledExample() {
+  const [open, setOpen] = useState(false);
+  const badge = useRef<HTMLSpanElement>(null);
+
+  return (
+    <Example>
+      <div className="flex w-full max-w-md items-center justify-between gap-4">
+        <button type="button" onClick={() => setOpen(true)} className={demoToggle}>
+          Run the export
+        </button>
+        <span ref={badge} className="rounded-full bg-muted px-3 py-1 text-xs font-medium">
+          Exports
+        </span>
+      </div>
+      <GenieDialog
+        open={open}
+        onOpenChange={setOpen}
+        origin={badge}
+        title="Your export is ready"
+        description="This one came out of the Exports badge, not the button you pressed."
+      >
+        <TastefulButton onClick={() => setOpen(false)}>Done</TastefulButton>
+      </GenieDialog>
+    </Example>
+  );
+}
+
+function GenieDialogThumbnail() {
+  return (
+    <svg viewBox="0 0 240 180" aria-hidden="true" className="w-full max-w-48">
+      <path
+        d="M36 14H204C212 14 216 18 216 26C216 92 142 92 142 146H98C98 92 24 92 24 26C24 18 28 14 36 14Z"
+        className="fill-background stroke-border"
+      />
+      <path d="M46 34H128" className="stroke-foreground" strokeWidth="6" strokeLinecap="round" />
+      <path d="M48 50H176M58 64H182" className="stroke-foreground/20" strokeWidth="5" strokeLinecap="round" />
+      <rect x="90" y="142" width="60" height="24" rx="8" className="fill-foreground" />
+      <path d="M108 154H132" className="stroke-background" strokeWidth="4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+const corners = ["right", "left"] as const;
+
+function GeniePlayerDemo() {
+  const [corner, setCorner] = useState<(typeof corners)[number]>("right");
+  const [miniWidth, setMiniWidth] = useState(280);
+  const [duration, setDuration] = useState(620);
+
+  return (
+    <Demo
+      tweaks={
+        <>
+          <TweakChoice label="Corner" value={corner} options={corners} onChange={setCorner} />
+          <TweakRange label="Mini width" value={miniWidth} min={200} max={360} step={20} unit="px" onChange={setMiniWidth} />
+          <TweakRange label="Duration" value={duration} min={300} max={2400} step={20} unit="ms" onChange={setDuration} />
+        </>
+      }
+    >
+      <div className="grid w-full max-w-2xl gap-4">
+        <GeniePlayer
+          src="/reel.mp4"
+          label="Colors in motion"
+          corner={corner}
+          miniWidth={miniWidth}
+          duration={duration}
+          autoPlay
+          muted
+          loop
+        />
+        <p className="text-center text-xs leading-5 text-muted-foreground">
+          Scroll down this page while it plays, then come back up.
+        </p>
+      </div>
+    </Demo>
+  );
+}
+
+const lemon = objects[2];
+const sneaker = objects[3];
+
+function AddToCartDemo() {
+  const [duration, setDuration] = useState(700);
+  const [count, setCount] = useState(0);
+  const picture = useRef<HTMLImageElement>(null);
+  const cart = useRef<HTMLButtonElement>(null);
+
+  return (
+    <Demo
+      action={<TweakAction onClick={() => setCount(0)}>Empty cart</TweakAction>}
+      tweaks={
+        <TweakRange label="Duration" value={duration} min={300} max={2400} step={20} unit="ms" onChange={setDuration} />
+      }
+    >
+      <div className="w-full max-w-lg">
+        <div className="flex items-center justify-between border-b border-border pb-4">
+          <p className="text-sm font-medium">Corner Shop</p>
+          <CartButton ref={cart} count={count} />
+        </div>
+        <div className="mt-6 grid items-center gap-6 sm:grid-cols-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img ref={picture} src={sneaker.src} alt={sneaker.alt} className="aspect-square w-full rounded-2xl object-cover" />
+          <div>
+            <p className="text-lg font-semibold tracking-tight">Sky Runner</p>
+            <p className="mt-1 text-sm text-muted-foreground">Light blue, size 42</p>
+            <p className="mt-3 text-sm font-medium tabular-nums">$84.00</p>
+            <AddToCart
+              image={picture}
+              cart={cart}
+              duration={duration}
+              onAdd={() => undefined}
+              onLand={() => setCount((value) => value + 1)}
+              className="mt-5 w-full"
+            />
+          </div>
+        </div>
+      </div>
+    </Demo>
+  );
+}
+
+const products = [
+  { name: "Apple", price: "$0.60", image: objects[1] },
+  { name: "Lemon", price: "$0.45", image: lemon },
+  { name: "Orange", price: "$0.80", image: objects[4] },
+];
+
+function ShopItem({
+  product,
+  cart,
+  onLand,
+}: {
+  product: (typeof products)[number];
+  cart: React.RefObject<HTMLButtonElement | null>;
+  onLand: () => void;
+}) {
+  const picture = useRef<HTMLImageElement>(null);
+
+  return (
+    <li>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img ref={picture} src={product.image.src} alt={product.image.alt} className="aspect-square w-full rounded-xl object-cover" />
+      <p className="mt-2 flex justify-between text-sm">
+        {product.name}
+        <span className="text-muted-foreground tabular-nums">{product.price}</span>
+      </p>
+      <AddToCart
+        image={picture}
+        cart={cart}
+        aria-label={`Add ${product.name} to cart`}
+        onAdd={() => undefined}
+        onLand={onLand}
+        className="mt-2 h-9 w-full rounded-lg px-2 text-xs"
+      >
+        Add
+      </AddToCart>
+    </li>
+  );
+}
+
+export function CartGridExample() {
+  const [count, setCount] = useState(2);
+  const cart = useRef<HTMLButtonElement>(null);
+
+  return (
+    <Example>
+      <div className="w-full max-w-md">
+        <div className="mb-4 flex justify-end">
+          <CartButton ref={cart} count={count} />
+        </div>
+        <ul className="grid grid-cols-3 gap-3 sm:gap-4">
+          {products.map((product) => (
+            <ShopItem key={product.name} product={product} cart={cart} onLand={() => setCount((value) => value + 1)} />
+          ))}
+        </ul>
+      </div>
+    </Example>
+  );
+}
+
+const galleryPhotos = [photos[0], photos[1], ...greens.slice(1).map(({ src, alt }) => ({ src, alt }))];
+const thumbSides = ["bottom", "left"] as const;
+
+function GenieGalleryDemo() {
+  const [thumbs, setThumbs] = useState<(typeof thumbSides)[number]>("bottom");
+  const [duration, setDuration] = useState(640);
+
+  return (
+    <Demo
+      tweaks={
+        <>
+          <TweakChoice label="Thumbnails" value={thumbs} options={thumbSides} onChange={setThumbs} />
+          <TweakRange label="Duration" value={duration} min={300} max={2400} step={20} unit="ms" onChange={setDuration} />
+        </>
+      }
+    >
+      <GenieGallery images={galleryPhotos} label="Places and greens" thumbs={thumbs} duration={duration} className="max-w-xl" />
+    </Demo>
+  );
+}
+
+const colorways = [
+  { name: "Lime", image: objects[0] },
+  { name: "Red", image: objects[1] },
+  { name: "Blue", image: objects[3] },
+];
+
+export function GalleryControlledExample() {
+  const [index, setIndex] = useState(0);
+
+  return (
+    <Example>
+      <div className="grid w-full max-w-sm gap-4">
+        <div className="flex justify-center gap-1">
+          {colorways.map(({ name }, item) => (
+            <button key={name} type="button" aria-pressed={item === index} onClick={() => setIndex(item)} className={demoToggle}>
+              {name}
+            </button>
+          ))}
+        </div>
+        <GenieGallery
+          images={colorways.map(({ image }) => ({ src: image.src, alt: image.alt }))}
+          label="Colors"
+          index={index}
+          onIndexChange={setIndex}
+        />
+      </div>
+    </Example>
+  );
+}
+
+const dockWeek = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+
+const dockItems = [
+  {
+    id: "notes",
+    title: "Notes",
+    icon: <NotebookPen aria-hidden="true" />,
+    content: (
+      <textarea
+        aria-label="Notes"
+        defaultValue={"Things to try\n\n- Type here, then minimize me\n- Bring me back from the dock"}
+        className="block min-h-44 w-full resize-none bg-transparent p-4 text-base leading-6 outline-none sm:text-sm"
+      />
+    ),
+  },
+  {
+    id: "photo",
+    title: "Photo",
+    icon: <ImageIcon aria-hidden="true" />,
+    content: (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={photos[1].src} alt={photos[1].alt} className="block h-44 w-full object-cover sm:h-full sm:max-h-52" />
+    ),
+  },
+  {
+    id: "tasks",
+    title: "Tasks",
+    icon: <ListTodo aria-hidden="true" />,
+    content: (
+      <ul className="grid gap-3 p-4 text-sm">
+        {["Pick a cover photo", "Write the caption", "Post it"].map((task, index) => (
+          <li key={task}>
+            <label className="flex cursor-pointer items-center gap-2.5">
+              <input type="checkbox" defaultChecked={index === 0} className="size-4 accent-primary" />
+              {task}
+            </label>
+          </li>
+        ))}
+      </ul>
+    ),
+  },
+  {
+    id: "week",
+    title: "This week",
+    icon: <CalendarDays aria-hidden="true" />,
+    content: (
+      <ol className="grid grid-cols-5 gap-2 p-4 text-center text-xs text-muted-foreground">
+        {dockWeek.map((day, index) => (
+          <li key={day} className="grid gap-2">
+            {day}
+            <span
+              className={cn(
+                "grid h-14 place-items-center rounded-lg bg-muted text-sm font-medium text-foreground tabular-nums",
+                index === 2 && "bg-primary text-primary-foreground",
+              )}
+            >
+              {21 + index}
+            </span>
+          </li>
+        ))}
+      </ol>
+    ),
+  },
+];
+
+function GenieDockDemo() {
+  const [duration, setDuration] = useState(600);
+  const [minimized, setMinimized] = useState<string[]>([]);
+
+  return (
+    <Demo
+      action={
+        <TweakAction onClick={() => setMinimized(minimized.length ? [] : dockItems.map(({ id }) => id))}>
+          {minimized.length ? "Open all" : "Minimize all"}
+        </TweakAction>
+      }
+      tweaks={
+        <TweakRange label="Duration" value={duration} min={300} max={2400} step={20} unit="ms" onChange={setDuration} />
+      }
+    >
+      <GenieDock
+        items={dockItems}
+        label="Desk"
+        minimized={minimized}
+        onMinimizedChange={setMinimized}
+        duration={duration}
+        className="max-w-2xl"
+      />
+    </Demo>
+  );
+}
+
+function GeniePlayerThumbnail() {
+  return (
+    <div className="relative aspect-video w-full max-w-64">
+      <div className="absolute inset-0 rounded-xl border-2 border-dashed border-foreground/15" />
+      <div className="absolute -right-3 -bottom-4 aspect-video w-1/2 overflow-hidden rounded-lg shadow-lg">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={photos[0].src} alt="" className="size-full object-cover" />
+        <span className="absolute inset-0 grid place-items-center">
+          <span className="grid size-8 place-items-center rounded-full bg-black/60 text-white">
+            <Play aria-hidden="true" className="size-3.5 fill-current" />
+          </span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function AddToCartThumbnail() {
+  return (
+    <div className="relative">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={sneaker.src} alt="" className="size-36 rounded-2xl object-cover" />
+      <div inert className="absolute -top-4 -right-6">
+        <CartButton count={1} className="shadow-lg" />
+      </div>
+    </div>
+  );
+}
+
 export const componentDemos: Record<string, React.ComponentType> = {
   "particle-text": ParticleTextDemo,
   "flag-select": FlagSelectDemo,
   "card-form": CardFormDemo,
+  "profile-card": ProfileCardDemo,
+  "avatar-group": AvatarGroupDemo,
+  "signup-form": SignupFormDemo,
   "fold-gallery": FoldGalleryDemo,
   "blob-carousel": BlobCarouselDemo,
   "blob-morph-carousel": BlobMorphCarouselDemo,
@@ -758,6 +1397,11 @@ export const componentDemos: Record<string, React.ComponentType> = {
   "timezone-picker": TimezonePickerDemo,
   "tasteful-button": TastefulButtonDemo,
   "hold-button": HoldButtonDemo,
+  "genie-dialog": GenieDialogDemo,
+  "genie-player": GeniePlayerDemo,
+  "genie-dock": GenieDockDemo,
+  "genie-gallery": GenieGalleryDemo,
+  "add-to-cart": AddToCartDemo,
 };
 
 export function ComponentDemo({ slug }: { slug: string }) {
@@ -814,6 +1458,27 @@ export function ComponentThumbnail({ slug }: { slug: string }) {
       </div>
     );
   }
+  if (slug === "avatar-group") {
+    return (
+      <div inert>
+        <AvatarGroup people={team} max={4} size={52} live={false} className="[--group-background:var(--craft-muted-surface)]" />
+      </div>
+    );
+  }
+  if (slug === "signup-form") {
+    return (
+      <div inert className="w-88 [zoom:0.6]">
+        <SignupForm onSubmit={() => undefined} />
+      </div>
+    );
+  }
+  if (slug === "profile-card") {
+    return (
+      <div inert className="w-88 [zoom:0.6]">
+        <ProfileCard live={false} download={false} profile={{ ...maya, location: undefined, website: undefined }} />
+      </div>
+    );
+  }
   if (slug === "fold-gallery") {
     return <FoldGallery images={photos} className="max-w-72" />;
   }
@@ -853,6 +1518,29 @@ export function ComponentThumbnail({ slug }: { slug: string }) {
   }
   if (slug === "hold-button") {
     return <HoldButtonThumbnail />;
+  }
+  if (slug === "genie-player") {
+    return <GeniePlayerThumbnail />;
+  }
+  if (slug === "add-to-cart") {
+    return <AddToCartThumbnail />;
+  }
+  if (slug === "genie-gallery") {
+    return (
+      <div inert className="w-full max-w-44">
+        <GenieGallery images={galleryPhotos.slice(0, 3)} label="Photos" className="gap-2 [&_button]:max-w-9" />
+      </div>
+    );
+  }
+  if (slug === "genie-dock") {
+    return (
+      <div inert className="w-lg [zoom:0.5]">
+        <GenieDock items={dockItems.slice(1, 3)} label="Desk" windowsClassName="grid-cols-2" />
+      </div>
+    );
+  }
+  if (slug === "genie-dialog") {
+    return <GenieDialogThumbnail />;
   }
   if (slug === "timezone-picker") {
     return (

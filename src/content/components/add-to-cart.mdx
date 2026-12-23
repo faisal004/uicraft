@@ -1,0 +1,78 @@
+---
+title: Add to Cart
+description: An add to cart button that bends the product photo and pulls it into the cart, where the count goes up as it lands.
+category: buttons
+order: 3
+updatedAt: 2026-12-23
+publishedAt: 2026-12-23
+lab: genie-minimize
+props:
+  - { name: image, type: "RefObject<HTMLImageElement | null>", description: "The product photo to send. The photo itself stays where it is." }
+  - { name: cart, type: "RefObject<HTMLElement | null>", description: "Where it lands. Use CartButton or your own element." }
+  - { name: onAdd, type: "() => void", description: "Called right away on click. Save the item here." }
+  - { name: onLand, type: "() => void", description: "Called when the photo reaches the cart. Update the number here." }
+  - { name: duration, type: number, default: "700", description: "Flight time in milliseconds." }
+  - { name: addedLabel, type: string, default: "\"Added\"", description: "Shown on the button for a moment, and announced to screen readers." }
+  - { name: className, type: string, description: "Sets the size, colors, and corners, like any button." }
+  - { name: "...props", type: "ComponentProps<\"button\">", description: "Other button attributes, such as disabled and aria-label. Not onClick or type." }
+  - { name: "CartButton: count", type: number, description: "Number on the cart. Hidden at 0." }
+  - { name: "CartButton: label", type: "(count: number) => string", default: "\"Cart, 2 items\"", description: "Screen reader label for the cart." }
+---
+
+## Usage
+
+```tsx
+import { useRef, useState } from "react"
+
+import { AddToCart, CartButton } from "@/components/add-to-cart"
+
+export function Product() {
+  const photo = useRef<HTMLImageElement>(null)
+  const cart = useRef<HTMLButtonElement>(null)
+  const [count, setCount] = useState(0)
+
+  return (
+    <>
+      <CartButton ref={cart} count={count} onClick={openCart} />
+      <img ref={photo} src="/shoe.jpg" alt="Light blue running shoe" />
+      <AddToCart
+        image={photo}
+        cart={cart}
+        onAdd={() => saveToCart("shoe")}
+        onLand={() => setCount((value) => value + 1)}
+      />
+    </>
+  )
+}
+```
+
+`openCart` and `saveToCart` stand for your own code. Save in `onAdd`, not `onLand`, so nothing is lost if someone leaves during the animation.
+
+## A grid of products
+
+Several photos can be in the air at once, so people can add things quickly.
+
+<CartGridExample />
+
+```tsx
+<AddToCart
+  image={photo}
+  cart={cart}
+  aria-label={`Add ${product.name} to cart`}
+  onAdd={() => saveToCart(product.id)}
+  onLand={() => setCount((value) => value + 1)}
+>
+  Add
+</AddToCart>
+```
+
+## When to use it
+
+Use it when the cart is on screen, such as in a sticky header. If the cart is scrolled out of view, the photo flies off the page and people won't see where it went.
+
+## How it behaves
+
+- The cart can be anywhere. The photo bends toward it from any side.
+- Up to four photos fly at once. Clicks after that still count, without another flight.
+- If saving fails, handle it in `onAdd`: show your error and take the item back out. The button does not track it for you.
+- With reduced motion on, or if the photo hasn't loaded, `onLand` runs right away and nothing flies.

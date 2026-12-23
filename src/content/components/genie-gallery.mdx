@@ -1,0 +1,58 @@
+---
+title: Genie Gallery
+description: A photo gallery where the picture you pick pours out of its thumbnail while the last one drains back into its own.
+category: galleries
+order: 6
+updatedAt: 2026-12-23
+publishedAt: 2026-12-23
+lab: genie-minimize
+props:
+  - { name: images, type: "{ src: string; alt: string }[]", description: "The photos. Each src must be different." }
+  - { name: label, type: string, description: "Name of the gallery for screen readers." }
+  - { name: index, type: number, description: "Controls which photo is shown. Use it with onIndexChange." }
+  - { name: defaultIndex, type: number, default: "0", description: "Photo shown first when you don't control it." }
+  - { name: onIndexChange, type: "(index: number) => void", description: "Called when someone picks a photo." }
+  - { name: thumbs, type: "\"bottom\" | \"left\"", default: "\"bottom\"", description: "Where the thumbnails sit." }
+  - { name: duration, type: number, default: "640", description: "Time for one photo to pour or drain, in milliseconds." }
+  - { name: className, type: string, description: "Classes for the whole gallery, such as its width." }
+---
+
+## Usage
+
+```tsx
+import { GenieGallery } from "@/components/genie-gallery"
+
+const photos = [
+  { src: "/dunes.jpg", alt: "Rust-colored sand dunes" },
+  { src: "/tide.jpg", alt: "Turquoise tidal flats" },
+  { src: "/lime.jpg", alt: "A lime on an orange background" },
+]
+
+export function Photos() {
+  return <GenieGallery images={photos} label="Travel photos" className="max-w-xl" />
+}
+```
+
+## Controlling it
+
+Pass `index` and `onIndexChange` to change the photo from somewhere else, such as a color picker on a product page.
+
+<GalleryControlledExample />
+
+```tsx
+const [index, setIndex] = useState(0)
+
+<GenieGallery images={colors} label="Colors" index={index} onIndexChange={setIndex} />
+```
+
+## When to use it
+
+Use it for a small set of photos, about three to six, where every thumbnail fits on screen. For a longer set, use a carousel.
+
+## How it behaves
+
+- A photo leaves its thumbnail empty while it is open, so you can see which one you're looking at.
+- You can click quickly. Photos turn around from wherever they are.
+- Arrow keys move between thumbnails and change the photo.
+- Photos are cropped to fill a 3:2 frame. The full files load up front, so size them for the large view.
+- With reduced motion on, or while a photo is still loading, it switches without the animation.

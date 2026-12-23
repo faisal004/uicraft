@@ -1,14 +1,21 @@
 import { createElement } from "react";
 import {
+  AvatarGroupListExample,
   BlobAnyColorExample,
   BlobMorphOneColorExample,
   ClawWordmarkExample,
   FlagCurrencyExample,
   FlagLanguageExample,
   FoldControlledExample,
+  CartGridExample,
+  GalleryControlledExample,
+  GenieControlledExample,
+  GeniePhotosExample,
   HoldListExample,
   HoldPublishExample,
   ParticleHeadlineExample,
+  ProfileAvatarExample,
+  ProfileFollowExample,
   SilhouetteTabsExample,
   TastefulColorsExample,
   TastefulLinkExample,
@@ -19,6 +26,7 @@ import {
 import { PortraitMorph } from "@/components/mdx/portrait-morph";
 import { LookbookHover } from "@/components/mdx/lookbook-hover";
 import { PinchFrame } from "@/components/mdx/pinch-frame";
+import { GradientAvatarDemo } from "@/components/mdx/gradient-avatar";
 import { BlobCarousel } from "@/components/mdx/blob-carousel";
 import { BlobMorph } from "@/components/mdx/blob-morph";
 import { SilhouetteMorph } from "@/components/mdx/silhouette-morph";
@@ -110,6 +118,7 @@ import { ViewTransitionThumbnail } from "@/components/mdx/thumbnails/view-transi
 import { AsciiWaveFieldThumbnail } from "@/components/mdx/thumbnails/ascii-wave-field";
 
 export const mdxComponents = {
+  AvatarGroupListExample,
   BlobAnyColorExample,
   BlobMorphOneColorExample,
   SilhouetteTabsExample,
@@ -120,14 +129,21 @@ export const mdxComponents = {
   FlagCurrencyExample,
   FlagLanguageExample,
   FoldControlledExample,
+  CartGridExample,
+  GalleryControlledExample,
+  GenieControlledExample,
+  GeniePhotosExample,
   HoldListExample,
   HoldPublishExample,
   ParticleHeadlineExample,
+  ProfileAvatarExample,
+  ProfileFollowExample,
   TimezoneClockExample,
   TimezoneEventExample,
   PortraitMorph,
   LookbookHover,
   PinchFrame,
+  GradientAvatarDemo,
   BlobCarousel,
   BlobMorph,
   SilhouetteMorph,
@@ -190,6 +206,7 @@ export const previewCrafts: Record<string, React.ComponentType> = {
   "portrait-morph": () => createElement(PortraitMorph, { thumbnail: true }),
   "lookbook-hover": () => createElement(LookbookHover, { thumbnail: true }),
   "pinch-frame": () => createElement(PinchFrame, { thumbnail: true }),
+  "gradient-avatar": () => createElement(GradientAvatarDemo, { thumbnail: true }),
   "blob-carousel": () => createElement(BlobCarousel, { thumbnail: true }),
   "blob-morph": () => createElement(BlobMorph, { thumbnail: true }),
   "silhouette-morph": () => createElement(SilhouetteMorph, { thumbnail: true }),
