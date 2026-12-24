@@ -12,7 +12,8 @@ export const componentCategories: ComponentCategory[] = [
   { slug: "profiles", title: "Profiles & Avatars" },
   { slug: "overlays", title: "Dialogs & Overlays" },
   { slug: "navigation", title: "Tabs & Navigation" },
-  { slug: "galleries", title: "Carousels & Galleries" },
+  { slug: "carousels", title: "Carousels" },
+  { slug: "media", title: "Media" },
   { slug: "backgrounds", title: "Backgrounds & Effects" },
   { slug: "sections", title: "Footers & Sections" },
 ];

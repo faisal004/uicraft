@@ -12,6 +12,12 @@ import { CardForm } from "@/components/library/card-form";
 import { CheckoutForm } from "@/components/library/checkout-form";
 import { ClawFooter } from "@/components/library/claw-footer";
 import { CouponTicket } from "@/components/library/coupon-ticket";
+import { FilmBurnCarousel } from "@/components/library/film-burn-carousel";
+import { PageTurnCarousel } from "@/components/library/page-turn-carousel";
+import { GlassWipeCarousel } from "@/components/library/glass-wipe-carousel";
+import { CardFlipCarousel } from "@/components/library/card-flip-carousel";
+import { InkCarousel } from "@/components/library/ink-carousel";
+import { DepthCarousel } from "@/components/library/depth-carousel";
 import { FlagSelect } from "@/components/library/flag-select";
 import { FoldGallery } from "@/components/library/fold-gallery";
 import { GenieDialog } from "@/components/library/genie-dialog";
@@ -433,6 +439,224 @@ export function SilhouetteTabsExample() {
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+const sceneryAlt: Record<string, string> = {
+  "vintage-car": "A cream vintage car parked in front of red desert mountains",
+  "misty-forest": "Tall pine trees fading into thick mist",
+  "concert-lights": "A concert crowd in front of a stage lit in gold",
+  "desert-highway": "An empty highway running straight through a desert",
+  "lighthouse-wave": "A huge wave breaking beside a lighthouse",
+  "harbour-boats": "A wooden sailing boat moored in a harbour",
+  "coast-railway": "A railway line running beside the sea",
+  "alpine-peaks": "Snowy mountain peaks under a blue sky",
+  "mountain-road": "A road through the mountains",
+  "tokyo-neon": "A wet city street at night under neon signs",
+  "neon-portrait": "A woman lit in red in front of green lights",
+  "sunset-surfer": "A surfer on a wave at sunset",
+  "snow-cabin": "A wooden cabin surrounded by deep snow",
+  "alpine-lake": "A dark lake below a rocky mountain",
+  "sea-cliffs": "Sea cliffs dropping into the ocean",
+};
+
+const scenery = (names: string[]) =>
+  names.map((name) => ({ src: `/assets/carousel-photos/${name}.webp`, alt: sceneryAlt[name] }));
+
+const film = scenery(["vintage-car", "misty-forest", "concert-lights", "desert-highway", "lighthouse-wave"]);
+const album = scenery(["harbour-boats", "coast-railway", "alpine-peaks", "mountain-road"]);
+const nights = scenery(["tokyo-neon", "neon-portrait", "concert-lights", "sunset-surfer"]);
+const seasons = scenery(["sunset-surfer", "snow-cabin", "desert-highway", "alpine-lake"]);
+const weather = scenery(["lighthouse-wave", "misty-forest", "snow-cabin", "sea-cliffs"]);
+const scenes = ["neon-portrait", "vintage-car", "tokyo-neon", "coast-railway", "lighthouse-wave"].map((name) => ({
+  src: `/assets/carousel-photos/${name}.webp`,
+  depth: `/assets/carousel-photos/depth/${name}.png`,
+  alt: sceneryAlt[name],
+}));
+
+const flipPatterns = ["ripple", "sweep", "random"] as const;
+const depthLooks = ["relief", "depth", "thermal", "ascii", "points", "wireframe", "contour"] as const;
+
+function FilmBurnCarouselDemo() {
+  const [ragged, setRagged] = useState(0.5);
+  const [scorch, setScorch] = useState(0.2);
+  const [speed, setSpeed] = useState(1);
+
+  return (
+    <Demo
+      className="block p-0 sm:p-0"
+      tweaks={
+        <>
+          <TweakRange label="Ragged" value={ragged} min={0} max={1} step={0.05} decimals={2} onChange={setRagged} />
+          <TweakRange label="Scorch" value={scorch} min={0.02} max={0.5} step={0.02} decimals={2} onChange={setScorch} />
+          <TweakRange label="Speed" value={speed} min={0.2} max={2} step={0.1} unit="×" decimals={1} onChange={setSpeed} />
+        </>
+      }
+    >
+      <FilmBurnCarousel slides={film} label="Road trip photos" ragged={ragged} scorch={scorch} speed={speed} />
+    </Demo>
+  );
+}
+
+export function FilmBurnColorExample() {
+  return (
+    <div className="not-prose mt-6 overflow-hidden border border-foreground/10 bg-(--craft-surface)">
+      <FilmBurnCarousel
+        slides={film.slice(1, 4)}
+        label="Photos with a blue flame"
+        glow="#3b82f6"
+        ragged={0.9}
+        scorch={0.1}
+        className="h-[28rem]"
+      />
+    </div>
+  );
+}
+
+function PageTurnCarouselDemo() {
+  const [curl, setCurl] = useState(0.13);
+  const [lean, setLean] = useState(28);
+  const [speed, setSpeed] = useState(1);
+
+  return (
+    <Demo
+      className="block p-0 sm:p-0"
+      tweaks={
+        <>
+          <TweakRange label="Curl" value={curl} min={0.03} max={0.3} step={0.01} decimals={2} onChange={setCurl} />
+          <TweakRange label="Lean" value={lean} min={0} max={60} step={2} unit="°" decimals={0} onChange={setLean} />
+          <TweakRange label="Speed" value={speed} min={0.2} max={2} step={0.1} unit="×" decimals={1} onChange={setSpeed} />
+        </>
+      }
+    >
+      <PageTurnCarousel slides={album} label="Travel album" curl={curl} lean={lean} speed={speed} />
+    </Demo>
+  );
+}
+
+export function PageTurnPaperExample() {
+  return (
+    <div className="not-prose mt-6 overflow-hidden border border-foreground/10 bg-(--craft-surface)">
+      <PageTurnCarousel slides={album} label="Travel album with dark paper" paper="#26221f" curl={0.07} lean={0} className="h-[28rem]" />
+    </div>
+  );
+}
+
+function GlassWipeCarouselDemo() {
+  const [ribs, setRibs] = useState(14);
+  const [width, setWidth] = useState(0.5);
+  const [bend, setBend] = useState(1);
+  const [angle, setAngle] = useState(12);
+
+  return (
+    <Demo
+      className="block p-0 sm:p-0"
+      tweaks={
+        <>
+          <TweakRange label="Ribs" value={ribs} min={3} max={40} step={1} decimals={0} onChange={setRibs} />
+          <TweakRange label="Width" value={width} min={0.2} max={1} step={0.05} decimals={2} onChange={setWidth} />
+          <TweakRange label="Bend" value={bend} min={0} max={2} step={0.1} decimals={1} onChange={setBend} />
+          <TweakRange label="Angle" value={angle} min={-45} max={45} step={1} unit="°" decimals={0} onChange={setAngle} />
+        </>
+      }
+    >
+      <GlassWipeCarousel slides={nights} label="Night photos" ribs={ribs} width={width} bend={bend} angle={angle} />
+    </Demo>
+  );
+}
+
+export function GlassWipeBlocksExample() {
+  return (
+    <div className="not-prose mt-6 overflow-hidden border border-foreground/10 bg-(--craft-surface)">
+      <GlassWipeCarousel slides={nights} label="Night photos behind wide glass" ribs={5} width={0.8} angle={0} className="h-[28rem]" />
+    </div>
+  );
+}
+
+function CardFlipCarouselDemo() {
+  const [pattern, setPattern] = useState<(typeof flipPatterns)[number]>("ripple");
+  const [columns, setColumns] = useState(8);
+  const [spread, setSpread] = useState(0.55);
+
+  return (
+    <Demo
+      className="block p-0 sm:p-0"
+      tweaks={
+        <>
+          <TweakChoice label="Pattern" value={pattern} options={flipPatterns} onChange={setPattern} />
+          <TweakRange label="Columns" value={columns} min={1} max={20} step={1} decimals={0} onChange={setColumns} />
+          <TweakRange label="Spread" value={spread} min={0} max={0.9} step={0.05} decimals={2} onChange={setSpread} />
+        </>
+      }
+    >
+      <CardFlipCarousel slides={seasons} label="Outdoor photos" pattern={pattern} columns={columns} spread={spread} />
+    </Demo>
+  );
+}
+
+export function CardFlipSingleExample() {
+  return (
+    <div className="not-prose mt-6 overflow-hidden border border-foreground/10 bg-(--craft-surface)">
+      <CardFlipCarousel slides={seasons} label="Outdoor photos as one card" columns={1} spread={0} className="h-[28rem]" />
+    </div>
+  );
+}
+
+function InkCarouselDemo() {
+  const [drops, setDrops] = useState(3);
+  const [feather, setFeather] = useState(0.6);
+  const [soak, setSoak] = useState(0.45);
+
+  return (
+    <Demo
+      className="block p-0 sm:p-0"
+      tweaks={
+        <>
+          <TweakRange label="Drops" value={drops} min={1} max={6} step={1} decimals={0} onChange={setDrops} />
+          <TweakRange label="Feather" value={feather} min={0} max={1} step={0.05} decimals={2} onChange={setFeather} />
+          <TweakRange label="Soak" value={soak} min={0} max={1} step={0.05} decimals={2} onChange={setSoak} />
+        </>
+      }
+    >
+      <InkCarousel slides={weather} label="Weather photos" drops={drops} feather={feather} soak={soak} />
+    </Demo>
+  );
+}
+
+export function InkColorExample() {
+  return (
+    <div className="not-prose mt-6 overflow-hidden border border-foreground/10 bg-(--craft-surface)">
+      <InkCarousel slides={weather} label="Weather photos with blue ink" color="#1f3fbf" drops={1} className="h-[28rem]" />
+    </div>
+  );
+}
+
+function DepthCarouselDemo() {
+  const [look, setLook] = useState<(typeof depthLooks)[number]>("relief");
+  const [depth, setDepth] = useState(0.7);
+  const [detail, setDetail] = useState(0.5);
+
+  return (
+    <Demo
+      className="block p-0 sm:p-0"
+      tweaks={
+        <>
+          <TweakChoice label="Look" value={look} options={depthLooks} onChange={setLook} />
+          <TweakRange label="Depth" value={depth} min={0} max={1} step={0.05} decimals={2} onChange={setDepth} />
+          <TweakRange label="Detail" value={detail} min={0} max={1} step={0.05} decimals={2} onChange={setDetail} />
+        </>
+      }
+    >
+      <DepthCarousel slides={scenes} label="Film scenes" look={look} depth={depth} detail={detail} />
+    </Demo>
+  );
+}
+
+export function DepthPlainExample() {
+  return (
+    <div className="not-prose mt-6 overflow-hidden border border-foreground/10 bg-(--craft-surface)">
+      <DepthCarousel slides={album} label="Travel photos as dots" look="points" className="h-[28rem]" />
     </div>
   );
 }
@@ -2179,6 +2403,12 @@ export const componentDemos: Record<string, React.ComponentType> = {
   "blob-carousel": BlobCarouselDemo,
   "blob-morph-carousel": BlobMorphCarouselDemo,
   "silhouette-carousel": SilhouetteCarouselDemo,
+  "film-burn-carousel": FilmBurnCarouselDemo,
+  "page-turn-carousel": PageTurnCarouselDemo,
+  "glass-wipe-carousel": GlassWipeCarouselDemo,
+  "card-flip-carousel": CardFlipCarouselDemo,
+  "ink-carousel": InkCarouselDemo,
+  "depth-carousel": DepthCarouselDemo,
   "claw-footer": ClawFooterDemo,
   "timezone-picker": TimezonePickerDemo,
   "tasteful-button": TastefulButtonDemo,
@@ -2229,6 +2459,18 @@ export function ComponentBench({ slug }: { slug: string }) {
       return <BlobMorphCarousel slides={objects} label="Colorful photos" className="h-full" />;
     case "silhouette-carousel":
       return <SilhouetteCarousel slides={subjects} label="Street photos" className="h-full" />;
+    case "film-burn-carousel":
+      return <FilmBurnCarousel slides={film} label="Road trip photos" className="h-full" />;
+    case "page-turn-carousel":
+      return <PageTurnCarousel slides={album} label="Travel album" className="h-full" />;
+    case "glass-wipe-carousel":
+      return <GlassWipeCarousel slides={nights} label="Night photos" className="h-full" />;
+    case "card-flip-carousel":
+      return <CardFlipCarousel slides={seasons} label="Outdoor photos" className="h-full" />;
+    case "ink-carousel":
+      return <InkCarousel slides={weather} label="Weather photos" className="h-full" />;
+    case "depth-carousel":
+      return <DepthCarousel slides={scenes} label="Film scenes" className="h-full" />;
     case "claw-footer":
       return (
         <ClawFooter word="UICraft" letter={3} columns={footerColumns}>
@@ -2330,6 +2572,48 @@ export function ComponentThumbnail({ slug }: { slug: string }) {
     return (
       <div inert className="size-full">
         <SilhouetteCarousel slides={subjects} controls={false} autoplay={4800} className="h-full" />
+      </div>
+    );
+  }
+  if (slug === "film-burn-carousel") {
+    return (
+      <div inert className="size-full">
+        <FilmBurnCarousel slides={film} controls={false} autoplay={3600} className="h-full" />
+      </div>
+    );
+  }
+  if (slug === "page-turn-carousel") {
+    return (
+      <div inert className="size-full">
+        <PageTurnCarousel slides={album} controls={false} autoplay={3600} className="h-full" />
+      </div>
+    );
+  }
+  if (slug === "glass-wipe-carousel") {
+    return (
+      <div inert className="size-full">
+        <GlassWipeCarousel slides={nights} controls={false} autoplay={3600} className="h-full" />
+      </div>
+    );
+  }
+  if (slug === "card-flip-carousel") {
+    return (
+      <div inert className="size-full">
+        <CardFlipCarousel slides={seasons} controls={false} autoplay={3600} className="h-full" />
+      </div>
+    );
+  }
+  if (slug === "ink-carousel") {
+    return (
+      <div inert className="size-full">
+        <InkCarousel slides={weather} controls={false} autoplay={3600} className="h-full" />
+      </div>
+    );
+  }
+  if (slug === "depth-carousel") {
+    return (
+      <div inert className="size-full">
+        <DepthCarousel slides={scenes} look="ascii" controls={false} autoplay={3600} className="h-full" />
       </div>
     );
   }
