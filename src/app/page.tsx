@@ -12,7 +12,21 @@ import { getComponent, getComponents } from "@/lib/library";
 import { author, siteConfig, siteUrl } from "@/lib/site";
 import styles from "./hero.module.css";
 
-const hiddenOnCanvas = new Set(["image-bitmap", "view-transition", "icon-remix", "gradient-avatar"]);
+// The canvas shows a short, hand-picked set. New crafts stay in the lab unless added here.
+const canvasCrafts = [
+  "genie-minimize",
+  "liquid-glass",
+  "lookbook-hover",
+  "bitmap-device",
+  "tear-off-ticket",
+  "vault-card",
+  "text-to-particles",
+  "pull-cord",
+  "blob-morph",
+  "line-landscapes",
+  "weather-bitmap",
+  "timezone-sky",
+];
 
 const buttonClassName =
   "font-heading group inline-flex items-center gap-2 rounded-md border px-4 py-3 text-base focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--craft-accent)";
@@ -45,8 +59,8 @@ export default function Home() {
       },
     ];
   });
-  const crafts = allCrafts
-    .filter((craft) => !hiddenOnCanvas.has(craft.slug))
+  const crafts = canvasCrafts
+    .flatMap((slug) => allCrafts.find((craft) => craft.slug === slug) ?? [])
     .map((craft) => ({
       slug: craft.slug,
       title: craft.title,
@@ -103,10 +117,10 @@ export default function Home() {
           <section aria-labelledby="canvas-title" className="border-t border-foreground/10">
             <div className="mx-auto max-w-[100rem] px-5 pt-16 pb-10 sm:px-8 sm:pt-24 lg:px-10">
               <h2 id="canvas-title" className="font-heading text-balance text-3xl leading-tight sm:text-4xl">
-                Everything I&apos;ve tried so far.
+                A few favourites from the lab.
               </h2>
               <p className="mt-3 max-w-[52ch] text-pretty text-[15px] leading-7 text-foreground/65">
-                Most experiments stay experiments. Drag around, and open any one that catches your eye.
+                Drag around, and open any one that catches your eye.
               </p>
             </div>
             <CraftCanvas crafts={crafts} className="h-[80dvh] max-h-240" />

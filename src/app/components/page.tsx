@@ -22,13 +22,11 @@ export const metadata: Metadata = {
     siteName: siteConfig.name,
     title: `${title} | UICraft`,
     description,
-    images: ["/opengraph-image"],
   },
   twitter: {
     card: "summary_large_image",
     title: `${title} | UICraft`,
     description,
-    images: ["/twitter-image"],
   },
 };
 

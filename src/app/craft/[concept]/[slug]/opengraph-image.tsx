@@ -1,5 +1,3 @@
-import fs from "node:fs";
-
 import { getConcept } from "@/lib/concepts";
 import { getContentBySlug, getCraftContent } from "@/lib/content";
 import { createSocialImage, socialImageSize } from "@/lib/social-image";
@@ -10,7 +8,7 @@ export function generateStaticParams() {
   return getCraftContent().map(({ concept, slug }) => ({ concept: concept!, slug }));
 }
 
-export const alt = "UICraft interaction study";
+export const alt = "UICraft lab experiment";
 export const size = socialImageSize;
 export const contentType = "image/png";
 
@@ -19,21 +17,13 @@ export default async function OpenGraphImage({
 }: {
   params: Promise<{ concept: string; slug: string }>;
 }) {
-  const { slug } = await params;
+  const { concept, slug } = await params;
   const document = getContentBySlug(slug);
-
-  // A screenshot captured by `npm run og` shows the craft itself, so prefer it over the text card.
-  if (document?.ogImageFile) {
-    return new Response(fs.readFileSync(document.ogImageFile), {
-      headers: { "Content-Type": "image/png" },
-    });
-  }
+  const conceptTitle = getConcept(concept)?.title;
 
   return createSocialImage({
-    title: document?.title ?? "UICraft",
-    description:
-      document?.description ??
-      "Interface animation and interaction studies, rebuilt from scratch.",
-    category: (document?.concept && getConcept(document.concept)?.title) ?? document?.category,
+    label: conceptTitle ? `Lab / ${conceptTitle}` : "Lab",
+    title: document?.title ?? "The Lab",
+    description: document?.description ?? "Interface details rebuilt to see how they work.",
   });
 }

@@ -11,7 +11,7 @@ const nextConfig: NextConfig = isStaticExport
   : {
       async redirects() {
         // `:rest*` also matches nothing, so this covers the page and its
-        // opengraph-image / twitter-image routes.
+        // opengraph-image route.
         return craftRedirects().map(({ from, to }) => ({
           source: `${from}/:rest*`,
           destination: `${to}/:rest*`,

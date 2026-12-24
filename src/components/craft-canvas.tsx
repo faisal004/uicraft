@@ -42,7 +42,7 @@ const PULL_BACK = 0.48;
 const HOLD = 2600;
 const TRAVEL = 2600;
 const RESUME_AFTER = 2200;
-const REMEMBER = 10;
+const REMEMBER = 6;
 
 type Item = { craft: CanvasCraft; height: number };
 type Camera = { x: number; y: number; zoom: number };
@@ -105,7 +105,7 @@ function layout(lists: { items: Item[]; screens: Item[] }, view: View): Placed[]
   return placed;
 }
 
-/** Every experiment on an endless canvas. A camera tours it, resting on one craft at a time, until someone takes over. */
+/** Picked experiments on an endless canvas. A camera tours it, resting on one craft at a time, until someone takes over. */
 export function CraftCanvas({ crafts, className }: { crafts: CanvasCraft[]; className?: string }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
@@ -410,7 +410,7 @@ export function CraftCanvas({ crafts, className }: { crafts: CanvasCraft[]; clas
       <div
         ref={viewportRef}
         role="region"
-        aria-label="Every experiment on an endless canvas. Drag, or use the arrow keys to look around."
+        aria-label="Experiments on an endless canvas. Drag, or use the arrow keys to look around."
         tabIndex={0}
         onPointerDownCapture={onPointerDown}
         onPointerEnter={(event) => {

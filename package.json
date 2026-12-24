@@ -10,12 +10,12 @@
     "deploy:cloudflare": "npm run build:cloudflare && npx --yes wrangler@4 deploy",
     "start": "next start",
     "lint": "eslint",
-    "og": "node scripts/capture-og.mjs",
-    "clips": "node scripts/capture-og.mjs --clips",
+    "clips": "node scripts/capture-clips.mjs",
     "clips:push": "node scripts/push-clips.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
+    "@react-three/fiber": "9.8.1",
     "@mediapipe/tasks-vision": "0.10.32",
     "@vercel/analytics": "^2.0.1",
     "class-variance-authority": "^0.7.1",
