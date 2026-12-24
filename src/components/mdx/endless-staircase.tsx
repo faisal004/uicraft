@@ -519,7 +519,7 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
 
   const shapes: Record<Shape, THREE.BufferGeometry> = {
     box: new THREE.BoxGeometry(1, 1, 1),
-    ball: new THREE.SphereGeometry(0.5, 14, 10),
+    ball: new THREE.SphereGeometry(0.5, 28, 18),
     leaf: new THREE.OctahedronGeometry(0.5, 0),
     tube: new THREE.CylinderGeometry(0.5, 0.5, 1, 14),
     cone: new THREE.ConeGeometry(0.5, 1, 14),
