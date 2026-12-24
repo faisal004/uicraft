@@ -1,0 +1,73 @@
+---
+title: Signup Form
+description: A signup form where your avatar comes to life as you type your name, blurs into blocks while you type a password, and sharpens when you're in.
+category: inputs
+order: 3
+updatedAt: 2026-12-23
+publishedAt: 2026-12-23
+lab: gradient-avatar
+dependencies: ["lucide-react"]
+props:
+  - { name: onSubmit, type: "(details: SignupDetails) => Promise<unknown> | void", description: "Called with a valid name, email and password. Resolve to show the welcome. Throw an Error to show its message." }
+  - { name: title, type: string, default: "\"Create your account\"", description: "Heading above the fields." }
+  - { name: description, type: string, default: "\"Type your name to meet your avatar.\"", description: "Line under the heading." }
+  - { name: submitLabel, type: string, default: "\"Create account\"", description: "Button text." }
+  - { name: pendingLabel, type: string, default: "\"Creating account\"", description: "Button text while onSubmit is running." }
+  - { name: successMessage, type: string, default: "\"Your account is ready.\"", description: "Line under the welcome heading." }
+  - { name: minPassword, type: number, default: "8", description: "Shortest password allowed." }
+  - { name: footer, type: ReactNode, description: "Content under the button, such as a sign-in link or your terms." }
+  - { name: className, type: string, description: "Classes for the card, such as its width." }
+---
+
+## Usage
+
+```tsx
+import { SignupForm } from "@/components/signup-form"
+
+export function SignupPage() {
+  return (
+    <SignupForm
+      footer={<a href="/login">Already have an account? Sign in</a>}
+      onSubmit={async ({ name, email, password }) => {
+        const result = await signUp({ name, email, password })
+        if (result.error) throw new Error(result.error)
+      }}
+    />
+  )
+}
+```
+
+`signUp` stands for your auth provider's code. The form waits for it, so there is no loading or error state to manage yourself.
+
+## Keeping the avatar
+
+The avatar is drawn from the name, so there is no image to upload or store. Show the same one later by passing the same name as the `seed` of [Profile Card](/components/profile-card) or [Avatar Group](/components/avatar-group).
+
+If you would rather seed avatars with a user ID, the avatar will change after signup, because the ID doesn't exist yet while someone is typing. To keep this one, save the signup name in its own field and always use that as the seed.
+
+## When signup fails
+
+Throw an `Error` from `onSubmit` and its message appears above the button with everything still filled in. Turn on **Email already used** in the demo to see it.
+
+```tsx
+onSubmit={async () => {
+  throw new Error("That email already has an account. Try signing in.")
+}}
+```
+
+## Before you ship it
+
+The checks here only help people fill in the form. Your server still has to validate every field, and passwords should go straight to your auth provider over HTTPS. Never log or store them yourself.
+
+## Button color
+
+The button has the look of [Tasteful Button](/components/tasteful-button), built into this file. Its gradient, border and shine are mixed from your theme's `primary` color, so it follows your brand and dark mode.
+
+## How it behaves
+
+- Before a name is typed, the avatar is a faded gray. The first letter brings in the color.
+- While the password field is focused, the avatar breaks into large blocks. Showing the password brings it back.
+- Errors wait until the form is submitted, then clear as each one is fixed. Focus goes to the first field with a problem.
+- Password managers work, because each field has its standard autocomplete name.
+- After success, focus moves to the welcome heading and the password is cleared from the form.
+- With reduced motion on, the avatar changes without animating.

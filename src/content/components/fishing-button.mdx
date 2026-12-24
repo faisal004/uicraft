@@ -1,0 +1,74 @@
+---
+title: Fishing Button
+description: A download button that goes fishing. It fills with water, the float bobs while you wait, and the line pulls up your file.
+category: buttons
+order: 12
+updatedAt: 2026-12-24
+publishedAt: 2026-12-24
+props:
+  - { name: onConfirm, type: "(form: HTMLFormElement | null) => Promise<unknown> | void", description: "Called on press. Return a promise to keep the scene going until it settles." }
+  - { name: onFinished, type: "() => void", description: "Called once the animation has ended after a success. A good place to change the page." }
+  - { name: doneLabel, type: string, default: "\"Downloaded\"", description: "The label once it is done." }
+  - { name: failedLabel, type: string, default: "\"Try again\"", description: "Replaces the label after a failure." }
+  - { name: pendingLabel, type: string, default: "\"Downloading\"", description: "Read out by screen readers during the wait, and shown with reduced motion." }
+  - { name: size, type: "\"sm\" | \"md\" | \"lg\"", default: "\"md\"", description: "Height of 44, 56, or 72 pixels." }
+  - { name: type, type: "\"button\" | \"submit\"", default: "\"button\"", description: "Use submit inside a form, so Enter works from any field." }
+  - { name: className, type: string, description: "Extra classes, such as a width, and the color variables below." }
+  - { name: "...props", type: "ComponentProps<\"button\">", description: "Other button attributes, such as disabled. Use onConfirm in place of onClick." }
+---
+
+## Usage
+
+```tsx
+import { FishingButton } from "@/components/fishing-button"
+
+export function Download() {
+  return (
+    <FishingButton doneLabel="Downloaded" onConfirm={() => downloadFile()}>
+      Download file
+    </FishingButton>
+  )
+}
+```
+
+`downloadFile` stands for your own request. If its promise rejects, the button shows `failedLabel` and can be pressed again. After a success it stays done. To use it again, give it a new `key`.
+
+## In a form
+
+Set `type="submit"` and the button checks the form's required fields first. The form's own `onSubmit` does not run, so send the request from `onConfirm`, which receives the form.
+
+```tsx
+<FishingButton
+  type="submit"
+  onConfirm={async (form) => {
+    const response = await fetch("/api/download-file", { method: "POST", body: new FormData(form!) })
+    if (!response.ok) throw new Error("Request failed")
+  }}
+>
+  Download file
+</FishingButton>
+```
+
+## Any color
+
+`--tone` colors the button and `--done` the file it pulls up. `--on-tone` and `--on-done` color the labels on top.
+
+```tsx
+<FishingButton className="[--tone:#0c7a70] [--done:#e8faf4] [--on-done:#0a4a44]" onConfirm={downloadFile}>
+  Download file
+</FishingButton>
+```
+
+## When to use it
+
+Use it for a download or an export that takes a moment to prepare. If the file is ready right away, a plain link is better.
+
+## How it behaves
+
+- The button fills with water and a line drops in.
+- The float bobs and gets small nibbles for as long as your request takes.
+- When it is done, the float dips and the line pulls up a file.
+- When the request fails, the line pulls up an old boot, which slips off the hook.
+- The scene keeps one small size, however wide the button is. The space around the button does not move.
+- Presses are ignored while it is working.
+- With reduced motion on, there is no scene. The label and color change instead.

@@ -37,6 +37,12 @@ yarn-error.log*
 # vercel
 .vercel
 
+# cloudflare
+.wrangler
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# canvas clips live in R2 (npm run clips:push)
+/public/clips

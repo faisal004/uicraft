@@ -1,0 +1,71 @@
+---
+title: Ink Carousel
+description: A photo carousel where ink drops onto the picture, spreads, and clears to show the next one.
+category: carousels
+order: 9
+updatedAt: 2026-12-24
+publishedAt: 2026-12-24
+dependencies: ["lucide-react"]
+assets:
+  - { label: lighthouse-wave.webp, href: /assets/carousel-photos/lighthouse-wave.webp }
+  - { label: misty-forest.webp, href: /assets/carousel-photos/misty-forest.webp }
+  - { label: snow-cabin.webp, href: /assets/carousel-photos/snow-cabin.webp }
+  - { label: sea-cliffs.webp, href: /assets/carousel-photos/sea-cliffs.webp }
+props:
+  - { name: slides, type: "{ src, alt }[]", description: "The photos, in order. Each src must be different." }
+  - { name: index, type: number, description: "The slide to show, when you control it." }
+  - { name: defaultIndex, type: number, default: "0", description: "The first slide, when you don't." }
+  - { name: onIndexChange, type: "(index: number) => void", description: "Called when a button, swipe, click, arrow key, or autoplay asks for another slide." }
+  - { name: autoplay, type: number, default: "0", description: "Milliseconds between slides. 0 turns it off." }
+  - { name: speed, type: number, default: "1", description: "Speed of the transition. 2 is twice as fast." }
+  - { name: controls, type: boolean, default: "true", description: "Show the bar with arrows and dots." }
+  - { name: label, type: string, default: "\"Photos\"", description: "Name of the carousel for screen readers." }
+  - { name: aspect, type: number, default: "1.5", description: "Shape of the frame, as width divided by height. Photos are cropped to fill it." }
+  - { name: color, type: string, default: "\"#14131c\"", description: "Color of the ink, as any CSS color." }
+  - { name: drops, type: number, default: "3", description: "How many drops fall, from 1 to 6. The first lands where you click." }
+  - { name: feather, type: number, default: "0.6", description: "How far the ink wanders at its edges. 0 is a clean circle." }
+  - { name: soak, type: number, default: "0.45", description: "How long the ink stays dark before it clears." }
+  - { name: className, type: string, description: "Classes for the stage. Set the height here, such as h-96. The default is h-[34rem]." }
+---
+
+## Usage
+
+```tsx
+import { InkCarousel } from "@/components/ink-carousel"
+
+const slides = [
+  { src: "/lighthouse-wave.webp", alt: "A huge wave breaking beside a lighthouse" },
+  { src: "/misty-forest.webp", alt: "Tall pine trees fading into thick mist" },
+]
+
+export function Weather() {
+  return <InkCarousel slides={slides} label="Weather photos" />
+}
+```
+
+## Changing the ink
+
+Use a brand color for `color`, and one drop for a calmer spread.
+
+<InkColorExample />
+
+```tsx
+<InkCarousel slides={slides} color="#1f3fbf" drops={1} />
+```
+
+## When to use it
+
+It suits quiet, editorial pages: a photo essay, a book, a studio site. It is one of the slower carousels, so give it a few photos, not a long set.
+
+## How it behaves
+
+The first drop lands where you click, and the others fall at random just after it. The next photo comes up through the ink, stained at first.
+
+- The arrows, dots, keys, and autoplay drop the ink in a random spot.
+
+- Between changes the page shows an ordinary image, so photos stay sharp and nothing is being drawn.
+- Photos from another domain need to allow cross-origin access. Without it, the carousel still works, but photos swap without the effect.
+- Clicking through quickly doesn't stack up animations. The one in progress finishes, then it goes straight to the slide you landed on.
+- Swipe, arrow keys, and the bar all work. Screen readers hear the new photo's `alt` text.
+- Autoplay waits while someone hovers or focuses the carousel, and when it is off screen.
+- With reduced motion on, or if WebGL 2 isn't available, photos swap without the animation.
