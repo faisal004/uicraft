@@ -1,0 +1,52 @@
+---
+title: Sleepy Dog CTA
+description: A call to action guarded by an enormous sleeping dog. Go near the button and one eye opens. Press it and you have made a friend.
+category: cta
+order: 1
+updatedAt: 2026-12-24
+publishedAt: 2026-12-24
+assets:
+  - { label: idle.webp, href: /assets/sleepy-dog/idle.webp }
+  - { label: awake.webp, href: /assets/sleepy-dog/awake.webp }
+  - { label: happy.webp, href: /assets/sleepy-dog/happy.webp }
+  - { label: tail.webp, href: /assets/sleepy-dog/tail.webp }
+  - { label: sparrow.webp, href: /assets/sleepy-dog/sparrow.webp }
+props:
+  - { name: title, type: ReactNode, description: "The headline." }
+  - { name: action, type: string, description: "The button label." }
+  - { name: children, type: ReactNode, description: "A short line under the headline." }
+  - { name: onAction, type: "() => Promise<unknown> | void", description: "Called on press. Return a promise to hold the scene until it settles." }
+  - { name: href, type: string, description: "Renders a link in place of the button. The hover scene still plays." }
+  - { name: doneLabel, type: string, default: "\"Good choice\"", description: "The button label after a success." }
+  - { name: failedLabel, type: string, default: "\"Try again\"", description: "The button label after a failure." }
+  - { name: images, type: "{ idle: string, awake: string, happy: string, tail: string, sparrow: string }", description: "Paths to the paintings, if you keep them elsewhere." }
+  - { name: className, type: string, description: "Classes for the section." }
+---
+
+## Usage
+
+```tsx
+import { SleepyDogCta } from "@/components/sleepy-dog-cta"
+
+export function Banner() {
+  return (
+    <SleepyDogCta title="Let your website take a nap" action="Start free" onAction={() => startTrial()}>
+      We watch your site overnight.
+    </SleepyDogCta>
+  )
+}
+```
+
+`startTrial` stands for your own request. If its promise rejects, the button shows `failedLabel` and can be pressed again. Save the images above to `public/assets/sleepy-dog`, or pass your own paths through `images`.
+
+## When to use it
+
+Use it once, near the end of a landing page, for something friendly such as a trial or a newsletter. It is too playful for a payment or a warning.
+
+## How it behaves
+
+- The dog breathes and snores until you reach the button.
+- On hover or keyboard focus it lifts an ear and opens one eye. It stays that way while your request runs.
+- After a success it wakes up, wags its tail, and the sparrow takes off.
+- On a phone the text sits above the picture.
+- With reduced motion on, the paintings still change but nothing moves.

@@ -15,5 +15,6 @@ export const componentCategories: ComponentCategory[] = [
   { slug: "carousels", title: "Carousels" },
   { slug: "media", title: "Media" },
   { slug: "backgrounds", title: "Backgrounds & Effects" },
+  { slug: "cta", title: "Calls to Action" },
   { slug: "sections", title: "Footers & Sections" },
 ];
