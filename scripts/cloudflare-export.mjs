@@ -14,7 +14,7 @@ import { craftRedirects } from "./craft-redirects.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(ROOT, "out");
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
-const IMAGE_ROUTES = new Set(["opengraph-image", "twitter-image", "apple-icon"]);
+const IMAGE_ROUTES = new Set(["opengraph-image", "apple-icon"]);
 
 nextEnv.loadEnvConfig(ROOT, false);
 
@@ -56,8 +56,8 @@ const imageRoutes = new Set(
   files
     .filter((file) => IMAGE_ROUTES.has(path.basename(file)))
     .map((file) => path.relative(OUT, file).split(path.sep))
-    // One wildcard covers every craft; Cloudflare allows 100 header rules in total.
-    .map((parts) => (parts.length > 1 ? `/craft/*/${parts.at(-1)}` : `/${parts[0]}`)),
+    // One wildcard covers every craft or component; Cloudflare allows 100 header rules in total.
+    .map((parts) => (parts.length > 2 ? `/${parts[0]}/*/${parts.at(-1)}` : `/${parts.join("/")}`)),
 );
 fs.writeFileSync(
   path.join(OUT, "_headers"),

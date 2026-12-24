@@ -39,13 +39,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       siteName: siteConfig.name,
       title: `${title} | UICraft`,
       description: component.description,
-      images: ["/opengraph-image"],
     },
     twitter: {
       card: "summary_large_image",
       title: `${title} | UICraft`,
       description: component.description,
-      images: ["/twitter-image"],
     },
   };
 }

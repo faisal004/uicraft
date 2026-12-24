@@ -1,12 +1,10 @@
-// Captures each craft's social preview: a 1200×630 screenshot and a short looping mp4.
+// Records the looping clips the home page canvas plays, then uploads them to R2.
 //
-//   npm run dev            # in another terminal
-//   npm run og             # every craft
-//   npm run og pull-cord   # just the crafts you name
-//   npm run clips          # the playground canvas loops: public/clips/<slug>-<theme>.mp4 and .jpg, then uploads them to R2 (--no-push skips that)
+//   npm run dev               # in another terminal
+//   npm run clips             # every craft
+//   npm run clips pull-cord   # just the crafts you name (add --no-push to skip the upload)
 //
-// Files land in public/og/<slug>.png and public/og/<slug>.mp4. The craft's opengraph-image route
-// serves the png when it exists, and its metadata adds the mp4 as og:video.
+// Files land in public/clips/<slug>-<theme>.mp4 and .jpg.
 // Needs Playwright's Chromium (`npx playwright install chromium`) and ffmpeg on the PATH.
 
 import { execFileSync } from "node:child_process";
@@ -18,18 +16,11 @@ import { chromium } from "playwright";
 const BASE = process.env.OG_BASE_URL ?? "http://localhost:3000";
 const ROOT = path.resolve(import.meta.dirname, "..");
 const CONTENT = path.join(ROOT, "src/content/craft");
-const OUT = path.join(ROOT, "public/og");
 
-// The craft layout has a 240px sidebar at desktop widths, so a 1440px window leaves the stage
-// exactly 1200px wide.
+// The craft layout has a 240px sidebar at desktop widths, which is cropped out of the recording.
 const SIDEBAR = 240;
 const WIDTH = 1200;
 const HEIGHT = 630;
-const CLIP_SECONDS = 4;
-// Crafts whose story needs longer than that, in seconds.
-const LONGER = { "umbrella-qr": 11, "sundial-qr": 7, "lily-pond-qr": 10, "shattered-qr": 6, "stadium-qr": 9, "tiny-farm-qr": 24 };
-
-const CLIPS = process.argv.includes("--clips");
 const CLIPS_OUT = path.join(ROOT, "public/clips");
 const CLIP_LOOP_SECONDS = 5;
 const CARDS = JSON.parse(fs.readFileSync(path.join(ROOT, "src/lib/canvas-cards.json"), "utf8"));
@@ -80,15 +71,12 @@ const clipSize = (slug) => {
   return { width, height };
 };
 
-// How long to let a craft settle before the screenshot, in ms.
+// How long to let a craft settle before recording, in ms.
 const SETTLE = { "stadium-qr": 3500, "tiny-farm-qr": 3500, "text-to-particles": 4500, "vault-card": 3300, "world-clock-board": 3500, "svg-claw": 3200, "word-swap-claw": 4200 };
 
 // Small crafts get a close-up: the demo is enlarged with CSS zoom, so it renders sharp at the bigger
 // size while the stage's grid stays at its usual scale.
 const ZOOM = { "tasteful-button": 3, "tasteful-tabs": 2.5, "waving-flag": 2.5 };
-
-// Crafts whose best still comes after their action: how long to wait for it, in ms.
-const STILL_AFTER = { "umbrella-qr": 3000, "sundial-qr": 6000, "lily-pond-qr": 7500, "shattered-qr": 2500, "stadium-qr": 3100, "tiny-farm-qr": 8500 };
 
 // Crafts that only move when touched get a scripted touch while the video records.
 const ACTIONS = {
@@ -264,55 +252,6 @@ async function captureClip(browser, { slug, concept }, tmp, theme) {
   ]);
 }
 
-async function capture(browser, { slug, concept }, tmp) {
-  const context = await browser.newContext({
-    viewport: { width: SIDEBAR + WIDTH, height: HEIGHT },
-    colorScheme: "dark",
-    recordVideo: { dir: tmp, size: { width: SIDEBAR + WIDTH, height: HEIGHT } },
-  });
-  // The site reads its theme from localStorage before the first paint.
-  await context.addInitScript(() => localStorage.setItem("theme", "dark"));
-  const page = await context.newPage();
-  const started = Date.now();
-
-  await page.goto(`${BASE}/craft/${concept}/${slug}`, { waitUntil: "networkidle" });
-  // Hide the Next.js dev badge, and control panels a demo marks with data-og-hide.
-  await page.addStyleTag({ content: "nextjs-portal, [data-og-hide] { display: none !important; }" });
-  if (ZOOM[slug]) {
-    await page.addStyleTag({ content: `.craft-stage > :not(h1) { zoom: ${ZOOM[slug]}; }` });
-  }
-  await page.waitForTimeout(SETTLE[slug] ?? 2000);
-
-  const still = () =>
-    page.screenshot({
-      path: path.join(OUT, `${slug}.png`),
-      clip: { x: SIDEBAR, y: 0, width: WIDTH, height: HEIGHT },
-    });
-  const seconds = LONGER[slug] ?? CLIP_SECONDS;
-  if (!STILL_AFTER[slug]) await still();
-  const clipStart = Math.max(0, (Date.now() - started) / 1000 - 0.2);
-
-  await ACTIONS[slug]?.(page);
-  if (STILL_AFTER[slug]) {
-    await page.waitForTimeout(STILL_AFTER[slug]);
-    await still();
-  }
-  await page.waitForTimeout(seconds * 1000 - (STILL_AFTER[slug] ?? 0));
-
-  const video = page.video();
-  await context.close();
-  const webm = await video.path();
-
-  execFileSync("ffmpeg", [
-    "-y", "-loglevel", "error",
-    "-ss", clipStart.toFixed(2), "-i", webm, "-t", String(seconds),
-    "-vf", `crop=${WIDTH}:${HEIGHT}:${SIDEBAR}:0,fps=30`,
-    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "30", "-preset", "slow",
-    "-movflags", "+faststart", "-an",
-    path.join(OUT, `${slug}.mp4`),
-  ]);
-}
-
 // Use Playwright's own Chromium when it's installed. If it isn't, fall back to OG_CHROMIUM or the
 // newest complete headless Chromium already in Playwright's cache, so a stalled download doesn't block.
 // On a Mac it draws with the GPU: without it, heavy WebGL scenes record in slow motion.
@@ -351,22 +290,16 @@ if (list.length === 0) {
   process.exit(1);
 }
 
-fs.mkdirSync(CLIPS ? CLIPS_OUT : OUT, { recursive: true });
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "og-"));
+fs.mkdirSync(CLIPS_OUT, { recursive: true });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "clips-"));
 const browser = await launch();
 let failed = 0;
 
 for (const craft of list) {
   try {
-    if (CLIPS) {
-      for (const theme of ["dark", "light"]) await captureClip(browser, craft, tmp, theme);
-      const kb = (file) => Math.round(fs.statSync(path.join(CLIPS_OUT, file)).size / 1024);
-      console.log(`✓ ${craft.slug}  dark ${kb(`${craft.slug}-dark.mp4`)} KB  light ${kb(`${craft.slug}-light.mp4`)} KB`);
-      continue;
-    }
-    await capture(browser, craft, tmp);
-    const kb = (file) => Math.round(fs.statSync(path.join(OUT, file)).size / 1024);
-    console.log(`✓ ${craft.slug}  png ${kb(`${craft.slug}.png`)} KB  mp4 ${kb(`${craft.slug}.mp4`)} KB`);
+    for (const theme of ["dark", "light"]) await captureClip(browser, craft, tmp, theme);
+    const kb = (file) => Math.round(fs.statSync(path.join(CLIPS_OUT, file)).size / 1024);
+    console.log(`✓ ${craft.slug}  dark ${kb(`${craft.slug}-dark.mp4`)} KB  light ${kb(`${craft.slug}-light.mp4`)} KB`);
   } catch (error) {
     failed += 1;
     console.error(`✗ ${craft.slug}: ${error.message.split("\n")[0]}`);
@@ -375,7 +308,7 @@ for (const craft of list) {
 
 await browser.close();
 fs.rmSync(tmp, { recursive: true, force: true });
-if (CLIPS && !process.argv.includes("--no-push")) {
+if (!process.argv.includes("--no-push")) {
   const { pushClips } = await import("./push-clips.mjs");
   await pushClips(list.map((craft) => craft.slug));
 }

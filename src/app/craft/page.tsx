@@ -39,13 +39,11 @@ export const metadata: Metadata = {
     siteName: siteConfig.name,
     title: "UI Animation & Interaction Experiments | UICraft",
     description,
-    images: ["/opengraph-image"],
   },
   twitter: {
     card: "summary_large_image",
     title: "UI Animation & Interaction Experiments | UICraft",
     description,
-    images: ["/twitter-image"],
   },
 };
 
