@@ -1,6 +1,6 @@
 "use client";
 
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
   Component,
   useEffect,
@@ -23,13 +23,9 @@ import {
   Vector3,
 } from "three";
 
-/* -------------------------------------------------------------------------- */
-/*  Config                                                                    */
-/* -------------------------------------------------------------------------- */
-
 const LOOP_SECONDS = 6.5;
-const STATIC_PHASE = 0.3; // frame shown when reduced motion is on
-const MAX_DELTA = 0.1; // clamp so tab/scroll resumes don't jump the animation
+const STATIC_PHASE = 0.3;
+const MAX_DELTA = 0.1;
 
 const BACKGROUND = "#eeeeee";
 const GRID_LINE = "#bdbdbd";
@@ -39,8 +35,6 @@ const DARK = "#555555";
 
 const LEVEL_MIN = -9;
 const LEVEL_MAX = 2;
-// Scattered paths, checked against one another across the visible zoom levels.
-// Each tuple is [distance along motion, distance across, size, roll offset].
 const CUBE_LAYOUT: ReadonlyArray<readonly [number, number, number, number]> = [
   [-26.418, 0.930, 1.041, -0.114],
   [-12.118, -8.283, 0.721, -0.067],
@@ -78,13 +72,11 @@ const CUBE_LAYOUT: ReadonlyArray<readonly [number, number, number, number]> = [
   [-12.431, 1.158, 0.382, 0.155],
 ];
 
-// Camera sits on the small end of the field and looks toward the big end.
 const CAMERA_POSITION: [number, number, number] = [6, 11, 9];
-// Off-axis lens shift: puts the zoom centre (tiny cubes) at the lower right.
 const LENS_SHIFT_X = -0.35;
 const LENS_SHIFT_Y = 0.3;
 
-const SHADOW_EXTENT = 35; // half-width of the shadow frustum at zoom = 1
+const SHADOW_EXTENT = 35;
 const CAMERA_RADIUS = Math.hypot(...CAMERA_POSITION);
 const SQUARE_FOV = 40;
 
@@ -94,16 +86,6 @@ export const ROLLING_CUBES_DEFAULTS = {
   cubeSpeed: 2.5,
   smallCubeBoost: 3,
 } as const;
-
-/* -------------------------------------------------------------------------- */
-/*  Cube data (deterministic -> identical on server and client)               */
-/* -------------------------------------------------------------------------- */
-/*
- * The field is self-similar: every "level" is the same arrangement at 2x the
- * size, stretching away from the camera. The camera zooms by exactly 4x per
- * loop and every animated value depends on u = 2 * phase + level, so the frame
- * at phase 1 equals the frame at phase 0 and the loop is seamless.
- */
 
 function random(seed: number) {
   const value = Math.sin(seed * 127.1 + 78.233) * 43758.5453;
@@ -155,7 +137,6 @@ function octaveRate(level: number, smallCubeBoost: number) {
   return 1 + ((smallCubeBoost - 1) * Math.min(Math.max(-level, 0), 3)) / 3;
 }
 
-// Continuous across octave boundaries, so the zoom reset never resets a roll.
 function rollDistance(u: number, smallCubeBoost: number) {
   const level = Math.floor(u);
   let distance = 0;
@@ -167,16 +148,7 @@ function rollDistance(u: number, smallCubeBoost: number) {
   return distance + (u - level) * octaveRate(level, smallCubeBoost);
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Infinite grid floor                                                       */
-/* -------------------------------------------------------------------------- */
-/*
- * Procedural, anti-aliased grid in world space. Cell sizes are powers of two
- * chosen from on-screen size, so the grid looks identical after each 2x zoom
- * and fades out cleanly toward the horizon.
- */
-
-const GRID_VERTEX = /* glsl */ `
+const GRID_VERTEX = `
   varying vec2 vWorld;
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.0);
@@ -185,7 +157,7 @@ const GRID_VERTEX = /* glsl */ `
   }
 `;
 
-const GRID_FRAGMENT = /* glsl */ `
+const GRID_FRAGMENT = `
   uniform vec3 uBackground;
   uniform vec3 uLine;
   varying vec2 vWorld;
@@ -238,10 +210,6 @@ function GridFloor() {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Scene                                                                     */
-/* -------------------------------------------------------------------------- */
-
 function CubeField({
   animate,
   reducedMotion,
@@ -259,6 +227,7 @@ function CubeField({
 }) {
   const mesh = useRef<InstancedMesh>(null);
   const light = useRef<DirectionalLight>(null);
+  const invalidate = useThree((state) => state.invalidate);
   const time = useRef(0);
   const scratch = useMemo(
     () => ({
@@ -282,6 +251,10 @@ function CubeField({
     if (field.instanceColor) field.instanceColor.needsUpdate = true;
   }, []);
 
+  useEffect(() => {
+    invalidate();
+  }, [invalidate, reducedMotion, cameraAzimuth, cameraElevation, cubeSpeed, smallCubeBoost]);
+
   useFrame(({ camera, size }, delta) => {
     if (reducedMotion) {
       time.current = STATIC_PHASE * LOOP_SECONDS;
@@ -291,9 +264,7 @@ function CubeField({
     const phase = time.current / LOOP_SECONDS;
     const zoom = 2 ** (-2 * phase);
 
-    // Camera dolly toward the origin, plus off-axis lens shift.
     const cam = camera as PerspectiveCamera;
-    // Keep the square reference's horizontal view range on wide and tall screens.
     const aspect = size.width / Math.max(size.height, 1);
     cam.fov = MathUtils.radToDeg(
       2 * Math.atan(Math.tan(MathUtils.degToRad(SQUARE_FOV) / 2) / aspect),
@@ -312,7 +283,6 @@ function CubeField({
     cam.projectionMatrix.elements[9] = LENS_SHIFT_Y;
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
 
-    // Shadow frustum follows the zoom so shadows stay sharp at every scale.
     const sun = light.current;
     if (sun) {
       sun.position.set(-8 * zoom, 16 * zoom, 8 * zoom);
@@ -346,7 +316,6 @@ function CubeField({
       const full = cube.size;
       const size = Math.max(full * windows[levelIndex], 1e-5);
 
-      // Equal ground speed per octave makes small cubes turn faster.
       const travel =
         (distances[levelIndex] + cube.phaseOffset) / cube.relativeSize;
       const step = Math.floor(travel);
@@ -384,13 +353,10 @@ function CubeField({
         shadow-bias={-0.0004}
       />
       <GridFloor />
-      {/* Catches shadows on top of the grid without hiding it. */}
       <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[800, 800]} />
         <shadowMaterial transparent opacity={0.2} />
       </mesh>
-      {/* frustumCulled off: instance matrices change every frame, so the
-          bounding sphere from the initial identity matrices is wrong. */}
       <instancedMesh
         ref={mesh}
         args={[undefined, undefined, CUBES.length]}
@@ -403,10 +369,6 @@ function CubeField({
     </>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/*  Helpers                                                                   */
-/* -------------------------------------------------------------------------- */
 
 const REDUCED_QUERY = "(prefers-reduced-motion: reduce)";
 
@@ -428,7 +390,6 @@ function usePrefersReducedMotion() {
   );
 }
 
-/** Falls back to the flat background if WebGL is unavailable or the scene throws. */
 class SceneBoundary extends Component<
   { children: ReactNode },
   { failed: boolean }
@@ -444,10 +405,6 @@ class SceneBoundary extends Component<
     return this.state.failed ? null : this.props.children;
   }
 }
-
-/* -------------------------------------------------------------------------- */
-/*  Component                                                                 */
-/* -------------------------------------------------------------------------- */
 
 type InfiniteRollingCubesProps = {
   className?: string;
@@ -470,7 +427,6 @@ export default function InfiniteRollingCubes({
   const [visible, setVisible] = useState(true);
   const reducedMotion = usePrefersReducedMotion();
 
-  // Stop rendering entirely while offscreen.
   useEffect(() => {
     const el = wrapper.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
@@ -498,7 +454,7 @@ export default function InfiniteRollingCubes({
     >
       <SceneBoundary>
         <Canvas
-          shadows
+          shadows="percentage"
           dpr={[1, 1.75]}
           frameloop={reducedMotion ? "demand" : visible ? "always" : "never"}
           camera={{ fov: SQUARE_FOV, near: 0.1, far: 1500, position: CAMERA_POSITION }}
