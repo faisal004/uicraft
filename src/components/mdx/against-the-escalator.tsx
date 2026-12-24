@@ -716,7 +716,7 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
     const { clientWidth: w, clientHeight: hh } = host;
     if (!w || !hh) return;
     const aspect = w / hh;
-    const view = Math.max(8, 12 / aspect) / settings.zoom;
+    const view = Math.max(8, 9 / aspect) / settings.zoom;
     const pixel = settings.pixel * (w >= 700 ? 1 : 0.73);
     renderer.setSize(Math.round(w / pixel), Math.round(hh / pixel), false);
     camera.left = -view * aspect / 2;

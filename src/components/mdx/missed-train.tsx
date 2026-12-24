@@ -598,8 +598,8 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
       ctx.fillStyle = random() < 0.5 ? "#353840" : "#282a30";
       ctx.fillRect(Math.floor(random() * 64), Math.floor(random() * 64), 2, 1);
     }
-  }, 24, 8);
-  floor(asphalt, -0.57, 21.5, 80, 19);
+  }, 24, 16);
+  floor(asphalt, -0.57, 32, 80, 40);
   box(model, 0x77736c, 0, -0.52, 12.05, 80, 0.14, 0.2);
   for (let x = -30; x < 32; x += 2.6) box(model, 0xb9b39f, x, -0.565, 15.4, 1.3, 0.012, 0.11);
 
@@ -1130,7 +1130,7 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
     const { clientWidth: w, clientHeight: h } = host;
     if (!w || !h) return;
     const aspect = w / h;
-    const view = Math.max(15.2, 20 / aspect) / settings.zoom;
+    const view = Math.max(15.2, 11.5 / aspect) / settings.zoom;
     const pixel = settings.pixel * (w >= 700 ? 1 : 0.73);
     renderer.setSize(Math.round(w / pixel), Math.round(h / pixel), false);
     camera.left = -view * aspect / 2;
