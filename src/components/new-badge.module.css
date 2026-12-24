@@ -1,0 +1,72 @@
+.badge {
+  --leaf: #3f9b46;
+  --stem: #2c7a35;
+  --petal: #ee6f9d;
+  --heart: #f5b82e;
+  --ink: #236a2c;
+  --patch: #e0f2dc;
+  position: relative;
+  isolation: isolate;
+}
+
+.badge::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--patch);
+  clip-path: polygon(
+    0 2px, 1px 2px, 1px 1px, 2px 1px, 2px 0,
+    calc(100% - 2px) 0, calc(100% - 2px) 1px, calc(100% - 1px) 1px, calc(100% - 1px) 2px, 100% 2px,
+    100% calc(100% - 2px), calc(100% - 1px) calc(100% - 2px), calc(100% - 1px) calc(100% - 1px), calc(100% - 2px) calc(100% - 1px), calc(100% - 2px) 100%,
+    2px 100%, 2px calc(100% - 1px), 1px calc(100% - 1px), 1px calc(100% - 2px), 0 calc(100% - 2px)
+  );
+}
+
+:global(.dark) .badge {
+  --leaf: #6fce6d;
+  --stem: #48a350;
+  --petal: #ff94b8;
+  --heart: #ffd05c;
+  --ink: #86dc84;
+  --patch: #17301a;
+}
+
+.plant {
+  animation: grow 560ms steps(7, end) backwards;
+}
+
+:global(a:hover) .top,
+:global(a:focus-visible) .top {
+  animation: sway 720ms steps(1, end) infinite;
+}
+
+@keyframes grow {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes sway {
+  0%,
+  50% {
+    transform: none;
+  }
+  25% {
+    transform: translateX(-1px);
+  }
+  75% {
+    transform: translateX(1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plant,
+  :global(a:hover) .top,
+  :global(a:focus-visible) .top {
+    animation: none;
+  }
+}

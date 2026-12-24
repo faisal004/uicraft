@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 
+import { Slider } from "@/components/slider";
+
 export function CanvasSizeDemo() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [height, setHeight] = useState(150);
@@ -39,10 +41,19 @@ export function CanvasSizeDemo() {
         />
       </div>
       <div className="mt-4 grid gap-3 text-sm">
-        <label className="flex items-center gap-3">
-          CSS height: {height}px
-          <input type="range" min="150" max="270" step="30" value={height} onChange={(event) => setHeight(Number(event.target.value))} className="min-w-0 flex-1" />
-        </label>
+        <div className="flex items-center gap-3">
+          <span id="canvas-css-height" className="tabular-nums">CSS height: {height}px</span>
+          <Slider
+            labelledBy="canvas-css-height"
+            value={height}
+            min={150}
+            max={270}
+            step={30}
+            valueText={`${height}px`}
+            onChange={setHeight}
+            className="min-w-0 flex-1"
+          />
+        </div>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={matchBuffer} onChange={(event) => setMatchBuffer(event.target.checked)} />
           Match the drawing buffer to the displayed size

@@ -1,69 +1,69 @@
 "use client";
 
 import { Fragment, useState, type ReactNode } from "react";
-import { Code2, Eye, MousePointerClick } from "lucide-react";
+import { Tabs } from "@base-ui/react/tabs";
+import { Code2, Eye } from "lucide-react";
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TastefulTab, TastefulTabsList } from "@/components/tasteful-tabs";
+import { track } from "@/lib/analytics";
+import { cn } from "@/lib/utils";
 
 type CraftBlockProps = {
-  label?: string;
   preview: ReactNode;
   code?: ReactNode;
+  /** Set to false when the preview and code draw their own frames, like component demos do. */
+  framed?: boolean;
 };
 
-const triggerClassName =
-  "h-full flex-none gap-1.5 rounded-none border-0 px-2.5 text-[13px] font-medium text-foreground/50 hover:text-foreground data-active:text-foreground group-data-horizontal/tabs:after:-bottom-px";
+const frame = "border border-foreground/10 bg-(--craft-surface)";
 
-const panelClassName =
-  "min-w-0 border border-foreground/10 bg-(--craft-surface) outline-none";
-
-export function CraftBlock({ label = "Demo", preview, code }: CraftBlockProps) {
+export function CraftBlock({ preview, code, framed = true }: CraftBlockProps) {
   const [tab, setTab] = useState<string>("preview");
 
   return (
-    <Tabs
+    <Tabs.Root
       id="demo"
       value={tab}
-      onValueChange={(value) => setTab(String(value))}
-      className="mt-10 scroll-mt-20 gap-0 border border-foreground/10 bg-(--craft-muted-surface) p-1"
+      onValueChange={(value) => {
+        setTab(String(value));
+        track("demo_tab_viewed", { tab: String(value) });
+      }}
+      className="mt-10 flex scroll-mt-20 flex-col gap-4"
     >
-      <div className="flex h-10 items-center justify-between gap-3 pr-1 pl-2.5">
-        <span className="flex items-center gap-2 font-mono text-xs text-foreground/70">
-          <MousePointerClick className="size-3.5 text-foreground/45" aria-hidden="true" />
-          {label}
-        </span>
-        {code ? (
-          <TabsList variant="line" aria-label="Demo view" className="h-full gap-0 p-0">
-            <TabsTrigger value="preview" className={triggerClassName}>
-              <Eye className="size-3.5" aria-hidden="true" />
-              Preview
-            </TabsTrigger>
-            <TabsTrigger value="code" className={triggerClassName}>
-              <Code2 className="size-3.5" aria-hidden="true" />
-              Code
-            </TabsTrigger>
-          </TabsList>
-        ) : null}
-      </div>
+      {code ? (
+        <TastefulTabsList aria-label="Demo view">
+          <TastefulTab value="preview">
+            <Eye aria-hidden="true" />
+            Preview
+          </TastefulTab>
+          <TastefulTab value="code">
+            <Code2 aria-hidden="true" />
+            Code
+          </TastefulTab>
+        </TastefulTabsList>
+      ) : null}
 
       {/* Both panels stay in the server HTML so the source is crawlable.
           Remounting on activation lets demos measure themselves once visible. */}
-      <TabsContent
+      <Tabs.Panel
         value="preview"
         keepMounted
-        className={`${panelClassName} craft-preview overflow-hidden`}
+        className={cn("min-w-0 outline-none", framed && `${frame} craft-preview overflow-hidden`)}
       >
         <Fragment key={tab === "preview" ? "active" : "hidden"}>{preview}</Fragment>
-      </TabsContent>
+      </Tabs.Panel>
       {code ? (
-        <TabsContent
+        <Tabs.Panel
           value="code"
           keepMounted
-          className={`${panelClassName} max-h-[42rem] overflow-y-auto p-4 sm:p-6 [&>*:first-child]:mt-0 [&_ol]:max-w-none [&_p]:max-w-none [&_ul]:max-w-none`}
+          className={cn(
+            "max-h-[42rem] min-w-0 overflow-y-auto outline-none [&>*:first-child]:mt-0 [&_ol]:max-w-none [&_p]:max-w-none [&_ul]:max-w-none",
+            framed && `${frame} p-4 sm:p-6`,
+          )}
         >
           <Fragment key={tab === "code" ? "active" : "hidden"}>{code}</Fragment>
-        </TabsContent>
+        </Tabs.Panel>
       ) : null}
-    </Tabs>
+    </Tabs.Root>
   );
 }

@@ -1,0 +1,51 @@
+---
+title: Burrow Footer
+description: A footer dug into the ground. Each column of links has a room below it, and hovering the column turns on its lamp and wakes whoever lives there.
+category: sections
+order: 2
+updatedAt: 2026-12-24
+publishedAt: 2026-12-24
+assets:
+  - { label: dark.webp, href: /assets/burrow/dark.webp }
+  - { label: lit.webp, href: /assets/burrow/lit.webp }
+props:
+  - { name: columns, type: "FooterColumn[]", description: "Link columns, one per room. Use four. Any more are left out." }
+  - { name: tour, type: boolean, default: "true", description: "Lights the rooms one after another while nobody is hovering." }
+  - { name: children, type: ReactNode, description: "A closing line at the bottom, such as the copyright." }
+  - { name: images, type: "{ dark: string, lit: string }", description: "Paths to the two paintings, if you keep them elsewhere." }
+  - { name: className, type: string, description: "Classes for the footer." }
+---
+
+## Usage
+
+```tsx
+import { BurrowFooter } from "@/components/burrow-footer"
+
+const columns = [
+  { title: "Product", links: [{ label: "Pricing", href: "/pricing" }] },
+  { title: "Learn", links: [{ label: "Guides", href: "/guides" }] },
+  { title: "Company", links: [{ label: "About", href: "/about" }] },
+  { title: "Friends", links: [{ label: "Community", href: "/community" }] },
+]
+
+export function SiteFooter() {
+  return (
+    <BurrowFooter columns={columns}>
+      © 2026 Acme
+    </BurrowFooter>
+  )
+}
+```
+
+Save the images above to `public/assets/burrow`. From left to right the rooms are a workshop, a library, a kitchen, and a bedroom, so order your columns to match.
+
+## When to use it
+
+Use it when your links fall into four groups. With fewer, some rooms have no column above them.
+
+## How it behaves
+
+- Hovering or focusing a column lights the room below it. Hovering a room works too.
+- When nobody is hovering, the lamps come on one at a time while the footer is on screen.
+- On a phone the picture is twice as wide as the screen and slides to the room that is lit.
+- With reduced motion on, every room is lit and nothing moves.

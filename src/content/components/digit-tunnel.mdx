@@ -1,0 +1,89 @@
+---
+title: Digit Tunnel
+description: A short number or word repeated around an endless tunnel of seven-segment digits. Use it for a countdown, a loading screen, or a 404 page.
+category: backgrounds
+order: 1
+updatedAt: 2026-12-24
+publishedAt: 2026-12-24
+lab: digit-zoom
+props:
+  - { name: value, type: string, description: "What the tunnel shows, up to 12 characters. Digits, dashes, spaces, and most letters." }
+  - { name: speed, type: number, default: "1", description: "How fast the tunnel moves. Negative goes backward and 0 stops it." }
+  - { name: opening, type: number, default: "0", description: "Size of the empty middle, from 0 to 0.9 of the shorter side. Open it up to make room for children." }
+  - { name: follow, type: boolean, default: "true", description: "Moves the far end of the tunnel toward the mouse." }
+  - { name: label, type: string, description: "What screen readers hear in place of value." }
+  - { name: children, type: ReactNode, description: "Content in the middle, such as a message and a link." }
+  - { name: className, type: string, description: "Sets the size, background, and digit color. The digits use the text color." }
+---
+
+## Usage
+
+```tsx
+import { DigitTunnel } from "@/components/digit-tunnel"
+
+export function Hero() {
+  return <DigitTunnel value="2027" className="h-96 bg-black text-red-500" />
+}
+```
+
+## Countdown
+
+Pass a new `value` whenever the time changes. Keep the length the same, so the rings keep their shape.
+
+<DigitTunnelCountdownExample />
+
+```tsx
+const minutes = String(Math.floor(left / 60)).padStart(2, "0")
+const seconds = String(left % 60).padStart(2, "0")
+
+<DigitTunnel
+  value={`${minutes}-${seconds}`}
+  label="Launching soon"
+  className="h-96 bg-black text-amber-400"
+/>
+```
+
+## Loading screen
+
+Pad the percentage to three characters. The number is only decoration here, so give the real progress a `progressbar` role.
+
+<DigitTunnelLoadingExample />
+
+```tsx
+<DigitTunnel
+  value={String(progress).padStart(3, "0")}
+  label="Loading"
+  opening={0.4}
+  className="h-96"
+>
+  <div role="progressbar" aria-label="Loading" aria-valuenow={progress}>
+    {progress}%
+  </div>
+</DigitTunnel>
+```
+
+## 404 page
+
+`opening` clears the middle for a message and a way back.
+
+<DigitTunnelNotFoundExample />
+
+```tsx
+<DigitTunnel value="404" label="Error 404" opening={0.6} className="h-dvh bg-black text-red-500">
+  <h1>This page is gone</h1>
+  <a href="/">Go home</a>
+</DigitTunnel>
+```
+
+## When to use it
+
+Use it where one short value is the whole story and there is room for it. It moves all the time, so keep it away from text people need to read, and don't use it as the only place an important number appears.
+
+## How it behaves
+
+- The value reads left to right along the top and bottom of every ring, and downward along the sides.
+- A bright band spirals through the digits. The unlit segments stay faintly visible, like a real display.
+- It follows your theme, because the digits take the text color.
+- It stops drawing while it is off screen.
+- Changing the value does not announce it to screen readers each time. Use `label` for a steady description.
+- With reduced motion on, the tunnel stands still and only the value changes.

@@ -26,14 +26,14 @@ const components = {
   h2: (props: React.ComponentProps<"h2">) => (
     <h2
       id={slugify(textOf(props.children))}
-      className="mt-16 scroll-mt-20 text-balance text-2xl font-medium tracking-tight sm:mt-20"
+      className="mt-16 scroll-mt-24 text-balance text-2xl font-medium tracking-tight sm:mt-20"
       {...props}
     />
   ),
   h3: (props: React.ComponentProps<"h3">) => (
     <h3
       id={slugify(textOf(props.children))}
-      className="mt-12 scroll-mt-20 text-balance text-lg font-medium text-foreground"
+      className="mt-12 scroll-mt-24 text-balance text-lg font-medium text-foreground"
       {...props}
     />
   ),
@@ -73,7 +73,7 @@ function textOf(node: React.ReactNode): string {
   return "";
 }
 
-function renderMdx(source: string) {
+export function renderMdx(source: string) {
   return (
     <MDXRemote
       source={source}
@@ -129,7 +129,7 @@ export function MdxPage({ document, view = "craft" }: { document: ContentDocumen
       <CraftHeader document={document} />
       <div className="min-w-0 px-4 py-10 sm:px-8 sm:py-12 lg:px-12">
         <div className={BODY_GRID}>
-          <article className="mx-auto w-full max-w-3xl min-w-0 pb-24 [&>:first-child]:mt-0">
+          <article className="mx-auto w-full max-w-5xl min-w-0 pb-24 [&>:first-child]:mt-0">
             <CraftBlock
               preview={renderMdx(sections.preview)}
               code={sections.implementation ? renderMdx(sections.implementation) : undefined}
@@ -139,7 +139,7 @@ export function MdxPage({ document, view = "craft" }: { document: ContentDocumen
           </article>
 
           <aside className="hidden xl:block">
-            <div className="sticky top-14">
+            <div className="sticky top-24">
               <PageToc items={toc} />
               <SupportLinks />
             </div>
@@ -151,7 +151,7 @@ export function MdxPage({ document, view = "craft" }: { document: ContentDocumen
 }
 
 // The How it works page: an article column and, on wide screens, the "On this page" rail.
-const BODY_GRID = "mx-auto grid max-w-6xl gap-12 xl:grid-cols-[minmax(0,1fr)_13rem]";
+export const BODY_GRID = "mx-auto grid max-w-7xl gap-12 xl:grid-cols-[minmax(0,1fr)_13rem]";
 
 const dateFormat = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" });
 
@@ -165,7 +165,7 @@ function CraftHeader({ document }: { document: ContentDocument }) {
     <header className="border-b border-foreground/10 px-4 py-6 sm:px-8 lg:px-12">
       {/* Same grid as the body below, so the title lines up with the article column. */}
       <div className={BODY_GRID}>
-        <div className="mx-auto flex w-full max-w-3xl min-w-0 items-start justify-between gap-4">
+        <div className="mx-auto flex w-full max-w-5xl min-w-0 items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-foreground/55">
             {concept ? (

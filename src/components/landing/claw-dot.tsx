@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { Mascot } from "@/components/mascot";
 import { CLAW_END, clawPose } from "@/components/mdx/svg-claw";
 
 // Scene in viewBox units (500 × 250). The word is "uicraft" with a dotless i.
@@ -9,18 +10,26 @@ const BASELINE = 168;
 const FONT = 96;
 const STEM = { width: 13, height: 47 };
 const GAP = 7; // space either side of the stem
-const DOT = { size: 13, above: 18, grip: 34, hold: 5, startY: -80 }; // above: gap between the dot centre and the stem top
+// above: from the dot centre to the stem top, enough for the lower finger to pass over the letters.
+// grip: from the claw's joint to the dot centre.
+const DOT = { size: 19, above: 23, grip: 24, startY: -80 };
+const STROKE = 1.8;
+// Closed, each fingertip rests on the dot's edge, so half a stroke sits outside it.
+const TOUCH = DOT.size / 2 + STROKE / 2;
+const FINGER = `L 12 ${TOUCH + 3.5} L ${DOT.grip + 1} ${TOUCH}`;
+const OPEN = 0.45; // the lab claw opens 30 degrees, which would hit the u here
 const END = CLAW_END + 200;
 
 /** The SVG claw technique as a wordmark: a claw drops the dot onto the i. Hover or tap to replay. */
-export function ClawDot() {
-  const sceneRef = useRef<HTMLDivElement>(null);
+export function ClawDot({ wide = false }: { wide?: boolean }) {
+  const sceneRef = useRef<HTMLButtonElement>(null);
   const uRef = useRef<SVGTextElement>(null);
   const craftRef = useRef<SVGTextElement>(null);
   const carriageRef = useRef<SVGGElement>(null);
   const upperRef = useRef<SVGGElement>(null);
   const lowerRef = useRef<SVGGElement>(null);
-  const dotRef = useRef<SVGRectElement>(null);
+  const dotRef = useRef<SVGGElement>(null);
+  const edgeRef = useRef(0);
   const frameRef = useRef(0);
   const [layout, setLayout] = useState<{ start: number; stemX: number; craftX: number } | null>(null);
 
@@ -38,19 +47,36 @@ export function ClawDot() {
 
   const dotX = layout ? layout.stemX + STEM.width / 2 : 0;
   const dotY = BASELINE - STEM.height - DOT.above;
+  const inset = (layout?.start ?? 85) - 6;
+  const viewBox = wide ? `${inset} 74 ${500 - inset * 2} 82` : "0 0 500 250";
 
   function paint(time: number) {
-    const jointY = dotY - DOT.grip;
-    const pose = clawPose(time, 0, jointY - DOT.startY, DOT.hold);
-    const y = jointY - pose.offset;
-    carriageRef.current?.setAttribute("transform", `translate(${dotX} ${y}) rotate(90) scale(0.62)`);
-    upperRef.current?.setAttribute("transform", `rotate(${-pose.angle})`);
-    lowerRef.current?.setAttribute("transform", `rotate(${pose.angle})`);
-    dotRef.current?.setAttribute("y", String((pose.holding ? y + DOT.grip : dotY) - DOT.size / 2));
+    const jointX = wide ? dotX - DOT.grip : dotX;
+    const jointY = wide ? dotY : dotY - DOT.grip;
+    const travel = wide ? jointX - edgeRef.current + DOT.grip + DOT.size : jointY - DOT.startY;
+    const pose = clawPose(time, 0, travel, 0);
+    const angle = pose.angle * OPEN;
+    const x = wide ? jointX - pose.offset : jointX;
+    const y = wide ? jointY : jointY - pose.offset;
+    const orientation = wide ? "" : "rotate(90)";
+    carriageRef.current?.setAttribute("transform", `translate(${x} ${y}) ${orientation}`);
+    upperRef.current?.setAttribute("transform", `rotate(${-angle})`);
+    lowerRef.current?.setAttribute("transform", `rotate(${angle})`);
+    const mascotX = pose.holding && wide ? x + DOT.grip : dotX;
+    const mascotY = pose.holding && !wide ? y + DOT.grip : dotY;
+    dotRef.current?.setAttribute("transform", `translate(${mascotX - DOT.size / 2} ${mascotY - DOT.size / 2})`);
+  }
+
+  /** Finds the footer's own left edge in viewBox units, so the claw comes from there and not from the padding. */
+  function measureEdge() {
+    const matrix = sceneRef.current?.querySelector("svg")?.getScreenCTM();
+    const footer = sceneRef.current?.closest("footer");
+    if (matrix && footer) edgeRef.current = (footer.getBoundingClientRect().left - matrix.e) / matrix.a;
   }
 
   function play() {
     if (frameRef.current) return; // already running
+    measureEdge();
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       paint(END);
       return;
@@ -66,10 +92,11 @@ export function ClawDot() {
 
   useEffect(() => {
     if (!layout) return;
-    paint(0);
+    measureEdge();
+    paint(END);
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (!entry?.isIntersecting) return;
+        if (!entry || entry.intersectionRatio < 0.5) return;
         observer.disconnect();
         play();
       },
@@ -83,16 +110,23 @@ export function ClawDot() {
     };
     // Playback reads the measured layout through paint's closure.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout]);
+  }, [layout, wide]);
 
   return (
-    <div
+    <button
+      type="button"
       ref={sceneRef}
       onPointerEnter={play}
       onClick={play}
-      className="w-full max-w-sm cursor-pointer text-foreground"
+      aria-label="Replay the UICraft mascot drop"
+      className={`block w-full cursor-pointer text-foreground focus-visible:outline-2 focus-visible:outline-(--craft-accent) ${wide ? "" : "max-w-sm"}`}
     >
-      <svg viewBox="0 0 500 250" className="block w-full" role="img" aria-label="A claw drops the dot onto the i of uicraft">
+      <svg
+        viewBox={viewBox}
+        preserveAspectRatio={wide ? "xMidYMax meet" : undefined}
+        className={`block w-full ${wide ? "aspect-[4/1] overflow-visible" : ""}`}
+        aria-hidden="true"
+      >
         <g
           fill="currentColor"
           fontFamily="var(--font-geist-sans), Arial, sans-serif"
@@ -107,25 +141,28 @@ export function ClawDot() {
         </g>
         {layout ? (
           <>
-            <rect ref={dotRef} x={dotX - DOT.size / 2} y={-DOT.size} width={DOT.size} height={DOT.size} rx="1" fill="currentColor" />
+            <g ref={dotRef} transform={`translate(${dotX - DOT.size / 2} ${-DOT.size})`}>
+              <Mascot size={DOT.size} />
+            </g>
             <g
               ref={carriageRef}
               fill="none"
               stroke="currentColor"
-              strokeWidth="3"
+              strokeWidth={STROKE}
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
-              transform={`translate(${dotX} -200)`}
+              pointerEvents="none"
+              transform={`translate(${dotX} -400)`}
             >
-              <path d="M -500 0 H 0" />
-              <g ref={upperRef}><path d="M 0 0 L 28 -25 L 56 -7" /></g>
-              <g ref={lowerRef}><path d="M 0 0 L 28 25 L 56 7" /></g>
-              <circle r="9" fill="var(--craft-muted-surface)" />
+              <path d="M -4000 0 H 0" />
+              <g ref={upperRef}><path d={`M 0 0 ${FINGER}`} transform="scale(1 -1)" /></g>
+              <g ref={lowerRef}><path d={`M 0 0 ${FINGER}`} /></g>
+              <circle r="4.5" fill="var(--craft-sidebar)" />
             </g>
           </>
         ) : null}
       </svg>
-    </div>
+    </button>
   );
 }

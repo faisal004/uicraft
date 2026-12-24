@@ -1,0 +1,82 @@
+---
+title: Blob Carousel
+description: A photo carousel where one color pulls together into a gooey blob, jumps to the next photo, and fills it in.
+category: carousels
+order: 2
+updatedAt: 2026-12-22
+publishedAt: 2026-12-22
+lab: blob-carousel
+dependencies: ["lucide-react"]
+assets:
+  - { label: balloons.jpg, href: /assets/green-carousel/balloons.jpg }
+  - { label: matcha.jpg, href: /assets/green-carousel/matcha.jpg }
+  - { label: lime.jpg, href: /assets/green-carousel/lime.jpg }
+  - { label: pea-soup.jpg, href: /assets/green-carousel/pea-soup.jpg }
+props:
+  - { name: slides, type: "{ src, alt, hue?, swatch? }[]", description: "The photos, in order. hue sets the color to pick out of that photo, and swatch colors its dot." }
+  - { name: index, type: number, description: "The slide to show, when you control it." }
+  - { name: defaultIndex, type: number, default: "0", description: "The first slide, when you don't." }
+  - { name: onIndexChange, type: "(index: number) => void", description: "Called when a button, swipe, click, arrow key, or autoplay asks for another slide." }
+  - { name: autoplay, type: number, default: "0", description: "Milliseconds between slides. 0 turns it off." }
+  - { name: speed, type: number, default: "1", description: "Speed of the whole transition. 2 is twice as fast." }
+  - { name: controls, type: boolean, default: "true", description: "Show the bar with arrows and dots." }
+  - { name: label, type: string, default: "\"Photos\"", description: "Name of the carousel for screen readers." }
+  - { name: hue, type: number, description: "The color to pick out of every photo, from 0 to 360. Left out, each photo's strongest color is used." }
+  - { name: hueRange, type: number, default: "46", description: "How far from that hue a color can be and still count, in degrees." }
+  - { name: blobSize, type: number, default: "0.1", description: "Radius of the blob, as a share of the card's width." }
+  - { name: hop, type: number, default: "0.22", description: "How high the blob jumps, as a share of the card's height." }
+  - { name: reveal, type: "\"blob\" | \"dots\" | \"fade\"", default: "\"blob\"", description: "How the rest of the photo appears after its color lands." }
+  - { name: cardWidth, type: number, default: "0.58", description: "Width of a photo as a share of the stage. Short stages make it smaller so it fits." }
+  - { name: className, type: string, description: "Classes for the stage. Set the height here, such as h-96. The default is h-[34rem]." }
+---
+
+## Usage
+
+```tsx
+import { BlobCarousel } from "@/components/blob-carousel"
+
+const slides = [
+  { src: "/balloons.jpg", alt: "Green heart-shaped balloons", hue: 100 },
+  { src: "/matcha.jpg", alt: "A heap of matcha powder", hue: 100 },
+  { src: "/lime.jpg", alt: "A lime on an orange background", hue: 100 },
+]
+
+export function Greens() {
+  return <BlobCarousel slides={slides} label="Green photos" />
+}
+```
+
+## Choosing the color
+
+Each photo gives up one color. Leave `hue` out and the component finds the strongest one itself, as it does here, so any set of photos works.
+
+<BlobAnyColorExample />
+
+Set `hue` when it picks the wrong thing. The lime above sits on an orange background, for example, so the main demo asks for green. Red is 0, yellow 60, green 120, blue 240.
+
+```tsx
+<BlobCarousel hue={100} slides={slides} />
+
+<BlobCarousel
+  slides={[
+    { src: "/lime.jpg", alt: "A lime", hue: 100 },
+    { src: "/apple.jpg", alt: "A red apple", hue: 0 },
+  ]}
+/>
+```
+
+## When to use it
+
+It works best for a small set of photos that share a color: a product in one shade, a seasonal collection, a brand color found in the real world. A black and white photo has no color to gather, so a circle from its middle is used instead.
+
+## How it behaves
+
+Thousands of small particles take their colors from the photo. Drawn close together they merge into one liquid shape. They gather, jump, and land exactly where that color sits in the next photo.
+
+- Photos are cropped to a 4:5 portrait. The neighbors stay dark, so the middle one stands out.
+- Photos from another domain need to allow cross-origin access, because the component reads their pixels. Without it, the carousel still works, but photos swap without the effect.
+- Clicking through quickly doesn't stack up animations. The one in progress finishes, then it goes straight to the slide you landed on, taking the shorter way round.
+- Swipe, arrow keys, and the bar all work. Screen readers hear the new photo's `alt` text.
+- Autoplay waits while someone hovers or focuses the carousel, and when it is off screen.
+- With reduced motion on, photos swap without the animation and autoplay stays off.
+- Until the photos are ready, or if WebGL 2 isn't available, it shows the current photo as an ordinary image.

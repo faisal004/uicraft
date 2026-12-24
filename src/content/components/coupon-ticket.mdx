@@ -1,0 +1,68 @@
+---
+title: Coupon Ticket
+description: An offer shaped like a ticket. Claim it and the end tears off, tumbles up the page, and leaves a check behind.
+category: cards
+order: 3
+updatedAt: 2026-12-23
+publishedAt: 2026-12-23
+lab: tear-off-ticket
+dependencies: ["lucide-react"]
+props:
+  - { name: title, type: string, description: "The offer, in large type. Keep it short, such as 20% off." }
+  - { name: onClaim, type: "(code: string) => Promise<unknown> | void", description: "Called with the code in capitals. Resolve to tear the ticket. Throw an Error to refuse the code and show its message." }
+  - { name: description, type: string, description: "One line under the offer, such as when it ends." }
+  - { name: defaultCode, type: string, description: "A code to fill in, so claiming takes one click." }
+  - { name: defaultClaimed, type: boolean, default: "false", description: "Start already torn, with no animation. Pass defaultCode with it." }
+  - { name: label, type: string, default: "\"Discount code\"", description: "Placeholder and screen reader label for the field." }
+  - { name: hint, type: string, description: "Help text under the field. Errors take its place." }
+  - { name: claimLabel, type: string, default: "\"Claim\"", description: "Text on the end that tears off. Keep it to one short word." }
+  - { name: claimedLabel, type: string, default: "\"You're in\"", description: "Text left where the end was." }
+  - { name: claimedMessage, type: string, default: "\"Discount applied.\"", description: "Line under the field after a claim." }
+  - { name: ticket, type: string, default: "\"#ffd23f\"", description: "Color of the ticket. Use a light one, since its text is dark." }
+  - { name: className, type: string, description: "Classes for the ticket, such as its width." }
+---
+
+## Usage
+
+```tsx
+import { CouponTicket } from "@/components/coupon-ticket"
+
+export function Offer() {
+  return (
+    <CouponTicket
+      title="20% off"
+      description="Your next order, until 31 January"
+      defaultCode="WELCOME20"
+      onClaim={async (code) => {
+        const result = await applyDiscount(code)
+        if (result.error) throw new Error(result.error)
+      }}
+    />
+  )
+}
+```
+
+`applyDiscount` stands for your own request. Check the code on your server, because anything checked only in the browser can be read or skipped.
+
+## Several offers
+
+Give each offer its own color. Every ticket is claimed on its own.
+
+<CouponOffersExample />
+
+```tsx
+<CouponTicket title="Free shipping" ticket="#7fe3b5" defaultCode="SHIPFREE" onClaim={claim} />
+<CouponTicket title="$10 off" ticket="#ffb3cf" defaultCode="TENOFF" onClaim={claim} />
+```
+
+## When to use it
+
+Use it for an offer that stands alone, such as on a landing page, in an account, or after an order. Inside a checkout, use [Checkout Form](/components/checkout-form), which has a tiny version in the discount field.
+
+## How it behaves
+
+- The whole end of the ticket is the button. It lifts when you point at it and tugs at its holes while the code is checked.
+- If the code is refused, the ticket shakes and the error appears with the code still filled in.
+- The torn end is drawn on top of the page, so it flies off the top of the screen even if the ticket sits in a box that hides overflow.
+- After a claim, focus moves to the text left behind, so screen readers read it.
+- With reduced motion on, the end disappears without flying.

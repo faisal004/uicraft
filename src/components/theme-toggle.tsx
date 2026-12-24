@@ -1,6 +1,7 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
+import { track } from "@/lib/analytics";
 import { playClick } from "@/lib/click";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +26,7 @@ export function ThemeToggle({
   function toggleTheme() {
     playClick();
     const nextDark = !document.documentElement.classList.contains("dark");
+    track("theme_changed", { theme: nextDark ? "dark" : "light" });
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     if (reduceMotion || typeof document.startViewTransition !== "function") {
@@ -32,14 +34,7 @@ export function ThemeToggle({
       return;
     }
 
-    const root = document.documentElement;
-    root.dataset.themeFold = nextDark ? "right" : "left";
-    const transition = document.startViewTransition(() => {
-      applyTheme(nextDark);
-    });
-    transition.finished.finally(() => {
-      delete root.dataset.themeFold;
-    });
+    document.startViewTransition(() => applyTheme(nextDark));
   }
 
   return (
