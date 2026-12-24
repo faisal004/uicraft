@@ -72,7 +72,7 @@ void main() {
   float px = fwidth(p.y);
   vec2 n = vec2(cos(uLean), sin(uLean));
   float reach = 0.5 * (uAspect * n.x + n.y);
-  float fold = mix(reach + 0.001, -reach - uCurl - 0.35, uT);
+  float fold = mix(reach + 0.001, -reach - uCurl - 0.14, uT);
   float s = dot(p, n) - fold;
   float settle = smoothstep(0.0, 0.06, uT) * (1.0 - smoothstep(0.86, 1.0, uT));
 
@@ -95,7 +95,7 @@ void main() {
     vec3 print = photo(uFrom, uCropFrom, toUv(high));
     vec3 back = mix(uPaper, uPaper * dot(print, vec3(0.3, 0.59, 0.11)), 0.14);
     float round_ = clamp(s / uCurl, 0.0, 1.0);
-    back *= 0.97 - 0.42 * pow(round_, 2.2) + 0.09 * exp(-pow((round_ - 0.35) / 0.2, 2.0));
+    back *= 1.02 - 0.42 * pow(round_, 2.2) + 0.09 * exp(-pow((round_ - 0.35) / 0.2, 2.0));
     back *= 0.94 + 0.06 * smoothstep(0.0, 0.25, -s);
     color = mix(color, back, clamp(0.5 - gap / px, 0.0, 1.0));
     float seam = smoothstep(uCurl, uCurl - px * 1.5, s);
@@ -220,7 +220,7 @@ function createEngine(host: HTMLElement, slides: Slide[], start: number, setting
       advance();
       return;
     }
-    const eased = begin ? 1 - (1 - active.t) ** 2 : active.t * active.t * (3 - 2 * active.t);
+    const eased = begin ? 1 - (1 - active.t) ** 2 : active.t * (0.4 + active.t * (1.8 - 1.2 * active.t));
     active.progress = begin + (goal - begin) * eased;
     draw(active);
     raf = requestAnimationFrame(frame);

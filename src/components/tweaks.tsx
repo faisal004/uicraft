@@ -5,6 +5,7 @@ import { Switch } from "@base-ui/react/switch";
 import { SlidersHorizontal } from "lucide-react";
 
 import { Slider } from "@/components/slider";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { pillThumb, pillTrack } from "@/components/tasteful-tabs";
 import { cn } from "@/lib/utils";
 
@@ -120,6 +121,47 @@ export function TweakChoice<Value extends string>({
         ))}
       </div>
     </fieldset>
+  );
+}
+
+/** The same choice as a dropdown, for more options than fit in a row. */
+export function TweakSelect<Value extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: Value;
+  options: readonly Value[];
+  onChange: (value: Value) => void;
+}) {
+  const id = useId();
+
+  return (
+    <div className="min-w-0">
+      <span id={id} className={cn("block", tweakLabel)}>
+        {label}
+      </span>
+      <Select value={value} onValueChange={(next) => next && onChange(next as Value)}>
+        <SelectTrigger
+          aria-labelledby={id}
+          className={cn(
+            pillTrack,
+            "mt-2 w-full border-0 py-1 pr-3 pl-3.5 text-xs font-medium capitalize focus-visible:ring-2 focus-visible:ring-(--craft-accent) data-[size=default]:h-9 dark:hover:bg-zinc-900",
+          )}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false}>
+          {options.map((option) => (
+            <SelectItem key={option} value={option} className="py-1.5 pl-2.5 text-[13px] capitalize">
+              {option}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }
 

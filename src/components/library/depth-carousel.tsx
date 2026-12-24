@@ -159,7 +159,7 @@ void main() {
     vec2 q = gl_PointCoord - 0.5;
     float r = dot(q, q);
     if (r > 0.25) discard;
-    vec3 dot_ = paint(mix(depth, luma(photo), 0.35), photo) * (1.5 - r * 2.0) + spark * seam * 0.8;
+    vec3 dot_ = paint(mix(depth, luma(photo), 0.35), photo) * (1.9 - r * 2.4) + spark * seam * 0.8;
     float alpha = strength * (1.0 - smoothstep(0.16, 0.25, r));
     outColor = vec4(clamp(dot_, 0.0, 1.0), alpha);
     return;
@@ -182,13 +182,13 @@ void main() {
     float level;
     float edge;
     blend((floor(at) + 0.5) / cells, tone, level, edge);
-    float v = smoothstep(0.08, 0.92, mix(level, luma(tone), 0.4));
+    float v = sqrt(smoothstep(0.02, 0.85, mix(level, luma(tone), 0.45)));
     float index = floor(v * 14.99);
     if (abs(edge - uSweep) < 0.09) index = floor(hash(floor(at) + floor(uTime * 24.0)) * 15.0);
     vec2 inside = fract(at);
     vec2 shrink = vec2(1.0 / 15.0, 1.0);
     float glyph = textureGrad(uGlyphs, vec2((index + inside.x) / 15.0, inside.y), dFdx(at) * shrink, dFdy(at) * shrink).r;
-    styled = paint(max(v, 0.45), tone * 1.25) * glyph;
+    styled = paint(max(v, 0.55), tone * 1.4) * glyph;
     seam *= 0.4;
   } else if (uLook == 5) {
     float rows = mix(28.0, 110.0, uDetail);

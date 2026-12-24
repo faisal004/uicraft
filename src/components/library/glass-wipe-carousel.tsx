@@ -64,11 +64,15 @@ void main() {
   float x = along - mix(-reach - half_ - 0.05, reach + half_ + 0.05, uT);
   float inside = abs(x) - half_;
 
-  vec3 color;
-  if (inside > 0.0) {
-    color = x > 0.0 ? photo(uFrom, uCropFrom, vUv) : photo(uTo, uCropTo, vUv);
-    color *= 1.0 - 0.34 * exp(-inside / 0.035);
-  } else {
+  float pane = clamp(0.5 - inside / fwidth(along), 0.0, 1.0);
+
+  vec3 bare = vec3(0.0);
+  vec3 color = vec3(0.0);
+  if (pane < 1.0) {
+    bare = x > 0.0 ? photo(uFrom, uCropFrom, vUv) : photo(uTo, uCropTo, vUv);
+    bare *= 1.0 - 0.34 * exp(-max(inside, 0.0) / 0.035);
+  }
+  if (pane > 0.0) {
     float rib = 2.0 * half_ / max(1.0, floor(uRibs + 0.5));
     float cell = floor((x + half_) / rib);
     float n = fract((x + half_) / rib) * 2.0 - 1.0;
@@ -76,7 +80,6 @@ void main() {
     float swap = smoothstep(half_ * 0.55, -half_ * 0.55, middle + n * rib * 0.5);
     float push = (n * 1.7 + n * n * n * 1.6) * rib * uBend;
     vec2 step_ = -axis * uDir / scale;
-    color = vec3(0.0);
     for (int i = 0; i < 5; i++) {
       float blur = (float(i) - 2.0) * 0.07 * rib * (1.0 + abs(n) * 2.0) * uBend;
       color.r += through(vUv + step_ * (push * 0.94 + blur), swap).r;
@@ -86,9 +89,9 @@ void main() {
     color /= 5.0;
     color *= 1.04 - 0.3 * pow(abs(n), 6.0) - 0.08 * n;
     color += vec3(0.95, 0.98, 1.0) * (0.2 * exp(-pow((n + 0.58) / 0.1, 2.0)) + 0.07 * exp(-pow((n - 0.5) / 0.2, 2.0)));
-    color += vec3(0.95, 0.98, 1.0) * 0.55 * exp(inside / 0.004);
+    color += vec3(0.95, 0.98, 1.0) * 0.55 * exp(min(inside, 0.0) / 0.004);
   }
-  outColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+  outColor = vec4(clamp(mix(bare, color, pane), 0.0, 1.0), 1.0);
 }`;
 
 const UNIFORMS = [

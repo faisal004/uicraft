@@ -466,7 +466,6 @@ export function InkCarousel({
               >
                 <span
                   className="block h-2 w-2 rounded-full bg-current opacity-40 transition-[width,opacity] duration-300 ease-out group-hover:opacity-75 group-aria-current:w-6 group-aria-current:opacity-100 motion-reduce:transition-none"
-                  style={position === current ? { background: color } : undefined}
                 />
               </button>
             ))}

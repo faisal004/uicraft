@@ -73,7 +73,7 @@ void main() {
   vTurn = turn;
 
   vec2 size = 2.0 * vec2(uAspect, 1.0) / vec2(uGrid);
-  vec3 p = vec3((center.x - 0.5) * 2.0 * uAspect, (0.5 - center.y) * 2.0, lift * size.x * 0.75);
+  vec3 p = vec3((center.x - 0.5) * 2.0 * uAspect, (0.5 - center.y) * 2.0, lift * size.x * mix(0.75, -0.5, smoothstep(0.6, 1.4, size.x)));
   p += vec3(local.x * size.x * cos(angle), -local.y * size.y, -local.x * size.x * sin(angle));
   float z = p.z - uFocal;
   gl_Position = vec4(p.x * uFocal / uAspect / uMargin, p.y * uFocal / uMargin, -1.0025 * z - 0.1, -z);

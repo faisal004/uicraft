@@ -42,7 +42,7 @@ import { TubeButton } from "@/components/library/tube-button";
 import { TableButton } from "@/components/library/table-button";
 import { PressButton } from "@/components/library/press-button";
 import { FishingButton } from "@/components/library/fishing-button";
-import { TweakAction, TweakChoice, TweakRange, Tweaks, TweakSwitch } from "@/components/tweaks";
+import { TweakAction, TweakChoice, TweakRange, TweakSelect, Tweaks, TweakSwitch } from "@/components/tweaks";
 import { cn } from "@/lib/utils";
 
 const countries = [
@@ -642,7 +642,7 @@ function DepthCarouselDemo() {
       className="block p-0 sm:p-0"
       tweaks={
         <>
-          <TweakChoice label="Look" value={look} options={depthLooks} onChange={setLook} />
+          <TweakSelect label="Look" value={look} options={depthLooks} onChange={setLook} />
           <TweakRange label="Depth" value={depth} min={0} max={1} step={0.05} decimals={2} onChange={setDepth} />
           <TweakRange label="Detail" value={detail} min={0} max={1} step={0.05} decimals={2} onChange={setDetail} />
         </>
