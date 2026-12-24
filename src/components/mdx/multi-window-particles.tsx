@@ -2,22 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 
-// Every window (or every embedded canvas) is a "peer". Peers share where they
-// sit on the physical screen, plus their cursor and clicks, then each one
-// draws the same scene in screen coordinates. Particle positions come only
-// from the shared clock and the shared peer list, so every window computes
-// identical particles and the scene lines up across the gap between windows.
-
 type Point = { x: number; y: number };
 
 type PeerState = {
   id: string;
   hue: number;
-  x: number; // screen-space left of the canvas, in CSS pixels
-  y: number; // screen-space top of the canvas
+  x: number;
+  y: number;
   w: number;
   h: number;
-  cursor: Point | null; // screen-space pointer, when it is over this canvas
+  cursor: Point | null;
 };
 
 type Peer = PeerState & { seen: number };
@@ -36,8 +30,8 @@ const RING_POINTS = 420;
 const HALO_POINTS = 260;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const CURSOR_RADIUS = 110;
-const PULSE_SPEED = 700; // px per second
-const PULSE_LIFE = 2_200; // ms
+const PULSE_SPEED = 700;
+const PULSE_LIFE = 2_200;
 
 const random = (seed: number) => {
   const value = Math.sin(seed * 12.9898 + 78.233) * 43_758.5453;
@@ -52,8 +46,6 @@ const hashHue = (id: string) => {
 
 const blobRadius = (peer: { w: number; h: number }) => Math.max(45, Math.min(150, Math.min(peer.w, peer.h) * 0.2));
 
-// Where the page's content area starts on the monitor. screenX/Y point at the
-// outer window, so add the browser chrome (tabs, address bar) above the page.
 function contentOrigin() {
   const chromeX = Math.max(0, (window.outerWidth - window.innerWidth) / 2);
   const chromeY = Math.max(0, window.outerHeight - window.innerHeight - chromeX);
@@ -72,7 +64,6 @@ export function MultiWindowParticles({ className, style }: { className?: string;
     const id = Math.random().toString(36).slice(2, 10);
     const hue = hashHue(id);
     const peers = new Map<string, Peer>();
-    // Smoothed positions so remote windows glide instead of jumping between messages.
     const shown = new Map<string, { cx: number; cy: number; r: number }>();
     let pulses: Pulse[] = [];
     const channel = "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL) : null;
@@ -80,7 +71,7 @@ export function MultiWindowParticles({ className, style }: { className?: string;
     const frozenTime = Date.now() / 1000;
 
     let self: PeerState = { id, hue, x: 0, y: 0, w: 0, h: 0, cursor: null };
-    let pointer: Point | null = null; // in canvas-local CSS pixels
+    let pointer: Point | null = null;
     let scale = 1;
     let lastSent = "";
     let lastSentAt = 0;
@@ -185,8 +176,6 @@ export function MultiWindowParticles({ className, style }: { className?: string;
 
       const t = reducedMotion ? frozenTime : now / 1000;
 
-      // Every cursor pushes particles aside; every click sends out a ring wave.
-      // Both are shared, so the same push shows up in every window.
       const displace = (x: number, y: number): Point => {
         let ox = 0;
         let oy = 0;
@@ -216,9 +205,6 @@ export function MultiWindowParticles({ className, style }: { className?: string;
         return { x: x + ox, y: y + oy };
       };
 
-      // Motion trails: instead of clearing, darken the last frame a little.
-      // When this window moves, slide the old frame the other way first so the
-      // trails stay pinned to the screen rather than smearing with the window.
       context.setTransform(1, 0, 0, 1, 0, 0);
       if (previousOrigin && (previousOrigin.x !== self.x || previousOrigin.y !== self.y)) {
         context.globalCompositeOperation = "copy";
@@ -229,11 +215,9 @@ export function MultiWindowParticles({ className, style }: { className?: string;
       context.fillStyle = reducedMotion ? "#05060a" : "rgba(5, 6, 10, 0.24)";
       context.fillRect(0, 0, canvas.width, canvas.height);
 
-      // Shift the whole screen-space scene so this window shows only its own slice.
       context.setTransform(scale, 0, 0, scale, -self.x * scale, -self.y * scale);
       context.globalCompositeOperation = "lighter";
 
-      // Streams first, so the spheres sit on top of where they connect.
       for (let a = 0; a < blobs.length; a++) {
         for (let b = a + 1; b < blobs.length; b++) {
           const from = blobs[a];
@@ -253,13 +237,11 @@ export function MultiWindowParticles({ className, style }: { className?: string;
           for (let i = 0; i < total; i++) {
             const seed = pairSeed * 1_000 + i;
             const forward = i % 2 === 0;
-            // Constant speed in pixels, so long gaps don't make particles race.
             const speed = (120 + random(seed) * 90) / distance;
             const phase = (t * speed + random(seed + 1)) % 1;
             const p = forward ? phase : 1 - phase;
             const u = 1 - p;
 
-            // Point on the curved centre line and its direction.
             const cx = u * u * from.cx + 2 * u * p * mx + p * p * to.cx;
             const cy = u * u * from.cy + 2 * u * p * my + p * p * to.cy;
             const tx = 2 * u * (mx - from.cx) + 2 * p * (to.cx - mx);
@@ -268,7 +250,6 @@ export function MultiWindowParticles({ className, style }: { className?: string;
             const px = -ty / tl;
             const py = tx / tl;
 
-            // Two strands twist around the line like a double helix, widest in the middle.
             const spark = random(seed + 2) < 0.18;
             const strand = i % 4 < 2 ? 0 : Math.PI;
             const twist = p * distance * 0.035 - t * 2.4 + strand;
@@ -291,7 +272,6 @@ export function MultiWindowParticles({ className, style }: { className?: string;
         const { cx, cy, r } = blob;
         const pulseBeat = 1 + 0.04 * Math.sin(t * 2.2 + blob.seed);
 
-        // Trails keep about 1/0.24 of each frame, so glows are drawn faint and build up.
         const glow = context.createRadialGradient(cx, cy, 0, cx, cy, r * 2.4);
         glow.addColorStop(0, `hsla(${blob.hue}, 100%, 75%, ${reducedMotion ? 0.32 : 0.15})`);
         glow.addColorStop(0.35, `hsla(${blob.hue}, 95%, 55%, ${reducedMotion ? 0.12 : 0.05})`);
@@ -305,7 +285,6 @@ export function MultiWindowParticles({ className, style }: { className?: string;
         context.fillStyle = core;
         context.fillRect(cx - r * 0.5, cy - r * 0.5, r, r);
 
-        // Rotation shared by the sphere and its ring: spin around Y, tilt around X.
         const spin = t * 0.35 + blob.seed;
         const tilt = 0.45 + Math.sin(t * 0.25 + blob.seed) * 0.25;
         const cosS = Math.cos(spin);
@@ -321,7 +300,6 @@ export function MultiWindowParticles({ className, style }: { className?: string;
           return { x: cx + x1 * r * perspective, y: cy + y2 * r * perspective, depth: (z2 + 1) / 2 };
         };
 
-        // A Fibonacci sphere spreads points evenly over the surface.
         context.fillStyle = `hsl(${blob.hue}, 100%, 78%)`;
         for (let i = 0; i < SPHERE_POINTS; i++) {
           const y = 1 - (2 * (i + 0.5)) / SPHERE_POINTS;
@@ -335,7 +313,6 @@ export function MultiWindowParticles({ className, style }: { className?: string;
           context.fillRect(point.x, point.y, size, size);
         }
 
-        // A thin orbit ring, like a planet's.
         context.fillStyle = `hsl(${(blob.hue + 40) % 360}, 100%, 72%)`;
         for (let i = 0; i < RING_POINTS; i++) {
           const seed = blob.seed * 1_000 + i;
@@ -347,7 +324,6 @@ export function MultiWindowParticles({ className, style }: { className?: string;
           context.fillRect(point.x, point.y, 1.2, 1.2);
         }
 
-        // Loose dust drifting out from the sphere and fading away.
         context.fillStyle = `hsl(${blob.hue}, 90%, 70%)`;
         for (let i = 0; i < HALO_POINTS; i++) {
           const seed = blob.seed * 2_000 + i;
@@ -361,7 +337,6 @@ export function MultiWindowParticles({ className, style }: { className?: string;
         context.globalAlpha = 1;
       }
 
-      // Click waves render as a faint expanding ring.
       for (const pulse of pulses) {
         const age = (now - pulse.at) / 1000;
         context.strokeStyle = `hsla(${pulse.hue}, 100%, 75%, ${0.35 * (1 - age / (PULSE_LIFE / 1000))})`;
@@ -379,7 +354,6 @@ export function MultiWindowParticles({ className, style }: { className?: string;
     broadcast(true);
     frame = requestAnimationFrame(draw);
 
-    // rAF pauses in hidden tabs; keep announcing so other windows still see this one.
     const heartbeat = window.setInterval(() => {
       measure();
       broadcast(true);
@@ -410,34 +384,54 @@ export function MultiWindowParticles({ className, style }: { className?: string;
   );
 }
 
-export function MultiWindowParticlesDemo() {
-  const openWindow = () => {
-    const width = Math.round(Math.min(560, window.innerWidth * 0.6));
-    const height = Math.round(Math.min(560, window.innerHeight * 0.8));
-    const left = Math.round(window.screenX + window.outerWidth + 24);
-    const top = Math.round(window.screenY + 60);
-    window.open(
-      window.location.pathname,
-      `multi-window-${Date.now()}`,
-      `popup,width=${width},height=${height},left=${left},top=${top}`,
-    );
-  };
+function openWindow() {
+  const width = Math.round(Math.min(560, window.innerWidth * 0.6));
+  const height = Math.round(Math.min(560, window.innerHeight * 0.8));
+  const beside = window.screenX + window.outerWidth + 24;
+  const lastFit = window.screenX + window.outerWidth - width - 24;
+  const left = Math.round(beside + width <= window.screen.availWidth ? beside : lastFit);
+  const top = Math.round(window.screenY + 100);
+  window.open(
+    "/demo/multi-window",
+    `multi-window-${Date.now()}`,
+    `popup,width=${width},height=${height},left=${left},top=${top}`,
+  );
+}
 
+function Controls() {
   return (
-    <main style={{ position: "fixed", inset: 0, background: "#05060a", color: "#e8e9ee", fontFamily: "var(--font-geist-sans), system-ui, sans-serif" }}>
+    <div
+      data-og-hide
+      className="pointer-events-none absolute inset-x-4 bottom-4 flex flex-wrap items-center justify-between gap-3"
+    >
+      <p className="max-w-sm text-xs leading-normal text-white/70">
+        Open a second window and drag it around. Your cursor and clicks reach every window.
+      </p>
+      <button
+        type="button"
+        onClick={openWindow}
+        className="pointer-events-auto flex h-10 items-center rounded-full border border-white/25 bg-black/70 px-4 text-[13px] font-medium text-white outline-none hover:bg-black focus-visible:ring-2 focus-visible:ring-white"
+      >
+        Open another window
+      </button>
+    </div>
+  );
+}
+
+export function MultiWindowParticlesDemo() {
+  return (
+    <main className="fixed inset-0 bg-[#05060a]">
       <MultiWindowParticles />
-      <div style={{ position: "absolute", left: 16, bottom: 16, right: 16, display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, pointerEvents: "none" }}>
-        <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: "rgb(232 233 238 / 60%)", maxWidth: 380 }}>
-          Open a second window and drag them around. Move your cursor through the particles, or click to send a shockwave. Both reach every window.
-        </p>
-        <button
-          type="button"
-          onClick={openWindow}
-          style={{ pointerEvents: "auto", border: "1px solid rgb(232 233 238 / 25%)", background: "rgb(232 233 238 / 8%)", color: "inherit", padding: "8px 14px", fontSize: 12, cursor: "pointer" }}
-        >
-          Open another window
-        </button>
-      </div>
+      <Controls />
     </main>
+  );
+}
+
+export function MultiWindowParticlesCraft() {
+  return (
+    <div className="craft-fill not-prose relative min-h-[30rem] w-full overflow-hidden bg-[#05060a]">
+      <MultiWindowParticles className="absolute inset-0" style={{ touchAction: "pan-y" }} />
+      <Controls />
+    </div>
   );
 }
