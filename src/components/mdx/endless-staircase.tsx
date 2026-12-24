@@ -32,7 +32,7 @@ const STEPS = SIDES.flatMap((side) => Array.from({ length: side.steps }, () => s
   return [...steps, { at, dir: new THREE.Vector2(side.x, side.z) }];
 }, []);
 
-type Shape = "box" | "ball" | "tube" | "cone";
+type Shape = "box" | "ball" | "tube" | "cone" | "leaf";
 type Prop = {
   shape: Shape;
   step: number;
@@ -71,31 +71,38 @@ function furnish() {
     const side = sideOf(i);
     const [ox, oz] = OUTSIDE[side];
     const { dir } = STEPS[i];
-    const railAt = 0.43;
     const first = i === 0 || sideOf(i - 1) !== side;
-    for (const half of first ? [0.24] : [-0.24, 0.24]) {
-      add({
-        shape: "tube",
-        step: i,
-        at: [ox * railAt + dir.x * half, 0.15, oz * railAt + dir.y * half],
-        size: [0.032, 0.3, 0.032],
-        color: "#7b3a5c",
-      });
-      add({
-        shape: "ball",
-        step: i,
-        at: [ox * railAt + dir.x * half, 0.32, oz * railAt + dir.y * half],
-        size: [0.06, 0.06, 0.06],
-        color: "#f4b660",
-      });
+    const fence = (dx: number, dz: number, nx: number, nz: number, from: number, to: number) => {
+      const slope = Math.atan(RISE);
+      const middle = (from + to) / 2;
+      const long = (to - from) / Math.cos(slope);
+      for (const [height, thick] of [
+        [0.33, 0.036],
+        [0.17, 0.018],
+      ]) {
+        add({
+          shape: "box",
+          step: i,
+          at: [nx * 0.43 + dx * middle, height + middle * RISE, nz * 0.43 + dz * middle],
+          size: [dx ? long : thick, thick, dz ? long : thick],
+          turn: dx ? [0, 0, slope * dx] : [-slope * dz, 0, 0],
+          color: height > 0.2 ? "#8d4666" : "#74395a",
+        });
+      }
+      for (const post of [-0.25, 0.25]) {
+        const tall = 0.35 + post * RISE;
+        const x = nx * 0.43 + dx * post;
+        const z = nz * 0.43 + dz * post;
+        add({ shape: "tube", step: i, at: [x, tall / 2, z], size: [0.034, tall, 0.034], color: "#74395a" });
+        add({ shape: "ball", step: i, at: [x, tall + 0.02, z], size: [0.062, 0.062, 0.062], color: "#f4b660" });
+      }
+    };
+    fence(dir.x, dir.y, ox, oz, first ? -0.42 : -0.5, 0.5);
+    if (first) {
+      const before = (side + 3) % 4;
+      const [bx, bz] = OUTSIDE[before];
+      fence(SIDES[before].x, SIDES[before].z, bx, bz, -0.5, 0.42);
     }
-    add({
-      shape: "box",
-      step: i,
-      at: [ox * railAt, 0.25, oz * railAt],
-      size: [dir.x ? 0.98 : 0.03, 0.026, dir.y ? 0.98 : 0.03],
-      color: "#8d4666",
-    });
 
     const faces = side % 2 ? [[1, 0]] : [[0, 1]];
     if (i === 12) faces.push([1, 0]);
@@ -120,16 +127,21 @@ function furnish() {
 
       if (i % 4 === 1) {
         add({ shape: "box", step: i, at: wall(0, -1.62, 0.09), size: slab(0.46, 0.1, 0.17), color: "#a14f52" });
-        for (let leaf = 0; leaf < 9; leaf++) {
+        for (let leaf = 0; leaf < 34; leaf++) {
           const seed = i * 31 + leaf;
-          const petal = leaf % 3 === 0;
-          const size = petal ? 0.07 : 0.1 + noise(seed) * 0.05;
+          const petal = leaf % 4 === 0;
+          const size = petal ? 0.055 : 0.09 + noise(seed) * 0.05;
           add({
-            shape: "ball",
+            shape: petal ? "ball" : "leaf",
             step: i,
-            at: wall(-0.2 + leaf * 0.05, -1.55 + noise(seed + 5) * 0.07 + (petal ? 0.05 : 0), 0.06 + noise(seed + 9) * 0.09),
-            size: [size, size, size],
-            color: petal ? PETALS[leaf % 9 === 0 ? 0 : leaf % 2 ? 1 : 2] : LEAVES[(leaf + i) % 4],
+            at: wall(
+              -0.21 + noise(seed + 2) * 0.42,
+              -1.57 + noise(seed + 5) * 0.12 + (petal ? 0.05 : 0),
+              0.03 + noise(seed + 9) * 0.14,
+            ),
+            size: petal ? [size, size, size] : [size, size * 1.3, size * 0.5],
+            turn: [noise(seed + 1) * 6, noise(seed + 4) * 6, noise(seed + 6) * 6],
+            color: petal ? PETALS[(leaf / 4) % 3] : LEAVES[(leaf + i) % 4],
           });
         }
       }
@@ -147,17 +159,19 @@ function furnish() {
         add({ shape: "box", step: i, at: wall(0, -1.58, 0.05), size: slab(0.44, 0.05, 0.1), color: "#f0b49f" });
       }
       if (i === 2 || i === 8 || i === 14 || i === 18) {
-        for (let strand = 0; strand < 6; strand++) {
-          const across = -0.4 + strand * 0.16;
-          const reach = 5 + Math.floor(noise(i * 7 + strand) * 11);
+        for (let strand = 0; strand < 9; strand++) {
+          const across = -0.42 + strand * 0.105;
+          const reach = 9 + Math.floor(noise(i * 7 + strand) * 20);
           for (let leaf = 0; leaf < reach; leaf++) {
-            const seed = i * 53 + strand * 17 + leaf;
-            const size = 0.13 * (1 - (leaf / reach) * 0.55);
+            const seed = i * 53 + strand * 37 + leaf;
+            const size = 0.125 * (1 - (leaf / reach) * 0.5) * (0.8 + noise(seed + 11) * 0.4);
+            const sway = Math.sin(leaf * 0.32 + strand) * 0.03;
             add({
-              shape: "ball",
+              shape: "leaf",
               step: i,
-              at: wall(across + (noise(seed) - 0.5) * 0.09, 0.02 - leaf * 0.095, 0.05 + noise(seed + 3) * 0.04),
-              size: [size, size * 0.8, size],
+              at: wall(across + sway + (noise(seed) - 0.5) * 0.1, 0.05 - leaf * 0.05, 0.05 + noise(seed + 3) * 0.06),
+              size: [size, size * 1.25, size * 0.4],
+              turn: [noise(seed + 1) * 1.6 - 0.8, (fx ? 1.57 : 0) + noise(seed + 2) * 1.6 - 0.8, noise(seed + 7) * 3 - 1.5],
               color: LEAVES[Math.floor(noise(seed + 8) * 4)],
             });
           }
@@ -194,8 +208,8 @@ function furnish() {
     add({ shape: "tube", step, at: [x, 0.05, z], size: [0.15, 0.1, 0.15], color: "#6b3253" });
     add({ shape: "tube", step, at: [x, 0.45, z], size: [0.05, 0.8, 0.05], color: "#6b3253" });
     add({ shape: "tube", step, at: [x, 0.86, z], size: [0.15, 0.03, 0.15], color: "#6b3253" });
-    add({ shape: "ball", step, at: [x, 0.97, z], size: [0.17, 0.2, 0.17], color: "#ffe6a3", kind: LAMP });
-    add({ shape: "cone", step, at: [x, 1.12, z], size: [0.22, 0.13, 0.22], color: "#6b3253" });
+    add({ shape: "ball", step, at: [x, 0.98, z], size: [0.2, 0.23, 0.2], color: "#ffe6a3", kind: LAMP });
+    add({ shape: "cone", step, at: [x, 1.12, z], size: [0.13, 0.08, 0.13], color: "#6b3253" });
   }
 
   const banks = [
@@ -249,9 +263,34 @@ const SKY_VERTEX = `
 `;
 
 const SKY_FRAGMENT = `
+  uniform float uTime;
   ${SKY}
+  float bird(vec2 p, float beat) {
+    float wing = abs(p.x);
+    float bend = wing * (0.55 + 0.5 * beat) - wing * wing * 18.0;
+    float thick = 0.0022 * (1.0 - smoothstep(0.0, 0.026, wing)) + 0.0006;
+    float pixel = 1.0 / min(uResolution.x, uResolution.y);
+    return (1.0 - smoothstep(thick, thick + pixel, abs(p.y - bend))) * step(wing, 0.026);
+  }
   void main() {
-    gl_FragColor = vec4(sky(gl_FragCoord.xy), 1.0);
+    vec3 color = sky(gl_FragCoord.xy);
+    float unit = min(uResolution.x, uResolution.y);
+    vec2 p = (gl_FragCoord.xy - uResolution * vec2(0.5, 0.63)) / unit;
+
+    vec2 cell = floor(gl_FragCoord.xy / unit * 26.0);
+    vec2 spot = fract(gl_FragCoord.xy / unit * 26.0) - 0.5;
+    float pick = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+    float star = step(0.86, pick) * smoothstep(0.075, 0.0, length(spot - (fract(pick * vec2(91.0, 53.0)) - 0.5) * 0.7));
+    float height = smoothstep(0.66, 1.0, gl_FragCoord.y / uResolution.y) * smoothstep(0.36, 0.5, length(p));
+    color += vec3(1.0, 0.880, 0.800) * star * height * (0.55 + 0.35 * sin(uTime * 1.3 + pick * 80.0));
+
+    float across = mod(uTime * 0.028, 2.6) - 1.3;
+    for (int i = 0; i < 7; i++) {
+      float n = float(i);
+      vec2 at = vec2(across - abs(n - 3.0) * 0.047, 0.2 + (n - 3.0) * 0.02 + sin(uTime * 0.7 + n) * 0.005);
+      color = mix(color, vec3(0.360, 0.170, 0.360), bird(p - at, sin(uTime * 5.0 + n * 1.7)) * 0.85);
+    }
+    gl_FragColor = vec4(color, 1.0);
   }
 `;
 
@@ -260,6 +299,8 @@ const STEP_VERTEX = `
   attribute vec2 aDir;
   attribute float aGlow;
   attribute float aWindow;
+  attribute float aSince;
+  varying float vSince;
   varying vec3 vLocal;
   varying vec3 vFace;
   varying vec3 vBall;
@@ -273,6 +314,7 @@ const STEP_VERTEX = `
     vDir = aDir;
     vGlow = aGlow;
     vWindow = aWindow;
+    vSince = aSince;
     gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
   }
 `;
@@ -285,6 +327,7 @@ const STEP_FRAGMENT = `
   varying vec2 vDir;
   varying float vGlow;
   varying float vWindow;
+  varying float vSince;
 
   float arch(vec2 p, float w, float h) {
     float body = max(abs(p.x) - w, abs(p.y + h * 0.5) - h * 0.5);
@@ -309,6 +352,10 @@ const STEP_FRAGMENT = `
       float lip = smoothstep(0.455, 0.47, -back);
       color = mix(color, vec3(1.0, 0.970, 0.900), lip);
       color = mix(color, vec3(1.0, 0.720, 0.270), vGlow * 0.78);
+      float ring = length(vLocal.xz) - vSince * 0.75;
+      color = mix(color, vec3(1.0, 0.985, 0.900), exp(-pow(ring / 0.035, 2.0)) * exp(-vSince * 4.0) * 0.9);
+      vec2 rim = 0.5 - abs(vLocal.xz);
+      color *= 1.0 - 0.1 * exp(-min(rim.x, rim.y) * 16.0);
       float reach = length(vLocal.xz - vBall.xz);
       float lift = clamp(vBall.y, 0.0, 1.4);
       float shade = 1.0 - smoothstep(0.04, 0.3 + lift * 0.26, reach);
@@ -384,7 +431,7 @@ const HALO_VERTEX = `
   void main() {
     vSpot = position.xy * 2.0;
     vec4 center = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-    gl_Position = projectionMatrix * (center + vec4(position.xy * 1.5, 0.4, 0.0));
+    gl_Position = projectionMatrix * (center + vec4(position.xy * 1.9, 0.4, 0.0));
   }
 `;
 
@@ -392,7 +439,7 @@ const HALO_FRAGMENT = `
   varying vec2 vSpot;
   void main() {
     float fall = max(0.0, 1.0 - length(vSpot));
-    gl_FragColor = vec4(1.0, 0.780, 0.420, fall * fall * 0.5);
+    gl_FragColor = vec4(1.0, 0.700, 0.360, fall * fall * fall * 0.62);
   }
 `;
 
@@ -433,8 +480,9 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
   const uResolution = { value: new THREE.Vector2(1, 1) };
 
   const skyGeometry = new THREE.PlaneGeometry(2, 2);
+  const uTime = { value: still ? 40 : 0 };
   const skyMaterial = new THREE.ShaderMaterial({
-    uniforms: { uResolution },
+    uniforms: { uResolution, uTime },
     vertexShader: SKY_VERTEX,
     fragmentShader: SKY_FRAGMENT,
     depthTest: false,
@@ -450,6 +498,8 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
   const glows = new THREE.InstancedBufferAttribute(new Float32Array(COUNT), 1);
   stepGeometry.setAttribute("aBall", balls);
   stepGeometry.setAttribute("aGlow", glows);
+  const ages = new THREE.InstancedBufferAttribute(new Float32Array(COUNT), 1);
+  stepGeometry.setAttribute("aSince", ages);
   stepGeometry.setAttribute(
     "aDir",
     new THREE.InstancedBufferAttribute(new Float32Array(STEPS.flatMap(({ dir }) => [dir.x, dir.y])), 2),
@@ -470,6 +520,7 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
   const shapes: Record<Shape, THREE.BufferGeometry> = {
     box: new THREE.BoxGeometry(1, 1, 1),
     ball: new THREE.SphereGeometry(0.5, 14, 10),
+    leaf: new THREE.OctahedronGeometry(0.5, 0),
     tube: new THREE.CylinderGeometry(0.5, 0.5, 1, 14),
     cone: new THREE.ConeGeometry(0.5, 1, 14),
   };
@@ -577,6 +628,7 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
       const since = mod(hops + i, COUNT);
       const dip = Math.exp(-since * 2.4) * Math.sin(since * 7) * 0.085;
       dips[i] = dip;
+      ages.setX(i, since);
       const early = Math.max(0, (since - COUNT + 0.06) / 0.06);
       glows.setX(i, Math.max(Math.exp(-since * 0.55), early));
       best.set(9, 9, 9);
@@ -598,6 +650,7 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
     }
     balls.needsUpdate = true;
     glows.needsUpdate = true;
+    ages.needsUpdate = true;
     stairs.instanceMatrix.needsUpdate = true;
   }
 
@@ -616,7 +669,10 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
   function tick(now: number) {
     const delta = Math.min((now - last) / 1000, 0.05);
     last = now;
-    if (!still) hops += delta / HOP_SECONDS;
+    if (!still) {
+      hops += delta / HOP_SECONDS;
+      uTime.value += delta;
+    }
     if (drag.id < 0) {
       turn.vx += (-90 * turn.x - 13 * turn.vx) * delta;
       turn.vy += (-90 * turn.y - 13 * turn.vy) * delta;

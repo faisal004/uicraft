@@ -13,7 +13,7 @@ const STILL = 0.12;
 const LEVELS = [3, 2, 1, 0, -1];
 const DISTANCE = 15.5;
 const ELEVATION = 0.6;
-const AIM = -2.7;
+const AIM = -3.05;
 const AZIMUTH = 0.5;
 const FOV = 36;
 
@@ -27,6 +27,7 @@ const GLOW = 6;
 const WOOD = 7;
 const CAR = 8;
 const CABIN = 9;
+const BLIMP = 10;
 
 const CAR_GAP = 2;
 const CAR_SPEED = 0.46;
@@ -255,10 +256,41 @@ function planCity() {
 
 const SKY = `
   uniform vec2 uResolution;
+  uniform float uTime;
+  float skyHash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+  float skyNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(skyHash(i), skyHash(i + vec2(1.0, 0.0)), f.x),
+      mix(skyHash(i + vec2(0.0, 1.0)), skyHash(i + 1.0), f.x),
+      f.y
+    );
+  }
+  float cloud(vec2 p) {
+    return skyNoise(p) * 0.55 + skyNoise(p * 2.1 + 7.0) * 0.28 + skyNoise(p * 4.3 + 19.0) * 0.17;
+  }
   vec3 sky() {
-    float y = gl_FragCoord.y / uResolution.y;
-    vec3 color = mix(vec3(0.120, 0.115, 0.290), vec3(0.520, 0.265, 0.430), smoothstep(0.1, 0.72, y));
-    color = mix(color, vec3(0.960, 0.520, 0.400), smoothstep(0.62, 1.12, y));
+    float unit = min(uResolution.x, uResolution.y);
+    vec2 uv = gl_FragCoord.xy / uResolution;
+    vec2 p = (gl_FragCoord.xy - uResolution * vec2(0.5, 0.75)) / unit;
+    float pixel = 1.5 / unit;
+    vec3 color = mix(vec3(0.120, 0.115, 0.290), vec3(0.520, 0.265, 0.430), smoothstep(0.1, 0.72, uv.y));
+    color = mix(color, vec3(0.960, 0.520, 0.400), smoothstep(0.62, 1.12, uv.y));
+    float d = length(p);
+    color += vec3(0.420, 0.200, 0.110) * exp(-max(d - 0.2, 0.0) * 4.2);
+    vec3 sun = mix(vec3(1.0, 0.470, 0.390), vec3(1.0, 0.850, 0.570), smoothstep(-0.19, 0.17, p.y));
+    color = mix(color, sun, 1.0 - smoothstep(0.2 - pixel, 0.2 + pixel, d));
+    if (uv.y > 0.42) {
+      vec2 drift = vec2(p.x * 1.7 + uTime * 0.012, p.y * 9.0);
+      float bank = smoothstep(0.5, 0.74, cloud(drift + 3.0)) * smoothstep(0.42, 0.6, uv.y);
+      float lit = smoothstep(0.42, 0.78, cloud(drift + vec2(0.06, 0.55) + 3.0));
+      vec3 puff = mix(vec3(1.0, 0.690, 0.520), vec3(0.560, 0.260, 0.420), lit);
+      color = mix(color, puff, bank * 0.72);
+    }
     float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
     return color + grain / 180.0;
   }
@@ -282,6 +314,7 @@ const FOG = `
   varying float vFar;
   vec3 haze(vec3 color) {
     float amount = 1.0 - exp(-pow(max(vFar - 13.0, 0.0) / 46.0, 1.25));
+    if (amount < 0.004) return color;
     return mix(color, sky(), amount);
   }
 `;
@@ -319,7 +352,6 @@ const BLOCK_VERTEX = `
 `;
 
 const BLOCK_FRAGMENT = `
-  uniform float uTime;
   ${FOG}
   ${HASH}
   varying vec3 vSpot;
@@ -335,7 +367,14 @@ const BLOCK_FRAGMENT = `
     float facing = n.x * 0.62 + n.z * 0.3;
     vec3 color = tone * (0.78 + facing * 0.55);
 
-    if (vKind > 8.5) {
+    if (vKind > 9.5) {
+      vec3 q = vSpot / vSize;
+      float stripe = step(abs(q.y), 0.11);
+      color = mix(vec3(0.960, 0.840, 0.720), vec3(0.900, 0.300, 0.300), stripe);
+      color = mix(color, vec3(0.170, 0.440, 0.500), step(0.36, abs(q.z)));
+      color *= 0.62 + 0.42 * n.y + 0.16 * n.x;
+      color += vec3(0.300, 0.140, 0.080) * max(-n.y, 0.0);
+    } else if (vKind > 8.5) {
       color = mix(vec3(0.060, 0.080, 0.150), vec3(0.420, 0.400, 0.520), step(0.5, n.y));
     } else if (vKind > 7.5) {
       vec3 paint = vSeed < 0.25 ? vec3(0.920, 0.700, 0.240) : vSeed < 0.5 ? vec3(0.780, 0.250, 0.220) : vSeed < 0.75 ? vec3(0.820, 0.800, 0.780) : vec3(0.200, 0.400, 0.520);
@@ -372,6 +411,26 @@ const BLOCK_FRAGMENT = `
       color = tone * 1.3 + vec3(0.075, 0.060, 0.100);
       vec2 rim = vSize.xz * 0.5 - abs(vSpot.xz);
       float edge = min(rim.x, rim.y);
+      if (vKind < 0.5) {
+        float grainy = fwidth(vSpot.x) + fwidth(vSpot.z);
+        float crisp = 1.0 - smoothstep(0.008, 0.035, grainy);
+        vec2 sheet = abs(fract(vSpot.xz / 0.15 + vSeed * 9.0) - 0.5);
+        float seam = smoothstep(0.46, 0.49, max(sheet.x, sheet.y));
+        float worn = hash(floor(vSpot.xz / 0.15 + vSeed * 9.0) + floor(vSeed * 73.0));
+        color *= 1.0 + crisp * ((worn - 0.5) * 0.2 - seam * 0.2);
+        color *= 1.0 + crisp * (hash(floor(vSpot.xz * 130.0)) - 0.5) * 0.09;
+        color *= 0.7 + 0.3 * smoothstep(0.02, 0.17, edge);
+        color += vec3(0.250, 0.120, 0.090) * smoothstep(-0.7, 0.7, vSpot.x / vSize.x + vSpot.z / vSize.z) * 0.38;
+        vec2 bulb = vSpot.xz - (vec2(fract(vSeed * 31.0), fract(vSeed * 57.0)) - 0.5) * vSize.xz * 0.6;
+        color += vec3(1.0, 0.540, 0.220) * exp(-dot(bulb, bulb) * 42.0) * step(0.35, fract(vSeed * 5.1)) * 0.55;
+        if (min(vSize.x, vSize.z) > 1.0 && fract(vSeed * 19.0) < 0.5 && vSize.y < 3.0) {
+          vec2 pad = vSpot.xz - vec2(-0.26, 0.05);
+          float circle = 1.0 - smoothstep(0.012, 0.012 + grainy, abs(length(pad) - 0.2));
+          vec2 h = abs(pad);
+          float letter = step(abs(h.x - 0.06), 0.014) * step(h.y, 0.1) + step(h.x, 0.06) * step(h.y, 0.014);
+          color = mix(color, vec3(0.950, 0.760, 0.540), max(circle, min(letter, 1.0)) * 0.75);
+        }
+      }
       color += vec3(0.300, 0.190, 0.220) * step(0.3, min(vSize.x, vSize.z)) * (1.0 - smoothstep(0.018, 0.03, edge));
     } else if (vKind < 0.5) {
       bool side = abs(n.x) > 0.5;
@@ -447,7 +506,6 @@ const GROUND_VERTEX = `
 `;
 
 const GROUND_FRAGMENT = `
-  uniform float uTime;
   ${FOG}
   ${HASH}
   varying vec2 vPlace;
@@ -521,6 +579,7 @@ const GROUND_FRAGMENT = `
       float pool = exp(-dot(toX, toX) * 26.0) + exp(-dot(toY, toY) * 26.0);
       color += vec3(1.0, 0.560, 0.230) * pool * 0.62;
       color += vec3(0.560, 0.280, 0.140) * exp(-abs(curb) * 5.0) * 0.4;
+      color += vec3(0.620, 0.330, 0.190) * exp(-dot(off, off) * 9.0) * 0.42;
     }
     gl_FragColor = vec4(haze(color), 1.0);
   }
@@ -563,9 +622,15 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
   const treeGeometry = new THREE.IcosahedronGeometry(0.6, 1);
   const tubeGeometry = new THREE.CylinderGeometry(0.5, 0.5, 1, 12).translate(0, 0.5, 0);
   const coneGeometry = new THREE.ConeGeometry(0.5, 1, 12).translate(0, 0.5, 0);
+  const blimpGeometry = new THREE.SphereGeometry(0.5, 24, 16);
   const carGeometry = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 
   const { boxes, trees, tubes, cones } = planCity();
+  const blimps: Box[] = [
+    { x: 0, y: 0, z: 0, w: 1, h: 1, d: 1, kind: BLIMP, seed: 0.2 },
+    { x: 0, y: 0, z: 0, w: 1, h: 1, d: 1, kind: GLOW, seed: 0.2 },
+    { x: 0, y: 0, z: 0, w: 1, h: 1, d: 1, kind: LAMP, seed: 0.2 },
+  ];
   const cars: Box[] = TRAFFIC.flatMap(({ lane, slot }) =>
     [CAR, CABIN].map((kind) => ({
       x: 0,
@@ -585,6 +650,7 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
     { geometry: tubeGeometry, items: tubes },
     { geometry: coneGeometry, items: cones },
     { geometry: carGeometry, items: cars },
+    { geometry: blimpGeometry, items: blimps },
   ].map(({ geometry, items }) => {
     geometry.setAttribute(
       "aInfo",
@@ -620,6 +686,7 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
   });
 
   const carMatrices = parts[4].matrices;
+  const blimpMatrices = parts[5].matrices;
   const turned = new THREE.Matrix4();
 
   function drive() {
@@ -641,6 +708,22 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
       matrix.toArray(carMatrices.array, i * 32 + 16);
     });
     carMatrices.needsUpdate = true;
+
+    const orbit = uniforms.uTime.value * 0.13;
+    const bob = Math.sin(uniforms.uTime.value * 0.8) * 0.03;
+    const bx = Math.sin(orbit) * 2.3;
+    const bz = Math.cos(orbit) * 2.3;
+    turned.makeRotationY(orbit + Math.PI / 2);
+    const pieces = [
+      [0.27, 0.27, 0.72, 0],
+      [0.09, 0.06, 0.2, -0.15],
+      [0.035, 0.035, 0.035, 0.15],
+    ];
+    pieces.forEach(([w, h, d, y], i) => {
+      matrix.makeScale(w, h, d).premultiply(turned).setPosition(bx, 4.05 + bob + y, bz);
+      matrix.toArray(blimpMatrices.array, i * 16);
+    });
+    blimpMatrices.needsUpdate = true;
   }
 
   const pointer = { x: 0, y: 0 };
