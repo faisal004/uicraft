@@ -144,6 +144,8 @@ import { PullCordThumbnail } from "@/components/mdx/thumbnails/pull-cord";
 import { LanyardBadgeDemo } from "@/components/mdx/lanyard-badge";
 import { LanyardBadgeThumbnail } from "@/components/mdx/thumbnails/lanyard-badge";
 import { MainCharacterDemo } from "@/components/mdx/main-character";
+import { MissedTrain } from "@/components/mdx/missed-train";
+import { AgainstTheEscalator } from "@/components/mdx/against-the-escalator";
 import { MainCharacterThumbnail } from "@/components/mdx/thumbnails/main-character";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { DotMatrixTickerThumbnail } from "@/components/mdx/thumbnails/dot-matrix-ticker";
@@ -281,6 +283,8 @@ export const mdxComponents = {
   ConstraintExplainer,
   LanyardBadgeDemo,
   MainCharacterDemo,
+  MissedTrain,
+  AgainstTheEscalator,
 };
 
 export const previewCrafts: Record<string, React.ComponentType> = {
@@ -316,6 +320,8 @@ export const previewCrafts: Record<string, React.ComponentType> = {
   "pull-cord": PullCordThumbnail,
   "lanyard-badge": LanyardBadgeThumbnail,
   "main-character": MainCharacterThumbnail,
+  "missed-train": () => createElement(MissedTrain, { thumbnail: true }),
+  "against-the-escalator": () => createElement(AgainstTheEscalator, { thumbnail: true }),
   "tasteful-button": TastefulButtonThumbnail,
   "tasteful-tabs": TastefulTabsThumbnail,
   "dot-matrix-ticker": DotMatrixTickerThumbnail,
