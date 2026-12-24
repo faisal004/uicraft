@@ -1,0 +1,72 @@
+---
+title: Roll Button
+description: A ball you roll with your cursor. Move across the button and it rolls under you, painting the way and turning up a new icon.
+category: buttons
+order: 5
+updatedAt: 2026-12-23
+publishedAt: 2026-12-23
+dependencies: ["@base-ui/react", "lucide-react"]
+props:
+  - { name: reveal, type: ReactNode, description: "The icon on the far side of the ball. It faces you once you have rolled the ball to the end." }
+  - { name: icon, type: ReactNode, description: "The icon that faces you at rest. An arrow if you leave it out." }
+  - { name: size, type: "\"sm\" | \"md\" | \"lg\"", default: "\"md\"", description: "Height of 44, 56, or 72 pixels." }
+  - { name: render, type: ReactElement, description: "Draws the button as another element, such as a link." }
+  - { name: className, type: string, description: "Extra classes, including the color variables below." }
+  - { name: "...props", type: "ComponentProps<\"button\">", description: "Every other button attribute, such as onClick and disabled." }
+---
+
+## Usage
+
+```tsx
+import { PhoneCall } from "lucide-react"
+
+import { RollButton } from "@/components/roll-button"
+
+export function BookCall() {
+  return (
+    <RollButton reveal={<PhoneCall />} onClick={() => openCalendar()}>
+      Book a call
+    </RollButton>
+  )
+}
+```
+
+`openCalendar` stands for your own code. Icons take their size from the button, so they need no classes.
+
+## As a link
+
+A button that goes to another page should be a link. Pass one to `render`, including your router's link component.
+
+<RollLinkExample />
+
+```tsx
+<RollButton render={<Link href="/components" />} reveal={<Shapes />}>
+  See the components
+</RollButton>
+```
+
+## Any color
+
+`--tone` colors the ball and the paint it leaves, and `--on-tone` the label on top of that paint. The groove uses your theme's `secondary` color. Change it with `--track`, and its text with `--label`.
+
+<RollColorsExample />
+
+```tsx
+<RollButton reveal={<Mail />} className="[--tone:#0b7a4b]">
+  Say hello
+</RollButton>
+```
+
+## When to use it
+
+Use it where people have a moment to play, such as the main action on a landing page. A click works anywhere on the button, wherever the ball is. Pick a `reveal` icon that shows what happens next.
+
+## How it behaves
+
+- The ball follows your cursor with a little weight. Move back and it rolls back. Move up or down and it tilts.
+- It turns about as far as a real ball would over that distance, so a wider button gives it more turns.
+- Leave the button and it rolls home.
+- The label moves into the space the ball left, so you can still read it.
+- Keyboard focus rolls it all the way. On a touch screen, it follows your finger.
+- It is mirrored in right-to-left layouts.
+- With reduced motion on, it does not follow you. The ball just changes ends.

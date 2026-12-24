@@ -1,7 +1,10 @@
 import type { MetadataRoute } from "next";
 
 import { getCraftContent, getCraftsByConcept } from "@/lib/content";
+import { getComponents } from "@/lib/library";
 import { siteUrl } from "@/lib/site";
+
+export const dynamic = "force-static";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const crafts = getCraftContent();
@@ -23,8 +26,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: latestPublishedAt,
       changeFrequency: "weekly",
       priority: 0.9,
-      images: [new URL("/opengraph-image", siteUrl).href],
+      images: [new URL("/craft/opengraph-image", siteUrl).href],
     },
+    ...["/components", ...getComponents().map((component) => component.href)].map((href) => ({
+      url: new URL(href, siteUrl).href,
+      lastModified: latestPublishedAt,
+      changeFrequency: "weekly" as const,
+      priority: 0.9,
+      images: [new URL(`${href}/opengraph-image`, siteUrl).href],
+    })),
     ...getCraftsByConcept().map((group) => ({
       url: new URL(`/craft/${group.slug}`, siteUrl).href,
       lastModified: group.crafts
@@ -34,6 +44,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
         .at(-1),
       changeFrequency: "weekly" as const,
       priority: 0.85,
+      images: [new URL(`/craft/${group.slug}/opengraph-image`, siteUrl).href],
     })),
     ...crafts.map((craft) => ({
       url: new URL(craft.href, siteUrl).href,

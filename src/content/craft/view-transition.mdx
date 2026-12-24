@@ -357,12 +357,14 @@ document.startViewTransition(() => applyTheme(nextDark));
 Here `root` means the full document snapshot, and CSS controls its fade. The cover example instead gives one element a distinct name so the browser can track its size and position. The site's global CSS uses a short 200ms fade for the theme:
 
 ```css title="theme-fade.css"
-::view-transition-old(root) { animation: 200ms ease-out both theme-fade-out; }
-::view-transition-new(root) { animation: 200ms ease-out both theme-fade-in; }
+::view-transition-old(root) { animation: 200ms ease-out both theme-fade-out; mix-blend-mode: plus-lighter; }
+::view-transition-new(root) { animation: 200ms ease-out both theme-fade-in; mix-blend-mode: plus-lighter; }
 
 @keyframes theme-fade-out { to { opacity: 0; } }
 @keyframes theme-fade-in { from { opacity: 0; } }
 ```
+
+`plus-lighter` adds the two half-faded snapshots together, so the page stays solid halfway through instead of showing the background behind it.
 
 ### 06 — Choose the right transition
 

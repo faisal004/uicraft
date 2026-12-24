@@ -3,14 +3,22 @@ import { notFound } from "next/navigation";
 
 import { JsonLd } from "@/components/json-ld";
 import { MdxPage } from "@/components/mdx/mdx-page";
-import { getContentBySlug } from "@/lib/content";
+import { getContentBySlug, getCraftContent } from "@/lib/content";
 import { author, siteConfig, siteUrl } from "@/lib/site";
 
 type Props = {
   params: Promise<{ concept: string; slug: string }>;
 };
 
-// The parent segment lists every craft; crafts without a write-up 404 here.
+export const dynamicParams = false;
+
+// Only crafts with a write-up have this page.
+export function generateStaticParams() {
+  return getCraftContent()
+    .filter((craft) => craft.howItWorksHref)
+    .map(({ concept, slug }) => ({ concept: concept!, slug }));
+}
+
 async function getWriteUp(params: Props["params"]) {
   const { concept, slug } = await params;
   const document = getContentBySlug(slug);
@@ -47,9 +55,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       modifiedTime: document.updatedAt,
       authors: [author.url],
       images: [image],
-      ...(document.ogVideo
-        ? { videos: [{ url: new URL(document.ogVideo, siteUrl).href, width: 1200, height: 630, type: "video/mp4" }] }
-        : {}),
     },
     twitter: {
       card: "summary_large_image",

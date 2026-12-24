@@ -1,0 +1,73 @@
+---
+title: Reveal Button
+description: A pill sits at the start of the button. Point at it and the pill fills the whole thing, swapping its arrow for what comes next.
+category: buttons
+order: 4
+updatedAt: 2026-12-23
+publishedAt: 2026-12-23
+dependencies: ["@base-ui/react", "lucide-react"]
+props:
+  - { name: reveal, type: ReactNode, description: "What the filled pill shows. An icon, or an icon with a word or two." }
+  - { name: icon, type: ReactNode, description: "Replaces the dotted arrow in the small pill." }
+  - { name: size, type: "\"sm\" | \"md\" | \"lg\"", default: "\"md\"", description: "Height of 44, 56, or 72 pixels." }
+  - { name: render, type: ReactElement, description: "Draws the button as another element, such as a link." }
+  - { name: className, type: string, description: "Extra classes, including the color variables below." }
+  - { name: "...props", type: "ComponentProps<\"button\">", description: "Every other button attribute, such as onClick and disabled." }
+---
+
+## Usage
+
+```tsx
+import { PhoneCall } from "lucide-react"
+
+import { RevealButton } from "@/components/reveal-button"
+
+export function BookCall() {
+  return (
+    <RevealButton reveal={<PhoneCall />} onClick={() => openCalendar()}>
+      Book a call
+    </RevealButton>
+  )
+}
+```
+
+`openCalendar` stands for your own code. Icons take their size from the button, so they need no classes.
+
+## As a link
+
+A button that goes to another page should be a link. Pass one to `render`, including your router's link component.
+
+<RevealLinkExample />
+
+```tsx
+<RevealButton render={<Link href="/components" />} reveal={<ArrowRight />}>
+  See the components
+</RevealButton>
+```
+
+## Any color
+
+`--from` and `--to` are the two ends of the pill, and `--ink` is the color of what sits on it. `--track` is the button behind it, and `--label` its text.
+
+<RevealColorsExample />
+
+```tsx
+<RevealButton
+  reveal={<><Mail /> Say hello</>}
+  className="[--from:#ffb03a] [--ink:#2b1200] [--to:#ff7a4d]"
+>
+  Get in touch
+</RevealButton>
+```
+
+## When to use it
+
+Use it once on a page, for the action you most want taken. The filled pill covers the label, so `reveal` should say the same thing in a shorter way. If the label has to stay readable, use [Roll Button](/components/roll-button).
+
+## How it behaves
+
+- The pill grows from where it sits. Leave halfway and it turns back from there.
+- Keyboard focus fills it too. Without a mouse, it fills while it is pressed.
+- Screen readers read the label and skip what the pill shows.
+- It is mirrored in right-to-left layouts.
+- With reduced motion on, the pill fills at once and the icons fade.

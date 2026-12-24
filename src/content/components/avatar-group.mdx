@@ -1,0 +1,68 @@
+---
+title: Avatar Group
+description: Overlapping generated avatars that make room for the one you point at. The rest wait behind a +N button and draw themselves in when you open it.
+category: profiles
+order: 2
+updatedAt: 2026-12-23
+publishedAt: 2026-12-23
+lab: gradient-avatar
+dependencies: ["lucide-react"]
+props:
+  - { name: people, type: "{ name: string; seed?: string; href?: string }[]", description: "Who to show. The avatar is drawn from seed, or from the name without one. With href, the avatar is a link." }
+  - { name: max, type: number, default: "5", description: "How many avatars to show before the +N button. If only one person would be hidden, they are shown instead." }
+  - { name: size, type: number, default: "44", description: "Avatar width in pixels." }
+  - { name: overlap, type: number, default: "0.3", description: "How much each avatar covers the one before it, from 0 to 1." }
+  - { name: label, type: string, default: "\"People\"", description: "Name of the list for screen readers, such as People in this project." }
+  - { name: live, type: boolean, default: "true", description: "Animate each avatar while it is generated. Turn it off for long lists." }
+  - { name: className, type: string, description: "Classes for the list." }
+---
+
+## Usage
+
+```tsx
+import { AvatarGroup } from "@/components/avatar-group"
+
+export function Members({ members }) {
+  return (
+    <AvatarGroup
+      label="Project members"
+      people={members.map((member) => ({
+        name: member.name,
+        seed: member.id,
+        href: `/people/${member.handle}`,
+      }))}
+    />
+  )
+}
+```
+
+Pass an ID as `seed`. It keeps the avatar the same when someone changes their name, and stops two people with the same name from looking alike.
+
+## In a list
+
+Small groups fit in a table row or a list item.
+
+<AvatarGroupListExample />
+
+```tsx
+<AvatarGroup people={room.people} max={3} size={28} label={`People in ${room.title}`} />
+```
+
+## On a colored background
+
+The gap between avatars is a ring in your page's background color. On a card or a colored section, set `--group-background` to match:
+
+```tsx
+<AvatarGroup people={people} className="[--group-background:var(--card)]" />
+```
+
+## When to use it
+
+Use it to show who is in a project, a chat, or a document, where a glance is enough. If people need to be compared, searched, or managed, use a list with names.
+
+## How it behaves
+
+- The avatar you point at stays still while its neighbors move aside, so it never slides away from the cursor.
+- With `href`, avatars can be reached with the keyboard and focus shows the name too. Without it, names appear on hover and are read by screen readers.
+- Opening the group wraps it onto more lines when it runs out of space.
+- With reduced motion on, finished avatars appear right away and nothing slides or grows.

@@ -1,0 +1,73 @@
+---
+title: Latte Button
+description: An order button that shrinks into a cup of coffee. Milk swirls while your request runs, then the foam settles into a check.
+category: buttons
+order: 8
+updatedAt: 2026-12-24
+publishedAt: 2026-12-24
+props:
+  - { name: onConfirm, type: "(form: HTMLFormElement | null) => Promise<unknown> | void", description: "Called on press. Return a promise to keep the scene going until it settles." }
+  - { name: onFinished, type: "() => void", description: "Called once the animation has ended after a success. A good place to change the page." }
+  - { name: doneLabel, type: string, default: "\"Order placed\"", description: "The label once it is done." }
+  - { name: failedLabel, type: string, default: "\"Try again\"", description: "Replaces the label after a failure." }
+  - { name: pendingLabel, type: string, default: "\"Placing order\"", description: "Read out by screen readers during the wait, and shown with reduced motion." }
+  - { name: size, type: "\"sm\" | \"md\" | \"lg\"", default: "\"md\"", description: "Height of 44, 56, or 72 pixels." }
+  - { name: type, type: "\"button\" | \"submit\"", default: "\"button\"", description: "Use submit inside a form, so Enter works from any field." }
+  - { name: className, type: string, description: "Extra classes, such as a width, and the color variables below." }
+  - { name: "...props", type: "ComponentProps<\"button\">", description: "Other button attributes, such as disabled. Use onConfirm in place of onClick." }
+---
+
+## Usage
+
+```tsx
+import { LatteButton } from "@/components/latte-button"
+
+export function Order() {
+  return (
+    <LatteButton doneLabel="Order placed" onConfirm={() => placeOrder()}>
+      Place order
+    </LatteButton>
+  )
+}
+```
+
+`placeOrder` stands for your own request. If its promise rejects, the button shows `failedLabel` and can be pressed again. After a success it stays done. To use it again, give it a new `key`.
+
+## In a form
+
+Set `type="submit"` and the button checks the form's required fields first. The form's own `onSubmit` does not run, so send the request from `onConfirm`, which receives the form.
+
+```tsx
+<LatteButton
+  type="submit"
+  onConfirm={async (form) => {
+    const response = await fetch("/api/place-order", { method: "POST", body: new FormData(form!) })
+    if (!response.ok) throw new Error("Request failed")
+  }}
+>
+  Place order
+</LatteButton>
+```
+
+## Any color
+
+`--tone` colors the button and `--done` the foam that fills the button at the end. `--on-tone` and `--on-done` color the labels on top.
+
+```tsx
+<LatteButton className="[--tone:#4c6b35] [--done:#e6efcf] [--on-done:#26371a]" onConfirm={placeOrder}>
+  Place order
+</LatteButton>
+```
+
+## When to use it
+
+Use it for the last step of an order, above all for food, drink, or a small shop with some charm. For a checkout people go through many times a day, [Tasteful Button](/components/tasteful-button) is quicker.
+
+## How it behaves
+
+- The button closes down to a round cup, whatever the length of the label.
+- Milk keeps pouring and swirling for as long as your request takes.
+- When the request fails, the milk curdles and the cup drains. Then the button comes back to try again.
+- The scene keeps one small size, however wide the button is. The space around the button does not move.
+- Presses are ignored while it is working.
+- With reduced motion on, there is no scene. The label and color change instead.

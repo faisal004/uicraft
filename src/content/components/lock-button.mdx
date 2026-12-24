@@ -1,0 +1,86 @@
+---
+title: Lock Button
+description: A sign-in button with a lock inside. A key slides in, the pins bounce while your request runs, then they line up and it opens.
+category: buttons
+order: 7
+updatedAt: 2026-12-24
+publishedAt: 2026-12-24
+props:
+  - { name: onUnlock, type: "(form: HTMLFormElement | null) => Promise<unknown> | void", description: "Called on press. Return a promise to keep the key working until it settles. If it fails, the key is pushed back out." }
+  - { name: onUnlocked, type: "() => void", description: "Called once the lock has opened. A good place to change the page." }
+  - { name: doneLabel, type: string, default: "\"Unlocked\"", description: "The label behind the lock." }
+  - { name: failedLabel, type: string, default: "\"Try again\"", description: "Replaces the label after a failure." }
+  - { name: pendingLabel, type: string, default: "\"Unlocking\"", description: "Read out by screen readers during the wait, and shown with reduced motion." }
+  - { name: size, type: "\"sm\" | \"md\" | \"lg\"", default: "\"md\"", description: "Height of 44, 56, or 72 pixels." }
+  - { name: type, type: "\"button\" | \"submit\"", default: "\"button\"", description: "Use submit inside a form, so Enter works from any field." }
+  - { name: className, type: string, description: "Extra classes, such as a width, and the color variables below." }
+  - { name: "...props", type: "ComponentProps<\"button\">", description: "Other button attributes, such as disabled. Use onUnlock in place of onClick." }
+---
+
+## Usage
+
+```tsx
+import { LockButton } from "@/components/lock-button"
+
+export function SignIn() {
+  return (
+    <LockButton
+      pendingLabel="Signing in"
+      doneLabel="Welcome back"
+      onUnlock={() => signIn()}
+      onUnlocked={() => location.assign("/home")}
+    >
+      Sign in
+    </LockButton>
+  )
+}
+```
+
+`signIn` stands for your own request. Once it is done, the button stays open. To use it again, give it a new `key`.
+
+## In a form
+
+Set `type="submit"` and the button checks the form's required fields before the key goes in. A wide button closes down to the small lock while it works, then opens back out.
+
+<LockFormExample />
+
+```tsx
+<form>
+  <input name="password" type="password" required />
+  <LockButton
+    type="submit"
+    className="w-full"
+    onUnlock={async (form) => {
+      const response = await fetch("/api/sign-in", { method: "POST", body: new FormData(form!) })
+      if (!response.ok) throw new Error("Wrong password")
+    }}
+  >
+    Sign in
+  </LockButton>
+</form>
+```
+
+The form's own `onSubmit` does not run, so send the request from `onUnlock`. Show the reason for a failure next to the field, as the button only says to try again.
+
+## Any color
+
+`--tone` colors the lock and `--done` what is behind it. `--on-tone` and `--on-done` color the labels on top.
+
+```tsx
+<LockButton className="[--tone:#17513d] [--done:#d8f3a2] [--on-done:#16301f]" onUnlock={signIn}>
+  Sign in
+</LockButton>
+```
+
+## When to use it
+
+Use it where something really opens: signing in, unlocking a file, or starting a paid plan. For everyday actions, [Tasteful Button](/components/tasteful-button) is quicker.
+
+## How it behaves
+
+- The pins rest on the key, so they follow its teeth as it moves. They only line up when the key is all the way in.
+- The lock is always the same small size, however long the label is. The space around the button does not move.
+- The key keeps working for as long as your request takes. The rest of the animation adds up to about two seconds.
+- When the request fails, the key tries to turn, gets stuck, and is pushed out.
+- Presses are ignored while it is working.
+- With reduced motion on, there is no lock. The label and color change instead.

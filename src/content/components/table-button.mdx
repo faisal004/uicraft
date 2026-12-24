@@ -1,0 +1,73 @@
+---
+title: Table Button
+description: A booking button that lays a table. A cloth unrolls, a candle flickers while you wait, and a name card drops on the plate.
+category: buttons
+order: 10
+updatedAt: 2026-12-24
+publishedAt: 2026-12-24
+props:
+  - { name: onConfirm, type: "(form: HTMLFormElement | null) => Promise<unknown> | void", description: "Called on press. Return a promise to keep the scene going until it settles." }
+  - { name: onFinished, type: "() => void", description: "Called once the animation has ended after a success. A good place to change the page." }
+  - { name: doneLabel, type: string, default: "\"Table for 2\"", description: "The label once it is done." }
+  - { name: failedLabel, type: string, default: "\"Try again\"", description: "Replaces the label after a failure." }
+  - { name: pendingLabel, type: string, default: "\"Reserving\"", description: "Read out by screen readers during the wait, and shown with reduced motion." }
+  - { name: size, type: "\"sm\" | \"md\" | \"lg\"", default: "\"md\"", description: "Height of 44, 56, or 72 pixels." }
+  - { name: type, type: "\"button\" | \"submit\"", default: "\"button\"", description: "Use submit inside a form, so Enter works from any field." }
+  - { name: className, type: string, description: "Extra classes, such as a width, and the color variables below." }
+  - { name: "...props", type: "ComponentProps<\"button\">", description: "Other button attributes, such as disabled. Use onConfirm in place of onClick." }
+---
+
+## Usage
+
+```tsx
+import { TableButton } from "@/components/table-button"
+
+export function Reservation() {
+  return (
+    <TableButton doneLabel="Table for 2" onConfirm={() => reserveTable()}>
+      Reserve a table
+    </TableButton>
+  )
+}
+```
+
+`reserveTable` stands for your own request. If its promise rejects, the button shows `failedLabel` and can be pressed again. After a success it stays done. To use it again, give it a new `key`.
+
+## In a form
+
+Set `type="submit"` and the button checks the form's required fields first. The form's own `onSubmit` does not run, so send the request from `onConfirm`, which receives the form.
+
+```tsx
+<TableButton
+  type="submit"
+  onConfirm={async (form) => {
+    const response = await fetch("/api/reserve-table", { method: "POST", body: new FormData(form!) })
+    if (!response.ok) throw new Error("Request failed")
+  }}
+>
+  Reserve a table
+</TableButton>
+```
+
+## Any color
+
+`--tone` colors the button as well as the checks on the cloth, and `--done` the name card. `--on-tone` and `--on-done` color the labels on top.
+
+```tsx
+<TableButton className="[--tone:#1f5a94] [--done:#f7fbff] [--on-done:#173f69]" onConfirm={reserveTable}>
+  Reserve a table
+</TableButton>
+```
+
+## When to use it
+
+Use it to book a table, a dinner, or an event. The scene is about eating out, so for other bookings [Slide Button](/components/slide-button) is a better fit.
+
+## How it behaves
+
+- The cloth unrolls, then the plate, fork, knife, and candle arrive.
+- The candle flickers for as long as your request takes.
+- When the request fails, the candle blows out and the cloth is pulled away with everything on it.
+- The scene keeps one small size, however wide the button is. The space around the button does not move.
+- Presses are ignored while it is working.
+- With reduced motion on, there is no scene. The label and color change instead.

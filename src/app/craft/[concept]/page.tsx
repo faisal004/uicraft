@@ -42,13 +42,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       siteName: siteConfig.name,
       title: `${title} | UICraft`,
       description: concept.description,
-      images: ["/opengraph-image"],
     },
     twitter: {
       card: "summary_large_image",
       title: `${title} | UICraft`,
       description: concept.description,
-      images: ["/twitter-image"],
     },
   };
 }
@@ -98,7 +96,7 @@ export default async function ConceptPage({ params }: Props) {
         ]}
       />
       <div className="min-w-0 px-4 py-10 sm:px-8 sm:py-14 lg:px-12">
-        <div className="mx-auto max-w-6xl pb-24">
+        <div className="mx-auto max-w-7xl pb-24">
           <header className="max-w-3xl">
             <nav aria-label="Breadcrumb" className="mb-4 text-xs text-foreground/50">
               <Link href="/craft" className="hover:text-(--craft-accent)">

@@ -1,0 +1,102 @@
+---
+title: Hold Button
+description: A button you press and hold to confirm. Cracks spread from your finger, heal if you let go, and the button breaks like glass when you commit.
+category: buttons
+order: 2
+updatedAt: 2026-12-23
+publishedAt: 2026-12-23
+lab: hold-to-shatter
+props:
+  - { name: onConfirm, type: "() => Promise<unknown> | void", description: "Called once the hold is complete. Return a promise and the button stays away until it settles." }
+  - { name: duration, type: number, default: "1200", description: "How long to hold, in milliseconds." }
+  - { name: cracks, type: number, default: "10", description: "How many cracks run out from the finger. More cracks make more, smaller pieces. The minimum is 5." }
+  - { name: force, type: number, default: "1", description: "How hard the pieces fly. Use 0 to let them drop straight down." }
+  - { name: resetDelay, type: number, default: "1000", description: "Milliseconds before the button comes back, counted from when onConfirm finishes." }
+  - { name: once, type: boolean, default: "false", description: "Keep the button away after it is confirmed. It comes back only if onConfirm fails." }
+  - { name: hint, type: string, default: "\"Press and hold to confirm\"", description: "Description for screen readers, announced again when someone lets go too early." }
+  - { name: doneMessage, type: string, default: "\"Done\"", description: "Announced to screen readers after onConfirm finishes." }
+  - { name: className, type: string, description: "Sets the size, colors, and corners, like any button." }
+  - { name: "...props", type: "ComponentProps<\"button\">", description: "Other button attributes, such as disabled and aria-label. Not onClick, type, or ref." }
+---
+
+## Usage
+
+```tsx
+import { Trash2 } from "lucide-react"
+
+import { HoldButton } from "@/components/hold-button"
+
+export function DeleteProject() {
+  return (
+    <HoldButton onConfirm={() => deleteProject()} doneMessage="Project deleted">
+      <Trash2 aria-hidden="true" />
+      Hold to delete
+    </HoldButton>
+  )
+}
+```
+
+`deleteProject` stands for your own code. Say "hold" in the label, because nothing else on screen tells people that a click is not enough.
+
+## Removing what it deletes
+
+`onConfirm` can remove the button from the page right away. The pieces are drawn in their own layer, so they keep falling after the row is gone.
+
+<HoldListExample />
+
+```tsx
+<HoldButton
+  aria-label={`Hold to delete ${project.name}`}
+  duration={800}
+  className="h-8 px-3 text-xs"
+  onConfirm={() => removeProject(project.id)}
+>
+  Hold to delete
+</HoldButton>
+```
+
+## Any button, any color
+
+The pieces are cut from the button itself, so your label, icon, and colors break along with it. This one also waits a second for a promise before it comes back.
+
+<HoldPublishExample />
+
+```tsx
+<HoldButton
+  duration={1600}
+  cracks={14}
+  doneMessage="Published"
+  onConfirm={publish}
+  className="h-12 rounded-full bg-foreground px-7 text-background hover:bg-foreground/90 dark:bg-foreground dark:hover:bg-foreground/90"
+>
+  <Rocket aria-hidden="true" />
+  Hold to publish
+</HoldButton>
+```
+
+## When something goes wrong
+
+If `onConfirm` throws or its promise rejects, the button comes back at once so people can try again. The component does not show or hide the error, so catch it in `onConfirm` to show a message, then throw it again.
+
+```tsx
+onConfirm={async () => {
+  try {
+    await deleteProject()
+  } catch (error) {
+    toast.error("Could not delete the project.")
+    throw error
+  }
+}}
+```
+
+## When to use it
+
+Use it for an action that is hard to undo, where a dialog would be too much: deleting an item, ending a session, publishing. If people need to read about the consequences first, use a dialog. If the action is easy to undo, use a plain button.
+
+## How it behaves
+
+- Letting go early heals the cracks. Pressing again before they close carries on from there.
+- Space and Enter work the same way as a finger: hold to confirm, let go to cancel.
+- Assistive technology that sends a click without a press can't hold, so it activates the button twice within five seconds instead.
+- The button keeps its space and keyboard focus while it is away, so the layout does not jump.
+- With reduced motion on, the cracks still show progress, but the button disappears without shaking or breaking.

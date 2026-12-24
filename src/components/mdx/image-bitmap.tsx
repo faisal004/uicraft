@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+
+import { Slider } from "@/components/slider";
 
 type Mode = "binary" | "halftone" | "bayer" | "dither";
 type ColorMode = "mono" | "original";
@@ -26,6 +28,7 @@ export function ImageBitmap({
   color = "#f4f4f4",
   className = "",
 }: Props) {
+  const id = useId();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const urlRef = useRef<string | null>(null);
@@ -208,9 +211,6 @@ export function ImageBitmap({
         : "border-(--demo-border) bg-(--demo-bg) text-(--demo-muted) hover:border-(--demo-ink) hover:text-(--demo-ink)"
     }`;
 
-  const slider =
-    "h-1.5 w-full cursor-pointer appearance-none outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-blue-300 [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-none [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-(--demo-bg) [&::-moz-range-thumb]:bg-(--demo-ink) [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-none [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-(--demo-bg) [&::-webkit-slider-thumb]:bg-(--demo-ink)";
-
   return (
     <div
       className={`craft-fill flex w-full flex-col overflow-hidden border border-(--demo-border) bg-(--demo-bg) text-(--demo-ink) [--demo-bg:#fff] [--demo-bar:#eeeeeb] [--demo-border:#d8d8d4] [--demo-ink:#181916] [--demo-muted:#595b55] [--demo-subtle:#696b64] [--demo-track:#d8d8d4] dark:[--demo-bg:#2b2b2b] dark:[--demo-bar:#242424] dark:[--demo-border:#4b4b4b] dark:[--demo-ink:#f4f4f4] dark:[--demo-muted:#bdbdbd] dark:[--demo-subtle:#a3a3a3] dark:[--demo-track:#4b4b4b] ${className}`}
@@ -273,43 +273,36 @@ export function ImageBitmap({
               ))}
             </div>
           </div>
-          <label className="grid gap-3 text-xs">
-            <span className="flex items-center justify-between">
-              <span className="font-medium">Columns</span>
-              <output className="font-mono tabular-nums text-(--demo-subtle)">{cols}</output>
-            </span>
-            <input
-              type="range"
+          <div className="text-xs">
+            <div className="flex items-center justify-between">
+              <span id={`${id}-cols`} className="font-medium">Columns</span>
+              <span aria-hidden="true" className="font-mono tabular-nums text-(--demo-subtle)">{cols}</span>
+            </div>
+            <Slider
+              labelledBy={`${id}-cols`}
+              value={cols}
               min={16}
               max={160}
               step={2}
-              value={cols}
-              onChange={(e) => setCols(Number(e.target.value))}
-              className={slider}
-              style={{ background: `linear-gradient(to right, var(--demo-ink) ${((cols - 16) / 144) * 100}%, var(--demo-track) 0)` }}
+              onChange={setCols}
+              className="mt-1.5"
             />
-            <span className="flex justify-between font-mono text-[10px] tabular-nums text-(--demo-subtle)">
-              <span>16</span><span>160</span>
-            </span>
-          </label>
-          <label className="grid gap-3 text-xs">
-            <span className="flex items-center justify-between">
-              <span className="font-medium">Threshold</span>
-              <output className="font-mono tabular-nums text-(--demo-subtle)">{threshold}</output>
-            </span>
-            <input
-              type="range"
+          </div>
+          <div className="text-xs">
+            <div className="flex items-center justify-between">
+              <span id={`${id}-threshold`} className="font-medium">Threshold</span>
+              <span aria-hidden="true" className="font-mono tabular-nums text-(--demo-subtle)">{threshold}</span>
+            </div>
+            <Slider
+              labelledBy={`${id}-threshold`}
+              value={threshold}
               min={20}
               max={236}
-              value={threshold}
-              onChange={(e) => setThreshold(Number(e.target.value))}
-              className={slider}
-              style={{ background: `linear-gradient(to right, var(--demo-ink) ${((threshold - 20) / 216) * 100}%, var(--demo-track) 0)` }}
+              step={1}
+              onChange={setThreshold}
+              className="mt-1.5"
             />
-            <span className="flex justify-between font-mono text-[10px] tabular-nums text-(--demo-subtle)">
-              <span>20</span><span>236</span>
-            </span>
-          </label>
+          </div>
           <div className="grid grid-cols-2 gap-2 border-t border-(--demo-border) pt-5">
             <button type="button" aria-pressed={invert} onClick={() => setInvert((v) => !v)} className={btn(invert)}>
               Invert
