@@ -1,0 +1,119 @@
+---
+title: Split Flap
+description: An airport departures board. Every tile flips through its letters, one flap at a time, until it lands on the right one. Comes with a 3D desk clock.
+category: text
+order: 2
+updatedAt: 2026-12-23
+publishedAt: 2026-12-23
+props:
+  - { name: value, type: string, description: "SplitFlap: the text to show. Change it and the tiles flip to the new text. It is shown in capitals, without accents." }
+  - { name: length, type: number, default: "value length", description: "SplitFlap: how many tiles. Set it when the text changes, so the width stays the same." }
+  - { name: align, type: "\"start\" | \"end\"", default: "\"start\"", description: "SplitFlap: which side the text sits on when it is shorter than length." }
+  - { name: characters, type: string, default: "blank, A–Z, 0–9, punctuation", description: "SplitFlap: the flaps on each tile, in order. A shorter list lands sooner." }
+  - { name: delay, type: number, default: "0", description: "SplitFlap: milliseconds before the first tile starts." }
+  - { name: columns, type: "SplitFlapColumn[]", description: "SplitFlapBoard: each has a label and length, and optional align, characters, className, and wideOnly, which hides it on narrow boards." }
+  - { name: rows, type: "SplitFlapRow[]", description: "SplitFlapBoard: each has values, one per column, and an optional blinking that flashes the lamps at the end of the row." }
+  - { name: label, type: string, description: "SplitFlapBoard: name of the table for screen readers. SplitFlapClock: a word printed on the body, such as a city." }
+  - { name: header, type: ReactNode, description: "SplitFlapBoard: what goes above the rows, such as a title and a clock." }
+  - { name: timeZone, type: string, default: "the visitor's", description: "SplitFlapClock: a time zone such as Asia/Tokyo." }
+  - { name: hour12, type: boolean, default: "false", description: "SplitFlapClock: count to 12 and print AM or PM on the body." }
+  - { name: seconds, type: boolean, default: "false", description: "SplitFlapClock: add two small tiles for the seconds." }
+  - { name: interactive, type: boolean, default: "true", description: "SplitFlapClock: lean toward the mouse and turn when dragged." }
+  - { name: speed, type: number, default: "60, clock 80", description: "All: milliseconds per flap. The last flap is slower and bounces." }
+  - { name: sound, type: boolean, default: "false", description: "All: click on every flap. Browsers stay silent until the visitor has clicked something." }
+  - { name: className, type: string, description: "All: classes for the outside. On SplitFlap the font size is the width of one tile, the text color is the letters, and --flap is the tile. On SplitFlapClock, --shell is the body." }
+---
+
+## Usage
+
+```tsx
+import { SplitFlap, SplitFlapBoard } from "@/components/split-flap"
+
+export function Departures({ flights }) {
+  return (
+    <SplitFlapBoard
+      label="Departures"
+      header={<span className="text-[1.5em] font-semibold">Departures</span>}
+      columns={[
+        { label: "Time", length: 5, characters: "0123456789:", className: "text-[#ffd043]" },
+        { label: "Destination", length: 10 },
+        { label: "Flight", length: 5, wideOnly: true },
+        { label: "Gate", length: 3 },
+        { label: "Remarks", length: 8 },
+      ]}
+      rows={flights.map((flight) => ({
+        values: [flight.time, flight.city, flight.number, flight.gate, flight.status],
+        blinking: flight.status === "Boarding",
+      }))}
+    />
+  )
+}
+```
+
+Pass new `rows` and only the tiles that changed will flip. To have the board fill itself in, start with empty `values` and set the real ones after it mounts. The board sizes its tiles to fit the space it is in.
+
+## Desk clock
+
+The same tiles in a solid body. Drag it to look around the sides.
+
+<SplitFlapClockExample />
+
+```tsx
+import { SplitFlapClock } from "@/components/split-flap"
+
+<SplitFlapClock seconds className="max-w-2xl [--shell:#e8481a]" />
+```
+
+It fills the width it is given. Set `--shell` for the body, and its edges, sides, and window are mixed from it.
+
+Give it a `timeZone` and a `label` for a row of world clocks.
+
+<SplitFlapWorldExample />
+
+```tsx
+<SplitFlapClock label="Tokyo" timeZone="Asia/Tokyo" hour12 className="[--shell:#a33b3b]" />
+```
+
+## One big tile
+
+Limit `characters` to digits and each step is a single flap. A higher `speed` value lets people see it fall.
+
+<SplitFlapCounterExample />
+
+```tsx
+<SplitFlap value={String(count)} characters="0123456789" speed={260} className="text-[9rem]" />
+```
+
+## Your own message
+
+Set `length` so there is always the same number of tiles.
+
+<SplitFlapMessageExample />
+
+```tsx
+<SplitFlap value={message} length={10} className="text-[2.5rem]" />
+```
+
+## Colors
+
+Set `--flap` for the tile and a text color for the letters. The light and dark edges are mixed from it.
+
+<SplitFlapColorsExample />
+
+```tsx
+<SplitFlap value="Gate 7" className="text-[#1a1a1a] [--flap:#ffc400]" />
+<SplitFlap value="Arrive" className="[--flap:#1d3f8f]" />
+```
+
+## When to use it
+
+Use it for short text that changes now and then: departures, scores, a queue number, a countdown to a launch. Avoid it for text that changes every second across many tiles, because the board would never come to rest.
+
+## How it behaves
+
+- Tiles only turn forward, like the real ones. Going from B to A means passing every other letter first.
+- A character that is not in `characters` still appears, in a single flip.
+- If the value changes while a tile is turning, it carries on to the new letter without starting over.
+- Screen readers get the plain text, and the board is a table. Changes are not announced, so add your own live region if they matter.
+- The clock starts blank and flips to the time once the page has loaded, because the server does not know the visitor's time.
+- With reduced motion on, the text changes without flipping and the lamps stay lit.

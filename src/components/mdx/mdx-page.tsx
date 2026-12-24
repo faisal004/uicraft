@@ -3,10 +3,17 @@ import rehypePrettyCode from "rehype-pretty-code";
 
 import { CodeBlock } from "@/components/mdx/code-block";
 import { CraftIndex } from "@/components/mdx/craft-index";
-import { CraftTabs } from "@/components/mdx/craft-tabs";
+import { CraftBlock } from "@/components/mdx/craft-block";
+import { PageToc } from "@/components/mdx/page-toc";
 import { ShareButton } from "@/components/share-button";
+import { SupportCta, SupportLinks } from "@/components/support-cta";
 import { mdxComponents } from "@/components/mdx/registry";
+import Link from "next/link";
+import { getConcept } from "@/lib/concepts";
 import type { ContentDocument } from "@/lib/content";
+import { slugify, splitCraftSections, type TocItem } from "@/lib/craft-sections";
+
+export type CraftView = "craft" | "how-it-works";
 
 function mdxLinkTarget(href?: string) {
   if (!href || href.startsWith("#") || href.startsWith("mailto:") || href.startsWith("tel:")) return {};
@@ -17,13 +24,21 @@ const components = {
   ...mdxComponents,
   CraftIndex,
   h2: (props: React.ComponentProps<"h2">) => (
-    <h2 className="mt-16 text-balance text-3xl font-medium sm:mt-24 sm:text-4xl" {...props} />
+    <h2
+      id={slugify(textOf(props.children))}
+      className="mt-16 scroll-mt-24 text-balance text-2xl font-medium tracking-tight sm:mt-20"
+      {...props}
+    />
   ),
   h3: (props: React.ComponentProps<"h3">) => (
-    <h3 className="mt-10 text-balance text-lg font-medium text-foreground" {...props} />
+    <h3
+      id={slugify(textOf(props.children))}
+      className="mt-12 scroll-mt-24 text-balance text-lg font-medium text-foreground"
+      {...props}
+    />
   ),
   p: (props: React.ComponentProps<"p">) => (
-    <p className="mt-4  text-pretty text-base leading-8 text-(--craft-muted)" {...props} />
+    <p className="mt-4 text-pretty text-[15px] leading-7 text-(--craft-muted)" {...props} />
   ),
   a: (props: React.ComponentProps<"a">) => (
     <a
@@ -33,10 +48,10 @@ const components = {
     />
   ),
   ul: (props: React.ComponentProps<"ul">) => (
-    <ul className="mt-4 max-w-2xl list-disc space-y-2 pl-5 text-base leading-8 text-(--craft-muted)" {...props} />
+    <ul className="mt-4 list-disc space-y-2 pl-5 text-[15px] leading-7 text-(--craft-muted)" {...props} />
   ),
   ol: (props: React.ComponentProps<"ol">) => (
-    <ol className="mt-4 max-w-2xl list-decimal space-y-2 pl-5 text-base leading-8 text-(--craft-muted)" {...props} />
+    <ol className="mt-4 list-decimal space-y-2 pl-5 text-[15px] leading-7 text-(--craft-muted)" {...props} />
   ),
   li: (props: React.ComponentProps<"li">) => <li className="text-pretty" {...props} />,
   pre: CodeBlock,
@@ -46,35 +61,19 @@ const prettyCodeOptions = {
   theme: "github-dark-default",
   keepBackground: false,
   defaultLang: "plaintext",
+  grid: false,
 };
 
-function splitCraftSections(body: string) {
-  const implementationMarker = /^##\s+Implementation\s*$/im.exec(body);
-  const howItWorksMarker = /^##\s+How it works\s*$/im.exec(body);
-
-  if (
-    implementationMarker?.index === undefined ||
-    howItWorksMarker?.index === undefined ||
-    howItWorksMarker.index < implementationMarker.index
-  ) {
-    return undefined;
+function textOf(node: React.ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (node && typeof node === "object" && "props" in node) {
+    return textOf((node.props as { children?: React.ReactNode }).children);
   }
-
-  return {
-    preview: body.slice(0, implementationMarker.index).trim(),
-    implementation: body
-      .slice(
-        implementationMarker.index + implementationMarker[0].length,
-        howItWorksMarker.index,
-      )
-      .trim(),
-    howItWorks: body
-      .slice(howItWorksMarker.index + howItWorksMarker[0].length)
-      .trim(),
-  };
+  return "";
 }
 
-function renderMdx(source: string) {
+export function renderMdx(source: string) {
   return (
     <MDXRemote
       source={source}
@@ -88,14 +87,7 @@ function renderMdx(source: string) {
   );
 }
 
-export function MdxPage({ document }: { document: ContentDocument }) {
-  const eyebrow =
-    document.kind === "introduction"
-      ? "Introduction"
-      : `Craft / ${document.category ?? "Study"}`;
-  const craftSections =
-    document.kind === "craft" ? splitCraftSections(document.body) : undefined;
-
+export function MdxPage({ document, view = "craft" }: { document: ContentDocument; view?: CraftView }) {
   if (document.kind === "introduction") {
     return (
       <div className="min-w-0 px-5 py-16 sm:px-10 sm:py-20 lg:px-14 xl:px-20">
@@ -115,58 +107,92 @@ export function MdxPage({ document }: { document: ContentDocument }) {
     );
   }
 
+  const sections = splitCraftSections(document.body);
+
+  // The craft page is the demo and nothing else: no title, no chips, no tabs.
+  // The write-up, when there is one, is linked from the sidebar.
+  if (view === "craft") {
+    return (
+      <section id="demo" aria-labelledby="craft-title" className="craft-stage">
+        <h1 id="craft-title" className="sr-only">
+          {document.title}
+        </h1>
+        {renderMdx(sections.preview)}
+      </section>
+    );
+  }
+
+  const toc: TocItem[] = [{ id: "demo", title: "Demo", depth: 2 }, ...sections.toc];
+
   return (
-    <div className="min-w-0 px-5 py-10 sm:px-10 sm:py-12 lg:px-14 xl:px-20">
-      <article className="mx-auto max-w-6xl pb-24">
-        <header className="grid grid-cols-2 border-l border-t border-foreground/10 sm:grid-cols-12 bg-(--craft-surface)">
-          <div className="flex min-h-16 items-center border-r border-b border-foreground/10 px-4 py-3 sm:col-span-4">
-            <p className="text-sm text-(--craft-accent)">{eyebrow}</p>
-          </div>
-          <div className="flex min-h-16 items-center justify-end gap-4 border-r border-b border-foreground/10 px-4 py-3 sm:col-span-8">
-            {document.publishedAt ? (
-              <time
-                dateTime={document.publishedAt}
-                className="font-mono text-xs tabular-nums text-foreground/45"
-              >
-                {new Intl.DateTimeFormat("en", {
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                }).format(new Date(`${document.publishedAt}T00:00:00`))}
+    <div className="flex min-w-0 flex-1 flex-col">
+      <CraftHeader document={document} />
+      <div className="min-w-0 px-4 py-10 sm:px-8 sm:py-12 lg:px-12">
+        <div className={BODY_GRID}>
+          <article className="mx-auto w-full max-w-5xl min-w-0 pb-24 [&>:first-child]:mt-0">
+            <CraftBlock
+              preview={renderMdx(sections.preview)}
+              code={sections.implementation ? renderMdx(sections.implementation) : undefined}
+            />
+            {sections.article ? renderMdx(sections.article) : null}
+            <SupportCta />
+          </article>
+
+          <aside className="hidden xl:block">
+            <div className="sticky top-24">
+              <PageToc items={toc} />
+              <SupportLinks />
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// The How it works page: an article column and, on wide screens, the "On this page" rail.
+export const BODY_GRID = "mx-auto grid max-w-7xl gap-12 xl:grid-cols-[minmax(0,1fr)_13rem]";
+
+const dateFormat = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" });
+
+function CraftHeader({ document }: { document: ContentDocument }) {
+  const concept = document.concept ? getConcept(document.concept) : undefined;
+  const updatedAt = document.updatedAt
+    ? dateFormat.format(new Date(`${document.updatedAt}T00:00:00`))
+    : undefined;
+
+  return (
+    <header className="border-b border-foreground/10 px-4 py-6 sm:px-8 lg:px-12">
+      {/* Same grid as the body below, so the title lines up with the article column. */}
+      <div className={BODY_GRID}>
+        <div className="mx-auto flex w-full max-w-5xl min-w-0 items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-foreground/55">
+            {concept ? (
+              <Link href={`/craft/${concept.slug}`} className="hover:text-(--craft-accent)">
+                {concept.title}
+              </Link>
+            ) : null}
+            <span aria-hidden="true">/</span>
+            <Link href={document.href} className="hover:text-(--craft-accent)">
+              {document.title}
+            </Link>
+            {updatedAt ? (
+              <time dateTime={document.updatedAt} className="font-mono tabular-nums">
+                Updated {updatedAt}
               </time>
             ) : null}
-            <ShareButton path={`/craft/${document.slug}`} />
           </div>
-          <div className="col-span-2 border-r border-b border-foreground/10 px-5 py-8 sm:col-span-12 sm:px-6 sm:py-10">
-            <h1 className="font-heading w-full text-balance text-5xl leading-[0.98] sm:text-5xl lg:text-5xl">
-              {document.title}
-            </h1>
-          </div>
-          <div className="col-span-2 flex border-r border-b border-foreground/10 p-5 sm:col-span-12 sm:p-6">
-            <p className="max-w-2xl text-pretty text-base leading-7 text-(--craft-muted)">
-              {document.description}
-            </p>
-          </div>
-        </header>
-
-        {craftSections ? (
-          <>
-            <section className="pt-14 sm:pt-20">
-              <div className="mb-5 flex items-center justify-between gap-4">
-                <h2 className="text-balance text-2xl font-medium sm:text-3xl">Demo</h2>
-                <span className="font-mono text-[10px] uppercase text-foreground/40">Interactive</span>
-              </div>
-              {craftSections.preview ? renderMdx(craftSections.preview) : null}
-            </section>
-            <CraftTabs
-              implementation={renderMdx(craftSections.implementation)}
-              howItWorks={renderMdx(craftSections.howItWorks)}
-            />
-          </>
-        ) : (
-          renderMdx(document.body)
-        )}
-      </article>
-    </div>
+          <h1 className="font-heading mt-2 text-balance text-2xl leading-tight tracking-tight sm:text-3xl">
+            How {document.title} works
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-pretty text-sm leading-6 text-(--craft-muted)">
+            {document.description}
+          </p>
+        </div>
+        <ShareButton path={document.howItWorksHref ?? document.href} />
+        </div>
+      </div>
+    </header>
   );
 }

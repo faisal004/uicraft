@@ -1,0 +1,71 @@
+---
+title: Tasteful Switch
+description: The shadcn switch with more care. The knob leans in when you press it, stretches as it travels, and can be dragged.
+category: inputs
+order: 4
+updatedAt: 2026-12-23
+publishedAt: 2026-12-23
+dependencies: ["@base-ui/react"]
+props:
+  - { name: checked, type: boolean, description: "Whether the switch is on, when you control it." }
+  - { name: defaultChecked, type: boolean, default: "false", description: "Whether it starts on, when you don't." }
+  - { name: onCheckedChange, type: "(checked: boolean) => void", description: "Called with the new state after a click, a drag, or a key press." }
+  - { name: size, type: "\"sm\" | \"md\" | \"lg\"", default: "\"md\"", description: "Height of 18, 24, or 30 pixels." }
+  - { name: disabled, type: boolean, default: "false", description: "Fades the switch and ignores input." }
+  - { name: name, type: string, description: "Field name when the switch is part of a form." }
+  - { name: className, type: string, description: "Extra classes, including the color variables below." }
+  - { name: "...props", type: "Switch.Root.Props", description: "Everything else the Base UI switch accepts, such as required, readOnly, and value." }
+---
+
+## Usage
+
+```tsx
+import { TastefulSwitch } from "@/components/tasteful-switch"
+
+export function Notifications() {
+  return (
+    <label className="flex items-center gap-3">
+      <TastefulSwitch defaultChecked />
+      Notifications
+    </label>
+  )
+}
+```
+
+Always give it a name. Wrap it in a `label`, as here, or pass `aria-label` when there is no visible text. With a label, clicking the text works too.
+
+## In a settings list
+
+<SwitchSettingsExample />
+
+```tsx
+const [digest, setDigest] = useState(true)
+
+<label className="flex items-center justify-between gap-6 py-4">
+  <span>Weekly digest</span>
+  <TastefulSwitch checked={digest} onCheckedChange={setDigest} />
+</label>
+```
+
+## Any color
+
+The switch uses your theme's `primary` color. Set `--tone` for the track and `--knob` for the knob when it is on.
+
+<SwitchColorsExample />
+
+```tsx
+<TastefulSwitch className="[--knob:white] [--tone:#16a34a]" />
+```
+
+## When to use it
+
+Use it for a setting that takes effect right away. If nothing happens until a form is submitted, a checkbox is clearer.
+
+## How it behaves
+
+- Pressing stretches the knob toward the other side. As it moves, the front edge arrives a little before the back edge.
+- Drag the knob and the color follows your finger. Let go past the middle to switch, or before it to change your mind.
+- The area you can click is 8 pixels larger than the switch on every side.
+- Space and Enter toggle it, and screen readers announce it as a switch.
+- It follows the page direction, so it is mirrored in right-to-left layouts.
+- With reduced motion on, the knob jumps to its new place and only the color fades.

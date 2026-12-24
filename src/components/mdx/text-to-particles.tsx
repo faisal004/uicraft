@@ -1,9 +1,10 @@
 "use client";
 
 import { RotateCcw } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { CraftFrame, RangeControl } from "@/components/mdx/craft-controls";
+import { TweakRange } from "@/components/tweaks";
 
 type Stage = "text" | "targets" | "scatter" | "animate";
 
@@ -15,6 +16,9 @@ type Particle = {
   delayMs: number;
   travelMs: number;
 };
+
+const HOLD = 1_500;
+const REST = 500;
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const ease = (value: number) => 1 - Math.pow(1 - value, 3);
@@ -31,6 +35,8 @@ export function TextToParticles({
   stage = "animate",
   compact = false,
   replay = 0,
+  bare = false,
+  children,
 }: {
   text?: string;
   sampleGap?: number;
@@ -39,8 +45,12 @@ export function TextToParticles({
   stage?: Stage;
   compact?: boolean;
   replay?: number;
+  bare?: boolean; // no dark panel: fill the space and draw in the page's text colour
+  children?: ReactNode;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const gapRef = useRef(sampleGap);
+  const resampleRef = useRef<() => void>(() => undefined);
   const message = text.trim().slice(0, 24) || "SNAP";
 
   useEffect(() => {
@@ -58,7 +68,10 @@ export function TextToParticles({
     let elapsed = 0;
     let lastTime = performance.now();
     let visible = true;
+    let hurry = false;
     let font = "800 20px system-ui, sans-serif";
+    // In bare mode the particles follow the theme: read the canvas's CSS colour as it's drawn.
+    const ink = () => (bare ? getComputedStyle(canvas).color : "#f7f7f4");
 
     const rebuild = () => {
       const rect = canvas.getBoundingClientRect();
@@ -78,7 +91,7 @@ export function TextToParticles({
       maskContext.fillStyle = "white";
       maskContext.textAlign = "center";
       maskContext.textBaseline = "middle";
-      let fontSize = Math.min(140, height * 0.3, width * 0.18);
+      let fontSize = Math.min(bare ? 240 : 140, height * 0.3, width * 0.18);
       font = `800 ${fontSize}px system-ui, sans-serif`;
       maskContext.font = font;
       while (maskContext.measureText(message).width > width * 0.82 && fontSize > 20) {
@@ -90,16 +103,19 @@ export function TextToParticles({
 
       const pixels = maskContext.getImageData(0, 0, mask.width, mask.height).data;
       const targets: Array<[number, number]> = [];
-      for (let y = 0; y < mask.height; y += sampleGap) {
-        for (let x = 0; x < mask.width; x += sampleGap) {
-          if (pixels[(y * mask.width + x) * 4 + 3] > 120) targets.push([x, y]);
+      const maxParticles = compact ? 12_000 : 60_000;
+      let gap = Math.max(1, gapRef.current);
+      do {
+        targets.length = 0;
+        for (let y = 0; y < mask.height; y += gap) {
+          for (let x = 0; x < mask.width; x += gap) {
+            if (pixels[(Math.floor(y) * mask.width + Math.floor(x)) * 4 + 3] > 120) targets.push([x, y]);
+          }
         }
-      }
+        gap *= 1.1;
+      } while (targets.length > maxParticles);
 
-      const maxParticles = compact ? 4_500 : width < 640 ? 7_000 : 20_000;
-      const stride = Math.max(1, Math.ceil(targets.length / maxParticles));
       particles = targets
-        .filter((_, index) => index % stride === 0)
         .map(([targetX, targetY], index) => {
           const freeX = random(index + 1) > 0.5;
           const side = random(index + 2_003) > 0.5 ? 1 : -1;
@@ -121,20 +137,25 @@ export function TextToParticles({
     };
 
     const draw = (time: number) => {
-      elapsed += Math.min(time - lastTime, 32);
+      const step = Math.min(time - lastTime, 32);
+      const length = duration * 2 + HOLD + REST;
       lastTime = time;
-      const hold = 1_500;
-      const cycle = elapsed % (duration * 2 + hold + 500);
+      elapsed = (elapsed + step) % length;
+      if (hurry) {
+        elapsed = Math.min(duration, elapsed + step * 5);
+        hurry = elapsed < duration;
+      }
+      const cycle = elapsed;
       const formationTime = reducedMotion || stage === "targets"
         ? duration
         : stage === "scatter"
           ? duration * 0.2
           : cycle < duration
             ? cycle
-            : cycle < duration + hold
+            : cycle < duration + HOLD
               ? duration
-              : cycle < duration * 2 + hold
-                ? duration - (cycle - duration - hold)
+              : cycle < duration * 2 + HOLD
+                ? duration - (cycle - duration - HOLD)
                 : 0;
 
       context.clearRect(0, 0, width, height);
@@ -142,13 +163,12 @@ export function TextToParticles({
         context.font = font;
         context.textAlign = "center";
         context.textBaseline = "middle";
-        context.fillStyle = "#f7f7f4";
+        context.fillStyle = ink();
         context.fillText(message, width / 2, height / 2);
         return;
       }
-      context.fillStyle = "#f7f7f4";
+      context.fillStyle = ink();
       context.globalAlpha = 0.18 + ease(formationTime / duration) * 0.82;
-      context.beginPath();
 
       for (const particle of particles) {
         const localProgress = ease(
@@ -156,10 +176,9 @@ export function TextToParticles({
         );
         const x = particle.startX + (particle.targetX - particle.startX) * localProgress;
         const y = particle.startY + (particle.targetY - particle.startY) * localProgress;
-        context.rect(x, y, particleSize, particleSize);
+        context.fillRect(x, y, particleSize, particleSize);
       }
 
-      context.fill();
       context.globalAlpha = 1;
       if (stage === "animate" && !reducedMotion && visible) {
         frame = requestAnimationFrame(draw);
@@ -181,6 +200,13 @@ export function TextToParticles({
       if (visible) requestDraw();
     });
 
+    resampleRef.current = () => {
+      rebuild();
+      if (elapsed > duration) elapsed = Math.max(0, duration - Math.max(0, elapsed - duration - HOLD));
+      hurry = true;
+      if (visible) requestDraw();
+    };
+
     rebuild();
     resizeObserver.observe(canvas);
     intersectionObserver.observe(canvas);
@@ -191,23 +217,38 @@ export function TextToParticles({
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
     };
-  }, [compact, duration, message, particleSize, replay, sampleGap, stage]);
+  }, [bare, compact, duration, message, particleSize, replay, stage]);
+
+  useEffect(() => {
+    if (gapRef.current === sampleGap) return;
+    gapRef.current = sampleGap;
+    resampleRef.current();
+  }, [sampleGap]);
 
   return (
     <div
-      className={`relative overflow-hidden border border-white/10 bg-[#090a0b] ${compact ? "h-52" : "h-[30rem]"}`}
+      className={
+        bare
+          ? "craft-fill relative min-h-[30rem] w-full overflow-hidden text-(--demo-ink)"
+          : `relative overflow-hidden border border-white/10 bg-[#090a0b] ${compact ? "h-52" : "h-[30rem]"}`
+      }
     >
       <canvas ref={canvasRef} className="h-full w-full" aria-hidden="true" />
       <span className="sr-only">Particles converge to form the text {message}.</span>
+      {children}
     </div>
   );
 }
 
 export function TextToParticlesDemo() {
+  const [density, setDensity] = useState(85);
+
   return (
-    <CraftFrame label="Text to particles" meta="Canvas 2D">
-      <TextToParticles />
-    </CraftFrame>
+    <TextToParticles bare sampleGap={6 * (1 / 6) ** (density / 100)} particleSize={1.5}>
+      <div className="absolute inset-x-0 bottom-8 mx-auto w-64 max-w-[calc(100%-3rem)]">
+        <TweakRange label="Density" value={density} min={0} max={100} step={1} unit="%" onChange={setDensity} />
+      </div>
+    </TextToParticles>
   );
 }
 

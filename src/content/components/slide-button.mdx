@@ -1,0 +1,77 @@
+---
+title: Slide Button
+description: Roll the ball to the far end to confirm. It spins on the spot while your request runs, then stops on a check.
+category: buttons
+order: 6
+updatedAt: 2026-12-23
+publishedAt: 2026-12-23
+props:
+  - { name: onConfirm, type: "() => Promise<unknown> | void", description: "Called when the ball reaches the end. Return a promise to keep the ball spinning until it settles. If it fails, the ball rolls back." }
+  - { name: doneLabel, type: string, default: "\"Done\"", description: "The label once it is done." }
+  - { name: failedLabel, type: string, default: "\"Try again\"", description: "Replaces the label after a failure." }
+  - { name: pendingLabel, type: string, default: "\"Working\"", description: "The label during the wait." }
+  - { name: icon, type: ReactNode, description: "Replaces the arrow on the ball." }
+  - { name: size, type: "\"sm\" | \"md\" | \"lg\"", default: "\"md\"", description: "Height of 44, 56, or 72 pixels." }
+  - { name: className, type: string, description: "Extra classes, such as a width, and the color variables below." }
+  - { name: "...props", type: "ComponentProps<\"button\">", description: "Other button attributes, such as disabled. Use onConfirm in place of onClick." }
+---
+
+## Usage
+
+```tsx
+import { SlideButton } from "@/components/slide-button"
+
+export function ConfirmBooking() {
+  return (
+    <SlideButton pendingLabel="Booking" doneLabel="Booked" onConfirm={() => bookCall()}>
+      Slide to book
+    </SlideButton>
+  )
+}
+```
+
+`bookCall` stands for your own request. Once it is done, the button stays done. To use it again, give it a new `key`.
+
+## When it fails
+
+If the promise rejects, the ball rolls back and the label changes to `failedLabel`. This one fails the first time.
+
+<SlideRetryExample />
+
+```tsx
+<SlideButton
+  pendingLabel="Sending"
+  failedLabel="Slide to retry"
+  doneLabel="Sent"
+  onConfirm={async () => {
+    const response = await fetch("/api/send", { method: "POST" })
+    if (!response.ok) throw new Error("Could not send")
+  }}
+>
+  Slide to send
+</SlideButton>
+```
+
+## Any color
+
+`--tone` colors the ball and the paint it leaves, and `--on-tone` the label on top of that paint. The groove uses your theme's `secondary` color. Change it with `--track`, and its text with `--label`.
+
+```tsx
+<SlideButton className="[--tone:#0b7a4b]" onConfirm={send}>
+  Slide to send
+</SlideButton>
+```
+
+## When to use it
+
+Use it when a stray tap would be a problem, such as placing an order or ending a trip. Sliding is hard for some people, so offer another way to do the same thing. To delete something, [Hold Button](/components/hold-button) is a better fit.
+
+## How it behaves
+
+- Let go before the end and the ball rolls back. Nothing is sent.
+- A plain click only nudges the ball, to show which way it goes.
+- The label changes as it goes, and the button keeps the width of the longest one.
+- Enter or Space confirms right away, with no sliding.
+- On a touch screen, you can still scroll the page up and down from the button.
+- It follows the page direction, so it slides the other way in right-to-left layouts.
+- With reduced motion on, the ball follows your finger but does not move by itself.

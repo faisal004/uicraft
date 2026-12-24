@@ -1,0 +1,71 @@
+---
+title: Genie Dock
+description: Panels with a dock below them. Minimize one and it drains into its icon, then click the icon to pour it back out.
+category: navigation
+order: 1
+updatedAt: 2026-12-23
+publishedAt: 2026-12-23
+lab: genie-minimize
+props:
+  - { name: items, type: "GenieDockItem[]", description: "The panels. Each has an id, title, icon and content, and an optional className." }
+  - { name: label, type: string, description: "Name of the group for screen readers." }
+  - { name: minimized, type: "string[]", description: "Controls which ids are minimized. Use it with onMinimizedChange." }
+  - { name: defaultMinimized, type: "string[]", default: "[]", description: "Ids that start minimized when you don't control it." }
+  - { name: onMinimizedChange, type: "(minimized: string[]) => void", description: "Called with the new list when a panel is minimized or opened." }
+  - { name: duration, type: number, default: "600", description: "Length of the animation in milliseconds." }
+  - { name: className, type: string, description: "Classes for the whole component, such as its width." }
+  - { name: windowsClassName, type: string, description: "Classes for the grid that holds the panels, such as sm:grid-cols-3." }
+---
+
+## Usage
+
+```tsx
+import { ListTodo, NotebookPen } from "lucide-react"
+
+import { GenieDock } from "@/components/genie-dock"
+
+export function Desk() {
+  return (
+    <GenieDock
+      label="Desk"
+      items={[
+        { id: "notes", title: "Notes", icon: <NotebookPen aria-hidden="true" />, content: <Notes /> },
+        { id: "tasks", title: "Tasks", icon: <ListTodo aria-hidden="true" />, content: <Tasks /> },
+      ]}
+    />
+  )
+}
+```
+
+`Notes` and `Tasks` stand for your own components. The icons can come from any set.
+
+## Remembering what was open
+
+Control `minimized` to save the layout for next time, or to minimize everything at once.
+
+```tsx
+const [minimized, setMinimized] = useState<string[]>(savedLayout)
+
+<GenieDock
+  label="Desk"
+  items={items}
+  minimized={minimized}
+  onMinimizedChange={(next) => {
+    setMinimized(next)
+    saveLayout(next)
+  }}
+/>
+```
+
+## When to use it
+
+Use it for a dashboard or workspace where people put panels away and bring them back. If only one panel shows at a time, use tabs.
+
+## How it behaves
+
+- A minimized panel keeps its place in the grid, so nothing else moves and it returns to the same spot.
+- Panels stay mounted while minimized. Text, checkboxes, and scroll position are still there when they come back.
+- Clicking the icon of an open panel minimizes it. A dot under the icon means it is open.
+- After you minimize a panel, keyboard focus moves to its icon.
+- Like [Genie Dialog](/components/genie-dialog), it bends strips copied from your real content, so text and colors stay exact.
+- With reduced motion on, panels appear and disappear without the animation.

@@ -27,3 +27,14 @@ export const author = {
   url: "https://faisalhusa.in",
   sameAs: ["https://github.com/faisal004"],
 } as const;
+
+// Where visitors are nudged to: star the repo, get in touch, or try ReelKit.
+export const links = {
+  repo: "https://github.com/faisal004/uicraft",
+  contact: author.url,
+  twitter: "https://x.com/faisalh004",
+  // Freelance enquiries: a short intro call.
+  bookCall: "https://cal.com/faisalhusain/quick-chat",
+  // Sibling product: free animated video templates edited in the browser.
+  studio: "https://reelkitapp.com",
+} as const;

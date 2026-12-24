@@ -1,8 +1,11 @@
-import { getCraftContent } from "@/lib/content";
+import { getCraftsByConcept } from "@/lib/content";
+import { getComponents } from "@/lib/library";
 import { author, siteConfig, siteUrl } from "@/lib/site";
 
+export const dynamic = "force-static";
+
 export function GET() {
-  const crafts = getCraftContent();
+  const groups = getCraftsByConcept();
 
   const text = [
     `# ${siteConfig.name}`,
@@ -11,12 +14,28 @@ export function GET() {
     "",
     `Made by ${author.name} (${author.url}). Each craft page has a live demo, one copy/paste component, and a beginner tutorial.`,
     "",
-    "## Crafts",
+    "## Components",
     "",
-    ...crafts.map(
-      (craft) =>
-        `- [${craft.seoTitle ?? craft.title}](${new URL(`/craft/${craft.slug}`, siteUrl).href}): ${craft.description}`,
+    "Self-contained React components with props. Each page has the full source, a props table, and usage examples.",
+    "",
+    ...getComponents().map(
+      (component) =>
+        `- [${component.title}](${new URL(component.href, siteUrl).href}): ${component.description}`,
     ),
+    "",
+    "Lab crafts are grouped by concept, the main technique each one is built with.",
+    "",
+    ...groups.flatMap((group) => [
+      `## ${group.title}`,
+      "",
+      `${group.description} All ${group.title} crafts: ${new URL(`/craft/${group.slug}`, siteUrl).href}`,
+      "",
+      ...group.crafts.map(
+        (craft) =>
+          `- [${craft.seoTitle ?? craft.title}](${new URL(craft.href, siteUrl).href}): ${craft.description}`,
+      ),
+      "",
+    ]),
     "",
     "## Optional",
     "",

@@ -6,12 +6,12 @@ publishedAt: 2026-09-20
 category: Canvas
 preview: text-to-particles
 order: 4
+concept: canvas
 kind: craft
 ---
 
 <TextToParticlesDemo />
 
-<TextToParticlesPlayground />
 
 ## Implementation
 
@@ -145,7 +145,7 @@ export function TextToParticles({ text = "SNAP" }: { text?: string }) {
 }
 ```
 
-The live component adds deterministic scattering, automatic font fitting, mobile particle limits, offscreen pausing, reduced-motion handling, and stable resize cleanup. Those are production safeguards rather than requirements for understanding the effect.
+The live component adds a density slider, deterministic scattering, automatic font fitting, mobile particle limits, offscreen pausing, reduced-motion handling, and stable resize cleanup. Those are production safeguards rather than requirements for understanding the effect.
 
 ## How it works
 
@@ -317,4 +317,8 @@ return () => {
 
 **What you see:** resizing the window samples the word again at the new size. Leaving the page stops the animation.
 
-The playground above changes how far apart the samples are, how big each dot is, and how long formation takes. A wider sample gap keeps fewer pixels. A longer formation gives each particle more time to arrive. The live component also fits the font to the box, uses fewer particles on a phone, and pauses while the canvas is offscreen. [Thanos Snap](/craft/thanos-snap) takes the same dust idea into a real HTML heading and paragraph.
+The playground below changes how far apart the samples are, how big each dot is, and how long formation takes. A wider sample gap keeps fewer pixels. A longer formation gives each particle more time to arrive. The live component also fits the font to the box, uses fewer particles on a phone, and pauses while the canvas is offscreen. [Thanos Snap](/craft/canvas/thanos-snap) takes the same dust idea into a real HTML heading and paragraph.
+
+## Playground
+
+<TextToParticlesPlayground />

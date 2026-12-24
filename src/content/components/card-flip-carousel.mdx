@@ -1,0 +1,71 @@
+---
+title: Card Flip Carousel
+description: A photo carousel where the picture splits into cards that flip over in a wave from where you click.
+category: carousels
+order: 8
+updatedAt: 2026-12-24
+publishedAt: 2026-12-24
+dependencies: ["lucide-react"]
+assets:
+  - { label: sunset-surfer.webp, href: /assets/carousel-photos/sunset-surfer.webp }
+  - { label: snow-cabin.webp, href: /assets/carousel-photos/snow-cabin.webp }
+  - { label: desert-highway.webp, href: /assets/carousel-photos/desert-highway.webp }
+  - { label: alpine-lake.webp, href: /assets/carousel-photos/alpine-lake.webp }
+props:
+  - { name: slides, type: "{ src, alt }[]", description: "The photos, in order. Each src must be different." }
+  - { name: index, type: number, description: "The slide to show, when you control it." }
+  - { name: defaultIndex, type: number, default: "0", description: "The first slide, when you don't." }
+  - { name: onIndexChange, type: "(index: number) => void", description: "Called when a button, swipe, click, arrow key, or autoplay asks for another slide." }
+  - { name: autoplay, type: number, default: "0", description: "Milliseconds between slides. 0 turns it off." }
+  - { name: speed, type: number, default: "1", description: "Speed of the transition. 2 is twice as fast." }
+  - { name: controls, type: boolean, default: "true", description: "Show the bar with arrows and dots." }
+  - { name: label, type: string, default: "\"Photos\"", description: "Name of the carousel for screen readers." }
+  - { name: aspect, type: number, default: "1.5", description: "Shape of the frame, as width divided by height. Photos are cropped to fill it." }
+  - { name: columns, type: number, default: "8", description: "Cards across. The number of rows follows, so cards stay nearly square." }
+  - { name: pattern, type: "\"ripple\" | \"sweep\" | \"random\"", default: "\"ripple\"", description: "The order cards flip in. ripple starts at the click." }
+  - { name: spread, type: number, default: "0.55", description: "How far apart the first and last flips are, from 0 to 0.9. 0 flips them all together." }
+  - { name: gap, type: number, default: "0", description: "How much cards shrink while turning, from 0 to 1." }
+  - { name: className, type: string, description: "Classes for the stage. Set the height here, such as h-96. The default is h-[34rem]." }
+---
+
+## Usage
+
+```tsx
+import { CardFlipCarousel } from "@/components/card-flip-carousel"
+
+const slides = [
+  { src: "/sunset-surfer.webp", alt: "A surfer on a wave at sunset" },
+  { src: "/snow-cabin.webp", alt: "A wooden cabin buried in snow" },
+]
+
+export function Seasons() {
+  return <CardFlipCarousel slides={slides} label="Seasons" />
+}
+```
+
+## One big card
+
+Set `columns` to 1 and the whole photo turns over in one piece.
+
+<CardFlipSingleExample />
+
+```tsx
+<CardFlipCarousel slides={slides} columns={1} spread={0} />
+```
+
+## When to use it
+
+It suits playful pages: a game, an event, a team or a campaign. Photos with strong, simple shapes stay readable while they are in pieces.
+
+## How it behaves
+
+Each card has the current photo on its front and the next one on its back. The space between turning cards is see-through, so your own background shows.
+
+- The arrows, dots, keys, and autoplay start the ripple from a random spot.
+
+- Between changes the page shows an ordinary image, so photos stay sharp and nothing is being drawn.
+- Photos from another domain need to allow cross-origin access. Without it, the carousel still works, but photos swap without the effect.
+- Clicking through quickly doesn't stack up animations. The one in progress finishes, then it goes straight to the slide you landed on.
+- Swipe, arrow keys, and the bar all work. Screen readers hear the new photo's `alt` text.
+- Autoplay waits while someone hovers or focuses the carousel, and when it is off screen.
+- With reduced motion on, or if WebGL 2 isn't available, photos swap without the animation.

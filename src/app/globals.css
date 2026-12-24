@@ -100,8 +100,8 @@
   --craft-surface: #fff;
   --craft-muted-surface: #f2f2f2;
   --craft-muted: #5d5e62;
-  --craft-accent: #3155d9;
-  --craft-accent-soft: rgb(49 85 217 / 8%);
+  --craft-accent: #2f59df;
+  --craft-accent-soft: rgb(47 89 223 / 8%);
   --demo-bg: var(--craft-surface);
   --demo-bar: #eeeeeb;
   --demo-ink: #181916;
@@ -151,8 +151,9 @@
   --craft-surface: #0a0a0a;
   --craft-muted-surface: #141414;
   --craft-muted: #b2b6c1;
-  --craft-accent: #91a7ff;
-  --craft-accent-soft: rgb(145 167 255 / 12%);
+  /* The same blue one step lighter, so small text stays readable on black. */
+  --craft-accent: #4a74f0;
+  --craft-accent-soft: rgb(74 116 240 / 7%);
   --demo-bar: #171717;
   --demo-ink: #f4f4f4;
   --demo-muted: #bdbdbd;
@@ -230,6 +231,7 @@ figure[data-rehype-pretty-code-figure] code {
 
 figure[data-rehype-pretty-code-figure] [data-line] {
   min-width: 100%;
+  min-height: 1lh;
   padding-inline: 1.25rem;
 }
 
@@ -244,14 +246,22 @@ figure[data-rehype-pretty-code-figure] [data-highlighted-line] {
   line-height: 0.86;
 }
 
+@media (min-width: 640px) {
+  .hero-title {
+    max-width: 20ch;
+    font-size: clamp(2rem, min(3.6vw, 7vh), 4rem);
+    line-height: 1.05;
+  }
+}
+
 ::view-transition-old(root) {
   animation: 200ms ease-out both theme-fade-out;
-  mix-blend-mode: normal;
+  mix-blend-mode: plus-lighter;
 }
 
 ::view-transition-new(root) {
   animation: 200ms ease-out both theme-fade-in;
-  mix-blend-mode: normal;
+  mix-blend-mode: plus-lighter;
 }
 
 @keyframes theme-fade-out {
@@ -262,168 +272,224 @@ figure[data-rehype-pretty-code-figure] [data-highlighted-line] {
   from { opacity: 0; }
 }
 
-/* Landing blueprint reveal: sketch the layout, then swap in the content. */
-.bp-mark,
-.bp-guides {
-  --bp-ink: var(--craft-accent);
-  --bp-hatch: color-mix(in srgb, var(--craft-accent) 16%, transparent);
+/* Craft demo block: many demos ship their own bordered frame. When one does,
+   the preview panel becomes that frame instead of nesting a box in a box.
+   `.craft-bleed` opts an unframed demo into filling the panel edge to edge. */
+/* The full-page craft stage: a plain page with the grid showing only in the
+   top-left corner and along the bottom edge, fading in like a vignette. Framed
+   demos lose their box here so the stage itself is the frame; their label bar
+   stays as a quiet caption. */
+.craft-stage {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: 2.5rem 1rem;
+  overflow: hidden;
 }
-
-.bp-mark {
+.craft-stage::before {
+  content: "";
   position: absolute;
   inset: 0;
-  z-index: 1;
   pointer-events: none;
-  border: 1px solid var(--bp-ink);
-  background: repeating-linear-gradient(135deg, var(--bp-hatch) 0 1px, transparent 1px 7px);
-  animation:
-    bp-draw 360ms linear var(--bp-delay) both,
-    bp-fade 300ms ease-out calc(var(--bp-delay) + 1300ms) forwards;
 }
-
-.bp-label {
-  position: absolute;
-  top: -1px;
-  left: -1px;
-  background: var(--bp-ink);
-  color: var(--craft-page);
-  padding: 1px 5px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 9px;
-  line-height: 14px;
-  letter-spacing: 0.06em;
-  animation: bp-show 240ms linear calc(var(--bp-delay) + 220ms) both;
-}
-
-.bp-content {
-  animation: bp-rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--bp-delay) + 1360ms) both;
-}
-
-.bp-guides {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  animation: bp-fade 400ms ease-out 1900ms forwards;
-}
-
-.bp-paper {
-  position: absolute;
-  inset: 0;
+.craft-stage::before {
+  z-index: -1;
   background-image:
-    linear-gradient(to right, var(--bp-hatch) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--bp-hatch) 1px, transparent 1px);
-  background-size: 48px 48px;
-  animation: bp-show 500ms linear both;
+    linear-gradient(to right, var(--demo-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--demo-grid) 1px, transparent 1px);
+  background-size: 40px 40px;
+  background-position: center;
+  mask-image:
+    radial-gradient(ellipse 60% 65% at 0% 0%, #000, transparent 100%),
+    radial-gradient(ellipse 110% 45% at 50% 100%, #000, transparent 100%);
 }
-
-.bp-line {
-  position: absolute;
-  background: var(--bp-ink);
-}
-
-.bp-line-x {
-  top: 50%;
-  left: 0;
+.craft-stage > * {
   width: 100%;
-  height: 1px;
-  animation: bp-wipe-x 700ms cubic-bezier(0.6, 0, 0.2, 1) 100ms both;
+  max-width: 60rem;
+  margin-block: 0;
 }
-
-.bp-line-y {
-  top: 0;
-  left: 50%;
-  width: 1px;
-  height: 50%;
-  animation: bp-wipe-y 700ms cubic-bezier(0.6, 0, 0.2, 1) 200ms both;
+.craft-stage > .border,
+.craft-stage > :not(.border) > .border:only-child {
+  border-color: transparent;
+  background: transparent;
 }
-
-.bp-tag {
+/* The stage says nothing but the demo: a framed demo's label bar is dropped. */
+.craft-stage [data-craft-frame-bar] {
+  display: none;
+}
+/* The stage already draws the grid; a demo's own .surface-grid would show as a box. */
+.craft-stage .surface-grid {
+  background-image: none;
+}
+.craft-stage > p {
+  max-width: 34rem;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.6;
+}
+@media (min-width: 640px) {
+  .craft-stage {
+    padding-inline: 2rem;
+  }
+}
+/* A demo marked .craft-fill takes the whole stage, edge to edge, and draws on
+   the stage's grid. Outside the stage it keeps its own min height. */
+.craft-stage:has(> .craft-fill) {
+  padding: 0;
+  gap: 0;
+}
+.craft-stage > .craft-fill {
+  flex: 1;
+  max-width: none;
+}
+/* A caption floats over the bottom of a filled stage instead of pushing the demo up. */
+.craft-stage:has(> .craft-fill) > p {
   position: absolute;
-  color: var(--bp-ink);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 9px;
-  letter-spacing: 0.06em;
-  animation: bp-show 240ms linear 700ms both;
+  bottom: 1rem;
+  left: 1rem;
+  width: auto;
+  max-width: calc(100% - 2rem);
+  margin: 0;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--craft-page) 85%, transparent);
+  backdrop-filter: blur(8px);
+  text-align: left;
+  font-size: 12px;
 }
 
-.bp-late {
-  animation: bp-show 900ms ease-out 1900ms both;
+.craft-preview {
+  padding: 1.25rem;
+}
+.craft-preview > :first-child {
+  margin-top: 0;
+}
+.craft-preview > :last-child {
+  margin-bottom: 0;
+}
+.craft-preview:has(> .border:first-child, > :first-child:not(.border) > .border:first-child, > .craft-bleed:first-child, > .craft-fill:first-child) {
+  padding: 0;
+}
+.craft-preview > .border:first-child,
+.craft-preview > :first-child:not(.border) > .border:first-child {
+  margin-block: 0;
+  border-width: 0;
+  border-radius: 0;
+}
+.craft-preview:has(> .border:first-child, > :first-child:not(.border) > .border:first-child, > .craft-bleed:first-child, > .craft-fill:first-child) > :not(:first-child) {
+  margin-inline: 1.25rem;
+  margin-bottom: 1rem;
 }
 
-@keyframes bp-draw {
-  from { opacity: 0.5; clip-path: inset(0 100% 0 0); }
-  to { opacity: 1; clip-path: inset(-16px -16px -16px -16px); }
+/* The landing workbench: each demo fills a layer, and pixel-morph.ts turns one into the next. */
+.workbench-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: safe center;
+  overflow: hidden auto;
+  background: var(--craft-page);
 }
-
-@keyframes bp-wipe-x {
-  from { clip-path: inset(0 100% 0 0); }
-  to { clip-path: inset(0); }
+.workbench-layer:not(:has(> .craft-fill, > [role="region"], > [role="group"], > footer)) {
+  padding: 1.5rem;
 }
-
-@keyframes bp-wipe-y {
-  from { clip-path: inset(0 0 100% 0); }
-  to { clip-path: inset(0); }
+.workbench-layer .craft-fill {
+  height: 100%;
+  min-height: 0 !important;
 }
-
-@keyframes bp-show {
-  from { opacity: 0; }
+.workbench-layer [data-og-hide] {
+  display: none;
 }
-
-@keyframes bp-fade {
-  to { opacity: 0; visibility: hidden; }
-}
-
-@keyframes bp-rise {
-  from { opacity: 0; transform: translateY(10px); }
-}
-
-@media (max-width: 1023px) {
-  .bp-guides { display: none; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bp-mark,
-  .bp-guides {
+/* Status captions run into each other when the bench is this narrow. */
+@media (max-width: 639px) {
+  .workbench-layer .craft-fill > p:not(.sr-only) {
     display: none;
   }
+}
 
-  .bp-content,
-  .bp-late {
-    animation: none;
+/* SpinStar: hovering a `.star-trigger` spins the star two points round and splits light out of it. */
+.spin-star {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--star-size);
+  height: var(--star-size);
+  flex: none;
+}
+.spin-star__icon {
+  transition: color 200ms ease, fill 200ms ease;
+}
+.spin-star__art {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.spin-star__art--ready {
+  opacity: 1;
+  animation: spin-star-arrive 480ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.spin-star__ray {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1.5px;
+  height: calc(var(--star-size) * 0.35);
+  margin: calc(var(--star-size) * -0.175) 0 0 -0.75px;
+  border-radius: 999px;
+  background: var(--ray-color);
+  opacity: 0;
+  pointer-events: none;
+}
+.star-trigger:is(:hover, :focus-visible) .spin-star__icon {
+  color: #fbbf24;
+  fill: #fbbf24;
+  /* 144deg is two points of a five-point star, so it lands upright. */
+  animation: spin-star-spin 720ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.star-trigger:is(:hover, :focus-visible) .spin-star__ray {
+  animation: spin-star-ray 560ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
+}
+/* The art has a face, so it goes all the way round. */
+.star-trigger:is(:hover, :focus-visible) .spin-star__art--ready {
+  animation: spin-star-turn 720ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes spin-star-arrive {
+  from { transform: rotate(-90deg) scale(0.4); }
+}
+@keyframes spin-star-turn {
+  35% { transform: rotate(150deg) scale(1.3); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+@keyframes spin-star-spin {
+  0% { transform: rotate(0deg) scale(1); }
+  35% { transform: rotate(60deg) scale(1.3); }
+  100% { transform: rotate(144deg) scale(1); }
+}
+@keyframes spin-star-ray {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--ray-angle)) translateY(calc(var(--star-size) * -0.4)) scaleY(0);
+  }
+  45% {
+    opacity: 1;
+    transform: rotate(var(--ray-angle)) translateY(calc(var(--star-size) * -0.8)) scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--ray-angle)) translateY(calc(var(--star-size) * -1.05)) scaleY(0.2);
   }
 }
-
-/* Landing plates */
-.landing-ticker {
-  /* Each LED is a dot cut out of the text by a repeating radial mask. */
-  -webkit-mask-image: radial-gradient(circle at center, #000 0 1.1px, transparent 1.4px);
-  mask-image: radial-gradient(circle at center, #000 0 1.1px, transparent 1.4px);
-  -webkit-mask-size: var(--ticker-dot) var(--ticker-dot);
-  mask-size: var(--ticker-dot) var(--ticker-dot);
-  text-shadow: 0 0 6px currentColor;
-}
-
-.landing-ticker__track {
-  animation: landing-ticker 14s steps(280, end) infinite;
-}
-
-.landing-wave__column {
-  animation: landing-wave 700ms ease-in-out infinite alternate both;
-}
-
-@keyframes landing-ticker {
-  to { transform: translate3d(-50%, 0, 0); }
-}
-
-@keyframes landing-wave {
-  from { transform: translateY(var(--wave)); }
-  to { transform: translateY(calc(var(--wave) * -1)); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .landing-ticker__track,
-  .landing-wave__column {
+  .spin-star__art--ready,
+  .star-trigger:is(:hover, :focus-visible) .spin-star__art--ready,
+  .star-trigger:is(:hover, :focus-visible) .spin-star__icon,
+  .star-trigger:is(:hover, :focus-visible) .spin-star__ray {
     animation: none;
   }
 }
