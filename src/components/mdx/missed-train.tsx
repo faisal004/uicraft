@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import * as THREE from "three";
 
 const DURATION = 22.4;
@@ -16,7 +15,6 @@ const TREAD = 0.33;
 const RISER = (DECK + 0.58) / 8;
 const BENCH_X = 0.75;
 const BENCH_Z = 3.82;
-// The next train starts rolling in this many seconds before the loop wraps, so it can ease in gently.
 const LEAD = 1.6;
 const ARRIVAL = 5;
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
@@ -33,7 +31,6 @@ function storyAt(seconds: number) {
   const train = arriving < ARRIVAL
     ? mix(-80, STOP, 1 - (1 - arriving / ARRIVAL) ** 2)
     : STOP + 4.35 * depart ** 2;
-  // Plug doors pop out, slide open, then shut while the runner is still on the stairs.
   const doors = smooth((t - 3.45) / 0.55) * (1 - smooth((t - 4.85) / 0.5));
   const climb = clamp((t - 4.22) / 1.52);
   const rush = smooth((t - 5.64) / 1.38);
@@ -66,7 +63,6 @@ function storyAt(seconds: number) {
     travel = 15.85 + 3.7 * climb;
     moving = 0.83;
   } else if (t < 8.55) {
-    // Finish the last tread as the train starts to roll.
     z = mix(downstairs, upstairs, climb) - 3.07 * rush;
     y = top(z);
     x += 3.95 * rush;
@@ -120,7 +116,6 @@ type Settings = {
 
 const DEFAULTS: Settings = { speed: 1, zoom: 1, pixel: 1.65, glow: 1, shadows: true };
 
-// Moments in the loop the panel can jump to.
 const MOMENTS = [
   ["Train arrives", 0],
   ["Doors open", 3.7],
@@ -206,7 +201,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
     rail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
   }
 
-  // Signs and train livery are drawn larger than they appear, so they get mipmaps to stay calm when small.
   function paint(w: number, h: number, draw: Paint, repeatX = 1, repeatY = 1, mipmaps = false) {
     const surface = document.createElement("canvas");
     surface.width = w;
@@ -243,7 +237,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
     return seed / 4294967296;
   }
 
-  // ── Track bed and platform ─────────────────────────────────────────────
   const ballast = paint(128, 128, (ctx) => {
     ctx.fillStyle = "#2a2a30";
     ctx.fillRect(0, 0, 128, 128);
@@ -260,7 +253,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
   }, 13, 2);
   floor(ballast, -0.16, -2.7, 58, 6.5);
 
-  // Kota stone: big square slabs in warm grey, laid on a straight grid.
   const kota = paint(128, 128, (ctx) => {
     ctx.fillStyle = "#3d3b38";
     ctx.fillRect(0, 0, 128, 128);
@@ -286,7 +278,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
   floor(kota, -0.574, 8.93, 58, 1.98);
   box(model, 0x55524e, 0, -0.567, 9.93, 58, 0.025, 0.09);
   box(model, 0x55524e, 0, -0.567, 7.93, 58, 0.025, 0.09);
-  // Platform coping with the painted white safety edge.
   box(model, 0x6a6764, 0, DECK - 0.125, 0.035, 58, 0.25, 0.29);
   box(model, 0xd8d3c4, 0, DECK + 0.012, 0.03, 58, 0.03, 0.12);
   box(model, 0x55565c, 0, DECK - 0.18, 5.48, 58, 0.36, 0.08);
@@ -307,7 +298,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
   }, 65);
   floor(tactile, DECK + 0.009, 0.62, 58, 0.39);
 
-  // Concrete sleepers, as on Indian broad gauge.
   for (let x = -27; x < 28; x += 0.66) {
     box(model, 0x77746e, x, -0.095, TRACK, 0.22, 0.14, 2.5);
     for (const z of [TRACK - 0.9, TRACK + 0.9]) {
@@ -319,13 +309,11 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
     box(model, 0x9ea1a6, 0, 0.124, z, 58, 0.055, 0.077);
   }
   floor(ballast, -0.163, -10, 58, 9.1);
-  // Boundary wall across the tracks.
   box(model, 0x40363a, 0, 0.38, -6.2, 58, 1.15, 0.5);
   box(model, 0x625a55, 0, 0.97, -6.2, 58, 0.12, 0.62);
   for (let x = -28; x <= 28; x += 2.25) {
     box(model, 0x4c4245, x, 0.37, -5.93, 0.18, 1.15, 0.04);
   }
-  // Overhead line masts and the contact wires the pantograph touches.
   for (const x of [-16, 4, 24]) {
     box(model, 0x6c747c, x, 2.66, -5.45, 0.16, 5.65, 0.16);
     box(model, 0x7a828a, x, 5.05, -3.64, 0.095, 0.1, 3.85);
@@ -359,7 +347,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
     }
   }
 
-  // ── Lamps ──────────────────────────────────────────────────────────────
   const lampTube = glow(0xfff1d2);
   const softSpot = paint(64, 64, (ctx) => {
     const gradient = ctx.createRadialGradient(32, 32, 1, 32, 32, 32);
@@ -381,7 +368,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
     pool.rotation.x = -Math.PI / 2;
   }
 
-  // ── Bench ──────────────────────────────────────────────────────────────
   for (const x of [BENCH_X - 0.85, BENCH_X + 0.85]) {
     box(model, 0x34413b, x, DECK + 0.23, BENCH_Z, 0.075, 0.46, 0.36);
   }
@@ -396,7 +382,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
     return mesh(parent, quad, keep(new THREE.MeshBasicMaterial({ map })), x, y, z, w, h, 1, false);
   }
 
-  // ── Station name board: yellow, black border, Hindi, Urdu and English ───
   const stationName = paint(320, 128, (ctx) => {
     ctx.fillStyle = "#141414";
     ctx.fillRect(0, 0, 320, 128);
@@ -418,7 +403,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
   box(model, 0x1b1b1c, 4.2, DECK + 2.05, 1.59, 3.26, 1.34, 0.08);
   sign(model, 4.2, DECK + 2.05, 1.632, 3.2, 1.28, stationName);
 
-  // ── LED train indicator. It alternates Hindi and English like real boards. ─
   function indicator(hindi: boolean, gone: boolean) {
     return paint(384, 96, (ctx) => {
       ctx.fillStyle = "#101010";
@@ -450,7 +434,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
   const departure = keep(new THREE.MeshBasicMaterial({ map: boards[0][0] }));
   mesh(model, quad, departure, -2.8, DECK + 2.61, 1.116, 3.51, 0.8, 1, false);
 
-  // ── Shelter: cream columns with a maroon dado, tin roof ─────────────────
   for (const x of [6.35, 13.05]) {
     for (const z of [1.73, 4.45]) {
       box(model, 0xd6ccab, x, DECK + 1.51, z, 0.16, 3.02, 0.16);
@@ -468,7 +451,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
   box(model, 0x6a2a25, 9.77, DECK + 3.2, 1.3, 8.13, 0.2, 0.09);
   box(model, lampTube, 11.6, DECK + 3.12, 3.1, 1.6, 0.033, 0.09);
 
-  // Hanging station clock, stopped forever at twenty to midnight.
   box(model, 0x1e1e1e, 10.1, DECK + 3.0, 1.45, 0.03, 0.3, 0.03);
   const clockRim = mesh(model, cylinder, 0x232323, 10.1, DECK + 2.6, 1.45, 0.52, 0.09, 0.52);
   clockRim.rotation.x = Math.PI / 2;
@@ -481,20 +463,149 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
   minuteHand.rotation.z = -2.1;
   minuteHand.position.set(10.1 - 0.075, DECK + 2.555, 1.512);
 
-  // ── A stray dog asleep on the platform ─────────────────────────────────
-  const fur = 0xb07a45;
-  const dogX = 2.75;
-  const dogZ = 4.72;
-  const dog = mesh(model, cube, keep(new THREE.MeshStandardMaterial({ color: fur, roughness: 0.9 })), dogX, DECK + 0.12, dogZ, 0.62, 0.24, 0.3);
-  box(model, fur, dogX + 0.38, DECK + 0.1, dogZ + 0.06, 0.22, 0.19, 0.22);
-  box(model, 0xd2a473, dogX + 0.52, DECK + 0.07, dogZ + 0.07, 0.1, 0.1, 0.12);
-  box(model, 0x1a1412, dogX + 0.575, DECK + 0.1, dogZ + 0.07, 0.02, 0.03, 0.04);
-  for (const dz of [-0.06, 0.07]) box(model, 0x7a4d28, dogX + 0.33, DECK + 0.21, dogZ + 0.06 + dz, 0.07, 0.06, 0.05);
-  for (const dz of [0.02, 0.12]) box(model, 0xd2a473, dogX + 0.36, DECK + 0.03, dogZ + 0.1 + dz, 0.3, 0.06, 0.07);
-  const dogTail = box(model, fur, dogX - 0.36, DECK + 0.05, dogZ + 0.14, 0.28, 0.06, 0.07);
-  dogTail.rotation.y = 0.7;
+  const fur = 0xc18a52;
+  const cream = 0xe6c79c;
+  const stray = new THREE.Group();
+  stray.position.set(2.55, DECK, 4.35);
+  stray.scale.setScalar(1.45);
+  model.add(stray);
+  const dog = box(stray, fur, 0, 0.13, 0, 0.6, 0.26, 0.3);
+  box(stray, fur, -0.2, 0.12, 0.1, 0.3, 0.24, 0.24);
+  box(stray, 0x8a5a30, -0.05, 0.262, -0.02, 0.32, 0.02, 0.2);
+  for (const dz of [0.1, 0.2]) box(stray, cream, 0.36, 0.03, dz, 0.3, 0.06, 0.07);
+  box(stray, cream, -0.12, 0.03, 0.26, 0.24, 0.06, 0.07);
+  const dogTail = new THREE.Group();
+  dogTail.position.set(-0.32, 0.06, 0.08);
+  stray.add(dogTail);
+  box(dogTail, fur, -0.12, 0, 0, 0.26, 0.07, 0.07);
+  box(dogTail, cream, -0.28, 0, 0, 0.08, 0.07, 0.07);
+  const dogHead = new THREE.Group();
+  dogHead.position.set(0.3, 0.14, 0.04);
+  stray.add(dogHead);
+  box(dogHead, fur, 0.1, 0, 0, 0.23, 0.21, 0.24);
+  box(dogHead, cream, 0.25, -0.035, 0, 0.13, 0.11, 0.13);
+  box(dogHead, 0x1a1412, 0.32, 0, 0, 0.03, 0.05, 0.06);
+  for (const dz of [-0.1, 0.1]) box(dogHead, 0x6d4322, 0.05, 0.14, dz, 0.08, 0.12, 0.06);
+  const dogEyes = [-0.07, 0.07].map((dz) => box(dogHead, 0x1a1412, 0.217, 0.045, dz, 0.012, 0.035, 0.035));
 
-  // ── Train: a Vande Bharat style trainset ────────────────────────────────
+  const faceCamera: THREE.Mesh[] = [];
+  function halo(x: number, y: number, z: number, size: number, color = 0xffffff) {
+    const material = keep(new THREE.MeshBasicMaterial({
+      map: softSpot, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    }));
+    const part = mesh(model, quad, material, x, y, z, size, size, 1, false);
+    faceCamera.push(part);
+    return material;
+  }
+  for (const x of [-10.7, 0.7]) halo(x + 0.18, DECK + 3.2, 2.9, 2.1);
+
+  const CART_X = 5.0;
+  const CART_Z = 3.95;
+  box(model, 0x7a5a3a, CART_X, DECK + 0.34, CART_Z, 1.75, 0.08, 0.86);
+  bar(model, 0x4b5257, [CART_X + 0.88, DECK + 0.36, CART_Z - 0.34], [CART_X + 1.22, DECK + 1.05, CART_Z - 0.34], 0.05);
+  bar(model, 0x4b5257, [CART_X + 0.88, DECK + 0.36, CART_Z + 0.34], [CART_X + 1.22, DECK + 1.05, CART_Z + 0.34], 0.05);
+  box(model, 0x4b5257, CART_X + 1.22, DECK + 1.05, CART_Z, 0.06, 0.06, 0.74);
+  for (const dx of [-0.58, 0.58]) {
+    for (const dz of [-0.4, 0.4]) {
+      const wheel = mesh(model, cylinder, 0x202225, CART_X + dx, DECK + 0.16, CART_Z + dz, 0.32, 0.07, 0.32);
+      wheel.rotation.x = Math.PI / 2;
+    }
+  }
+  box(model, 0x8c2f2b, CART_X - 0.45, DECK + 0.62, CART_Z, 0.76, 0.46, 0.56);
+  box(model, 0xd3b45e, CART_X - 0.45, DECK + 0.62, CART_Z + 0.285, 0.1, 0.12, 0.02);
+  box(model, 0xb99a6b, CART_X + 0.38, DECK + 0.58, CART_Z - 0.12, 0.68, 0.38, 0.5);
+  box(model, 0x8a7048, CART_X + 0.38, DECK + 0.58, CART_Z - 0.12, 0.07, 0.4, 0.52);
+  box(model, 0x4f6f87, CART_X + 0.3, DECK + 0.89, CART_Z - 0.1, 0.5, 0.24, 0.42);
+  const sack = box(model, 0xc8bb98, CART_X - 0.42, DECK + 0.97, CART_Z, 0.6, 0.26, 0.42);
+  sack.rotation.y = 0.2;
+
+  const signalLamps = [0, 1].map((index) => {
+    const lamp = glow(0x201512);
+    mesh(model, cylinder, lamp, -9.4, 4.02 - index * 0.38, -4.72, 0.24, 0.05, 0.24, false).rotation.x = Math.PI / 2;
+    return lamp;
+  });
+  box(model, 0x6c747c, -9.4, 1.8, -4.95, 0.12, 4, 0.12);
+  box(model, 0x141619, -9.4, 3.84, -4.86, 0.42, 0.96, 0.2);
+  const signalHalo = halo(-9.4, 3.84, -4.5, 1.7);
+
+  const dusk = keep(new THREE.MeshStandardMaterial({ color: 0x272c35, roughness: 1 }));
+  const backdrop = mesh(model, quad, dusk, 0, -0.17, -29, 90, 30, 1, false);
+  backdrop.rotation.x = -Math.PI / 2;
+  const walls = [0x6f6a66, 0x7d6a5b, 0x5f6b72, 0x80746a, 0x6b5d63, 0x67705f];
+  const facades = walls.map((wall) => {
+    const lights: [number, number, string][] = [];
+    const panes = ["#f4c878", "#ffdf9e", "#e8a85a", "#a9c7dc"];
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 4; col++) {
+        if (random() < 0.42) lights.push([col, row, panes[Math.floor(random() * panes.length)]]);
+      }
+    }
+    const draw = (lit: boolean) => paint(64, 64, (ctx) => {
+      ctx.fillStyle = lit ? "#000" : `#${wall.toString(16)}`;
+      ctx.fillRect(0, 0, 64, 64);
+      if (!lit) {
+        ctx.fillStyle = "rgba(20,20,26,.28)";
+        for (let row = 0; row < 3; row++) ctx.fillRect(0, row * 21 + 19, 64, 2);
+        ctx.fillStyle = "#23262d";
+        for (let row = 0; row < 3; row++) for (let col = 0; col < 4; col++) ctx.fillRect(col * 16 + 4, row * 21 + 5, 8, 11);
+      }
+      for (const [col, row, color] of lit ? lights : []) {
+        ctx.fillStyle = color;
+        ctx.fillRect(col * 16 + 4, row * 21 + 5, 8, 11);
+        ctx.fillStyle = "#1a120a";
+        ctx.fillRect(col * 16 + 7, row * 21 + 5, 1, 11);
+      }
+    }, 1, 1, true);
+    return keep(new THREE.MeshStandardMaterial({
+      map: draw(false), emissiveMap: draw(true), emissive: 0xffffff, emissiveIntensity: 0.8, roughness: 1,
+    }));
+  });
+  for (const [z, low, high] of [[-11, 2, 3.6], [-17, 3.4, 6], [-24, 5, 8]]) {
+    for (let x = -34; x < 34;) {
+      const w = 3.4 + random() * 2.6;
+      const h = low + random() * (high - low);
+      const pick = Math.floor(random() * walls.length);
+      const depth = 4;
+      box(model, walls[pick], x + w / 2, h / 2 - 0.16, z, w, h, depth);
+      face(model, facades[pick], x + w / 2, h / 2 - 0.16, z + depth / 2 + 0.01, w, h);
+      const side = face(model, facades[(pick + 2) % walls.length], x - 0.01, h / 2 - 0.16, z, depth, h);
+      side.rotation.y = -Math.PI / 2;
+      box(model, 0x4b4a4e, x + w / 2, h - 0.08, z + depth / 2, w + 0.06, 0.26, 0.1);
+      box(model, 0x4b4a4e, x + 0.03, h - 0.08, z, 0.1, 0.26, depth);
+      if (random() < 0.7) {
+        const tankX = x + 0.8 + random() * (w - 1.6);
+        mesh(model, cylinder, 0x17191d, tankX, h + 0.28, z + 0.6, 0.8, 0.7, 0.8);
+        mesh(model, cylinder, 0x24272c, tankX, h + 0.67, z + 0.6, 0.4, 0.12, 0.4);
+      }
+      if (random() < 0.4) {
+        box(model, 0x3a3d42, x + w - 0.6, h + 0.5, z, 0.05, 1.3, 0.05);
+        box(model, 0x3a3d42, x + w - 0.6, h + 1.05, z, 0.6, 0.04, 0.04);
+      }
+      x += w + 0.15 + random() * 0.7;
+    }
+  }
+  for (const [x, size] of [[-19, 1.1], [-13.2, 1.35], [-6.4, 1], [1.2, 1.25], [8, 1.1], [15, 1.3]]) {
+    box(model, 0x3d3028, x, 0.7, -7.7, 0.22, 1.8, 0.22);
+    for (const [dx, dy, dz, w] of [[0, 0, 0, 1.5], [-0.6, -0.25, 0.2, 1], [0.6, -0.15, 0.1, 1.1], [0.1, 0.6, -0.1, 1]]) {
+      box(model, dy > 0.3 ? 0x35513c : 0x2b4433, x + dx * size, 2.1 + dy * size, -7.7 + dz * size, w * size, 0.8 * size, 0.95 * size);
+    }
+  }
+
+  const asphalt = paint(64, 64, (ctx) => {
+    ctx.fillStyle = "#2e3037";
+    ctx.fillRect(0, 0, 64, 64);
+    for (let i = 0; i < 260; i++) {
+      ctx.fillStyle = random() < 0.5 ? "#353840" : "#282a30";
+      ctx.fillRect(Math.floor(random() * 64), Math.floor(random() * 64), 2, 1);
+    }
+  }, 24, 8);
+  floor(asphalt, -0.57, 21.5, 80, 19);
+  box(model, 0x77736c, 0, -0.52, 12.05, 80, 0.14, 0.2);
+  for (let x = -30; x < 32; x += 2.6) box(model, 0xb9b39f, x, -0.565, 15.4, 1.3, 0.012, 0.11);
+
+  const moths = Array.from({ length: 5 }, () => mesh(model, cube, glow(0xfff0c8), 0, 0, 0, 0.045, 0.045, 0.045, false));
+  const newspaper = mesh(model, quad, keep(new THREE.MeshStandardMaterial({ color: 0xd8d2c2, side: THREE.DoubleSide, roughness: 1 })), 0, 0, 0, 0.42, 0.3, 1);
+
   const train = new THREE.Group();
   train.position.z = TRACK;
   scene.add(train);
@@ -502,7 +613,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
   const HALF = 1.42;
   const LOW = 0.74;
   const HIGH = 3.5;
-  // The flat side stops here; above it the body rounds over into the roof, same as the nose.
   const SHOULDER = HIGH - 0.5;
   const DOOR_W = 0.8;
   const DOOR_AT = 0.55;
@@ -514,7 +624,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
   const charcoal = 0x2a2c30;
   const skirt = 0x4b4c4f;
 
-  // One canvas for the colour of the side and one for what glows: the lit saloon behind the glass.
   function livery(lights: boolean, label: string, logoAt: number | null) {
     const w = Math.round(CAR * PX);
     const h = Math.round((SHOULDER - LOW) * PX);
@@ -532,7 +641,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
         fill("#2a2c30", 0, 2.02, CAR, SHOULDER);
         fill("#f0661c", 0, 1.8, CAR, 2.02);
         fill("#6c6d69", 0, 1.06, CAR, 1.1);
-        // Grey swooshes cut into the dark band beside each doorway.
         ctx.fillStyle = "#80817c";
         for (const [from, sign] of [[DOOR_AT + DOOR_W, 1], [CAR - DOOR_AT - DOOR_W, -1]] as const) {
           ctx.beginPath();
@@ -542,7 +650,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
           ctx.lineTo(X(from), Y(SHOULDER));
           ctx.fill();
         }
-        // Tiny tricolour beside the door and the coach number.
         const flagX = X(DOOR_AT + DOOR_W + 0.12);
         ctx.fillStyle = "#ff9933"; ctx.fillRect(flagX, Y(2.86), 6, 1);
         ctx.fillStyle = "#f4f4f4"; ctx.fillRect(flagX, Y(2.86) + 1, 6, 1);
@@ -561,7 +668,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
           ctx.fillText("वंदे भारत", X(logoAt) - 2, Y(1.33));
         }
       }
-      // Ribbon windows.
       for (let x = 2.3; x + 1.08 <= CAR - 2.25; x += 1.22) {
         if (lights) {
           fill("#f6d79c", x, 2.18, x + 1.08, 2.9);
@@ -575,7 +681,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
           ctx.fillRect(X(x + 0.1), Y(3.1), 4, Y(2.2) - Y(3.1));
         }
       }
-      // Doorways: dark until the door slides away and shows the lit vestibule.
       for (const from of [DOOR_AT, CAR - DOOR_AT - DOOR_W]) {
         if (lights) {
           fill("#e5c387", from, DOOR_LOW, from + DOOR_W, DOOR_HIGH);
@@ -660,7 +765,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
     }
   }
 
-  // Pantograph raised against the wire on the middle car.
   const panX = CAR + GAP + CAR / 2;
   for (const z of [-0.4, 0.4]) {
     box(train, 0x2b2b2b, panX - 0.55, HIGH + 0.3, z, 0.14, 0.18, 0.14);
@@ -669,8 +773,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
   }
   box(train, 0x6d6f72, panX - 0.2, 4.79, 0, 0.07, 0.035, 1.3);
 
-  // Aerodynamic noses: one smooth lofted surface. Each slice along the nose is a rounded box
-  // section that narrows and drops until it closes into a bullet tip.
   const SEG_U = 32;
   const SEG_S = 40;
   const noseShape = (u: number) => {
@@ -682,7 +784,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
     const round = Math.max(0, Math.min(0.5, half * 0.9, (top - bottom) * 0.45));
     return { top, bottom, half, round };
   };
-  // s runs around the section: right side, shoulder, roof, shoulder, left side.
   function section(s: number, { top, bottom, half, round }: ReturnType<typeof noseShape>): [number, number] {
     if (s <= 0.3) return [half, bottom + (s / 0.3) * (top - round - bottom)];
     if (s <= 0.4) {
@@ -722,7 +823,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
     noseGeometry.computeVertexNormals();
   }
 
-  // Paint the livery in (u, s) space, working out each texel's real height on the nose.
   function noseLivery(lamps: boolean) {
     const size = 128;
     return paint(size, size, (ctx) => {
@@ -775,7 +875,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
     map: noseLivery(false), emissiveMap: noseLivery(true), emissive: 0xffffff,
     roughness: 0.42, metalness: 0.12, side: THREE.DoubleSide,
   }));
-  // Each car's roof is the nose's first section pulled straight along the car, so they meet without a seam.
   const roofGeometry = new THREE.BufferGeometry();
   {
     const shape = noseShape(0);
@@ -792,7 +891,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
       }
     }
     for (let j = 0; j < steps; j++) index.push(j, j + 1, j + steps + 1, j + steps + 1, j + 1, j + steps + 2);
-    // Close both ends with their own vertices so the end faces get flat normals.
     for (const x of [0, CAR]) {
       const centre = position.length / 3;
       position.push(x, SHOULDER, 0);
@@ -830,7 +928,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
   windowLight2.position.x = 9.8;
   train.add(windowLight2);
 
-  // ── Runner ──────────────────────────────────────────────────────────────
   const rider = new THREE.Group();
   scene.add(rider);
   const hips = new THREE.Group();
@@ -886,14 +983,17 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
     box(forearm, skin, 0, -0.222, 0, 0.096, 0.088, 0.106);
     return { side, thigh, shin, shoe, arm, forearm };
   });
+  const phone = new THREE.Group();
+  phone.position.set(-0.08, -0.27, 0.07);
+  limbs[1].forearm.add(phone);
+  box(phone, 0x15171b, 0, 0, 0, 0.09, 0.17, 0.025);
+  box(phone, glow(0xbfe3ff), 0, 0, 0.016, 0.075, 0.145, 0.008);
 
-  // Static parts never move relative to their group, so every repeated box or wheel that shares a
-  // material becomes one instanced draw call. Moving parts (doors, the dog) keep their own material.
   function batch(parent: THREE.Group) {
     const groups = new Map<string, THREE.Mesh[]>();
     for (const part of parent.children) {
       if (!(part instanceof THREE.Mesh) || (part.geometry !== cube && part.geometry !== cylinder)) continue;
-      if (part === dog || doors.some((door) => door.part === part)) continue;
+      if (moths.includes(part) || doors.some((door) => door.part === part)) continue;
       const material = part.material as Material;
       const id = `${part.geometry.id}:${material.id}`;
       const parts = groups.get(id) ?? [];
@@ -912,13 +1012,13 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
       parent.add(instances);
     }
   }
+  for (const part of faceCamera) part.quaternion.copy(camera.quaternion);
   batch(model);
   batch(train);
 
   let currentTime = 0;
   let lastRider = -1;
   let applied = { zoom: 0, pixel: 0, glow: -1 };
-  // Panel values are read here, and only touch three.js when they actually change.
   function applySettings() {
     if (settings.zoom !== applied.zoom || settings.pixel !== applied.pixel) {
       applied = { ...applied, zoom: settings.zoom, pixel: settings.pixel };
@@ -953,7 +1053,33 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
     spillMat.opacity = slide;
     for (const spill of spills) spill.visible = slide > 0;
 
-    dog.scale.y = 0.24 * (1 + 0.07 * Math.sin(seconds * 2.1));
+    const awake = smooth((t - 5.7) / 0.35) * (1 - smooth((t - 9.6) / 0.8));
+    const wag = smooth((t - 9.9) / 0.4) * (1 - smooth((t - 14.6) / 0.6));
+    dog.scale.y = 0.26 * (1 + 0.07 * Math.sin(seconds * 2.1));
+    dogHead.position.y = 0.12 + 0.17 * awake + 0.07 * wag;
+    for (const eye of dogEyes) eye.scale.y = awake + wag > 0.3 ? 0.035 : 0.01;
+    dogHead.rotation.z = 0.24 * awake;
+    dogHead.rotation.y = 0.5 * awake;
+    dogTail.rotation.y = 0.7 + 0.5 * Math.sin(seconds * 13) * wag;
+
+    const go = t > 5.1 && t < 9.4;
+    signalLamps[0].color.setHex(go ? 0x2a1512 : 0xff3c2a);
+    signalLamps[1].color.setHex(go ? 0x4dff9a : 0x10241a);
+    signalHalo.color.setHex(go ? 0x38c878 : 0xe0402c);
+
+    moths.forEach((moth, index) => {
+      const a = seconds * (1.9 + index * 0.37) + index * 2.1;
+      moth.position.set(0.88 + Math.cos(a) * 0.34, DECK + 3.06 + Math.sin(a * 1.7) * 0.18, 2.77 + Math.sin(a) * 0.3);
+    });
+
+    const gust = clamp((t - 6.1) / 2.9);
+    newspaper.position.set(
+      mix(-5.6, 3.1, 1 - (1 - gust) ** 2),
+      DECK + 0.02 + Math.abs(Math.sin(gust * Math.PI * 2.5)) * 0.75 * (1 - gust),
+      mix(1.35, 2.5, gust),
+    );
+    const settled = 1 - Math.sin(gust * Math.PI);
+    newspaper.rotation.set(-Math.PI / 2 + (1 - settled) * Math.sin(gust * 17) * 1.1, (1 - settled) * Math.sin(gust * 11) * 0.8, 0.3 + gust * 5);
 
     if (shot.rider !== lastRider) {
       const look = looks[shot.rider];
@@ -973,6 +1099,13 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
     torso.rotation.x = mix(0.22 * moving, 0.11, sit);
     head.rotation.y = 0.94 * smooth((t - 6.78) / 0.45) * (1 - smooth((t - 8.27) / 0.42));
     if (shot.seated) torso.rotation.x += Math.sin(t * 3) * 0.014;
+    const wave = smooth((t - 5.7) / 0.25) * (1 - smooth((t - 6.8) / 0.3));
+    const pant = smooth((t - 7.35) / 0.35) * (1 - smooth((t - 8.3) / 0.3));
+    const scroll = smooth((t - 11.3) / 0.4) * (1 - smooth((t - 13.45) / 0.35));
+    torso.rotation.x = mix(torso.rotation.x, 0.74 + Math.sin(t * 9) * 0.05, pant);
+    hips.position.y -= 0.045 * pant;
+    head.rotation.x = 0.36 * scroll - 0.5 * pant;
+    phone.visible = scroll > 0.02;
     for (const { side, thigh, shin, shoe, arm, forearm } of limbs) {
       const swing = Math.sin(phase) * side * moving;
       thigh.rotation.x = mix(0.65 * swing, -1.25, sit);
@@ -980,6 +1113,15 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
       shoe.rotation.x = -thigh.rotation.x - shin.rotation.x;
       arm.rotation.x = mix(-0.78 * swing, -0.13, sit);
       forearm.rotation.x = mix(-0.32 - 0.76 * moving, -0.55, sit);
+      thigh.rotation.x -= 0.24 * pant;
+      shin.rotation.x += 0.42 * pant;
+      shoe.rotation.x -= 0.18 * pant;
+      arm.rotation.x = mix(arm.rotation.x, -0.98, pant);
+      forearm.rotation.x = mix(forearm.rotation.x, -0.16, pant);
+      if (side === 1) {
+        arm.rotation.x = mix(mix(arm.rotation.x, -2.7 + Math.sin(t * 15) * 0.3, wave), -0.62, scroll);
+        forearm.rotation.x = mix(mix(forearm.rotation.x, -0.2, wave), -1.3, scroll);
+      }
     }
     renderer.render(scene, camera);
   }
@@ -989,7 +1131,6 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
     if (!w || !h) return;
     const aspect = w / h;
     const view = Math.max(15.2, 20 / aspect) / settings.zoom;
-    // Phones get smaller pixels so the scene stays readable on a narrow screen.
     const pixel = settings.pixel * (w >= 700 ? 1 : 0.73);
     renderer.setSize(Math.round(w / pixel), Math.round(h / pixel), false);
     camera.left = -view * aspect / 2;
@@ -1024,16 +1165,14 @@ function buildStation(host: HTMLDivElement, settings: Settings) {
   };
 }
 
-export function MissedTrain() {
+export function MissedTrain({ thumbnail = false }: { thumbnail?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const paneHost = useRef<HTMLDivElement>(null);
   const toggle = useRef<(() => void) | null>(null);
-  // One mutable settings object: Tweakpane edits it in place and the scene reads it every frame.
   const settings = useRef<Settings>({ ...DEFAULTS });
   const jump = useRef<((seconds: number) => void) | null>(null);
   const redraw = useRef<(() => void) | null>(null);
 
-  // Tweakpane builds DOM as soon as it loads, so import it on the client only.
   useEffect(() => {
     let dispose = () => {};
     let cancelled = false;
@@ -1129,19 +1268,19 @@ export function MissedTrain() {
   }, []);
 
   return (
-    <div className="craft-fill relative isolate w-full min-h-[min(30rem,75svh)] overflow-hidden bg-[#182532]">
+    <div className={`${thumbnail ? "pointer-events-none mx-auto aspect-video max-w-md rounded-xl" : "craft-fill not-prose min-h-[30rem]"} relative isolate w-full overflow-hidden bg-[#182532]`}>
       <div
         ref={host}
         role="img"
         aria-label="Lucknow Junction at night, in isometric pixel art. A Vande Bharat train stops, its doors slide open and shut again as a runner climbs the stairs, and it pulls away. The runner waits on the bench beside a sleeping dog, then leaves as the next train rolls in."
         className="absolute inset-0"
       />
-      <div ref={paneHost} data-og-hide className="absolute top-3 right-3 z-10 w-64" />
+      {!thumbnail && <div ref={paneHost} data-og-hide className="absolute top-3 right-3 z-10 w-64" />}
       {status === "unavailable" ? (
         <div className="absolute inset-0 grid place-items-center text-sm text-stone-200">
           This scene needs WebGL.
         </div>
-      ) : (
+      ) : !thumbnail && (
         <button
           type="button"
           data-og-hide
@@ -1152,18 +1291,5 @@ export function MissedTrain() {
         </button>
       )}
     </div>
-  );
-}
-
-export function MissedTrainThumbnail() {
-  return (
-    <Image
-      src="/og/missed-train.png"
-      alt=""
-      width={1200}
-      height={630}
-      unoptimized
-      className="h-full w-full object-cover [image-rendering:pixelated]"
-    />
   );
 }

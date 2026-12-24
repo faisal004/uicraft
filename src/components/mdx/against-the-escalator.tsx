@@ -1,13 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import * as THREE from "three";
 
-// ── The escalator's path ─────────────────────────────────────────────────
-// `s` is the distance along the escalator, measured on the floor plan. The steps run flat at both
-// ends, curve into a 30° incline, and the belt always carries them back down (towards s = 0).
-// Units are roughly metres. Real escalators run at about 0.5–0.75 m/s.
 const SPEED = 0.65;
 const STEP = 0.42;
 const FLAT = 1;
@@ -28,8 +23,6 @@ function heightAt(s: number) {
   return TOP;
 }
 
-// ── The story ─────────────────────────────────────────────────────────────
-// The climber starts at full effort (2.2× the belt) and tires until they stand still on a step.
 const WALK_ON = 0.7;
 const CLIMB = 11;
 const EFFORT = 2.2;
@@ -41,7 +34,6 @@ const T_CLIMB = WALK_ON;
 const T_REST = T_CLIMB + CLIMB;
 const T_STUMBLE = T_REST + DRIFT;
 const T_LOOK = T_STUMBLE + STUMBLE;
-// Round the loop up to a whole number of steps, so the belt lines up when the loop restarts.
 const DURATION = Math.ceil((T_LOOK + 0.7) / (STEP / SPEED)) * (STEP / SPEED);
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
@@ -76,7 +68,6 @@ function storyAt(seconds: number) {
     s = CLIMB_END - SPEED * tau;
     bend = smooth(tau / 0.5);
   } else if (t < T_LOOK) {
-    // The comb plate pushes them off the bottom and they backpedal onto the floor.
     const k = (t - T_STUMBLE) / STUMBLE;
     s = START * (1 - (1 - k) ** 2);
     stride = -START * k;
@@ -103,8 +94,6 @@ function storyAt(seconds: number) {
   };
 }
 
-// ── Commuters on the up escalator ─────────────────────────────────────────
-// They walk out of the lower corridor, stand still for the ride, and leave through the exit.
 const LANE_DOWN = 0.8;
 const LANE_UP = -0.8;
 const WALK = 1.25;
@@ -142,7 +131,6 @@ function riderAt(seconds: number, offset: number) {
   const tau = (((seconds + offset) % RIDER_PERIOD) + RIDER_PERIOD) % RIDER_PERIOD;
   const walking = (path: Point[], distance: number) => {
     const [x, y, z] = pointOn(path, distance);
-    // Look a little ahead and behind so corners turn smoothly.
     const ahead = pointOn(path, distance + 0.3);
     const behind = pointOn(path, distance - 0.3);
     return { visible: true, riding: false, x, y, z, heading: Math.atan2(ahead[0] - behind[0], ahead[2] - behind[2]), stride: distance, gait: 0.5 };
@@ -156,7 +144,6 @@ function riderAt(seconds: number, offset: number) {
   return { visible: false, riding: false, x: 0, y: 0, z: LANE_UP, heading: 0, stride: 0, gait: 0 };
 }
 
-// ── Scene ─────────────────────────────────────────────────────────────────
 type Settings = {
   speed: number;
   zoom: number;
@@ -189,7 +176,7 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
-  const target = new THREE.Vector3(LENGTH / 2 - 0.6, TOP / 2 + 0.5, 0);
+  const target = new THREE.Vector3(LENGTH / 2 - 0.6, TOP / 2 + 1.15, 0);
   camera.position.copy(target).add(new THREE.Vector3(-17, 15, 25));
   camera.lookAt(target);
 
@@ -264,7 +251,6 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
     return part;
   }
 
-  // A ribbon that follows the escalator's profile between two edges, each given as (y, z) for an s.
   type Edge = (s: number) => [number, number];
   function ribbon(material: Material, a: Edge, b: Edge, from = -0.7, to = LENGTH + 0.7, samples = 96) {
     const position: number[] = [];
@@ -306,7 +292,6 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
   });
   const pool = keep(new THREE.MeshBasicMaterial({ map: softSpot, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
 
-  // ── Concourse ───────────────────────────────────────────────────────
   const WALL_Z = -3.2;
   const granite = paint(64, 64, (ctx) => {
     ctx.fillStyle = "#4a4b4e";
@@ -323,8 +308,11 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
     ctx.fillRect(0, 0, 1, 64);
   }, 14, 8);
   const floorMat = keep(new THREE.MeshStandardMaterial({ map: granite, roughness: 0.32, metalness: 0.05 }));
-  plane(floorMat, -2.4, 0, 1.4, 16.8, 9.6, -Math.PI / 2);
-  // Tactile warning strip at the foot of both escalators.
+  const lowerGranite = granite.clone();
+  lowerGranite.repeat.set(50, 25);
+  textures.add(lowerGranite);
+  const lowerFloor = keep(new THREE.MeshStandardMaterial({ map: lowerGranite, roughness: 0.32, metalness: 0.05 }));
+  plane(lowerFloor, 0, 0, 11.6, 60, 30, -Math.PI / 2);
   const tactile = paint(16, 16, (ctx) => {
     ctx.fillStyle = "#c99a2e";
     ctx.fillRect(0, 0, 16, 16);
@@ -345,14 +333,14 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
     ctx.fillRect(0, 0, 1, 64);
   }, 14, 5);
   const wallMat = keep(new THREE.MeshStandardMaterial({ map: panels, roughness: 0.6 }));
-  const wallTop = TOP + 3;
-  const wallFrom = -9.5;
-  const wallTo = LENGTH + 7;
+  const wallTop = TOP + 12;
+  const wallFrom = -24;
+  const wallTo = LENGTH + 20;
+  panels.repeat.set((14 * (wallTo - wallFrom)) / (LENGTH + 16.5), (5 * wallTop) / (TOP + 3));
   plane(wallMat, (wallFrom + wallTo) / 2, wallTop / 2, WALL_Z, wallTo - wallFrom, wallTop);
   box(scene, 0x34373c, (wallFrom + LENGTH) / 2, 0.06, WALL_Z + 0.02, LENGTH - wallFrom, 0.12, 0.04);
   box(scene, 0x34373c, (LENGTH + wallTo) / 2, TOP + 0.06, WALL_Z + 0.02, wallTo - LENGTH, 0.12, 0.04);
 
-  // Corridor openings: people walk into the dark behind the wall plane and disappear.
   const dark = keep(new THREE.MeshBasicMaterial({ color: 0x07090c }));
   function doorway(x: number, floor: number, label: string, signColor: string) {
     plane(dark, x, floor + 1.2, WALL_Z + 0.006, 1.7, 2.4);
@@ -362,7 +350,7 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
       ctx.fillStyle = signColor;
       ctx.fillRect(0, 0, 160, 40);
       ctx.fillStyle = "#f6f7f2";
-      ctx.font = "bold 20px sans-serif";
+      ctx.font = "bold 17px sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(label, 80, 27);
     }, 1, 1, true);
@@ -372,7 +360,6 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
   doorway(-1.7, 0, "← Platforms 1–2", "#1f4f8f");
   doorway(LENGTH + 1.7, TOP, "Exit · Street ↑", "#1f8a4c");
 
-  // Two lit advert panels on the lower wall.
   const posters = [
     paint(64, 96, (ctx) => {
       const gradient = ctx.createLinearGradient(0, 0, 0, 96);
@@ -410,13 +397,13 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
     plane(keep(new THREE.MeshBasicMaterial({ map, color: 0xd8d8d8 })), x, 1.5, WALL_Z + 0.105, 1.06, 1.56);
   });
 
-  // A column, a bin and the upper level.
   box(scene, 0xb9b3a8, -6.2, 2.2, 1.9, 0.7, 4.4, 0.7);
   box(scene, 0x3a3d42, -6.2, 0.08, 1.9, 0.74, 0.16, 0.74);
   box(scene, 0x5c6168, -3.0, 0.42, -2.85, 0.42, 0.84, 0.42);
   box(scene, 0x2b2e33, -3.0, 0.86, -2.85, 0.46, 0.05, 0.46);
-  const upper = 7;
+  const upper = 20;
   box(scene, 0x8c877f, LENGTH + upper / 2, TOP / 2, 0.6, upper, TOP, 7.6);
+  granite.repeat.set(upper / 1.2, 7.6 / 1.2);
   plane(floorMat, LENGTH + upper / 2, TOP + 0.002, 0.6, upper, 7.6, -Math.PI / 2);
   box(scene, 0x34373c, LENGTH + 0.01, 0.08, 0.6, 0.04, 0.16, 7.6);
   box(scene, 0xb2b6bb, LENGTH + 0.05, TOP + 0.02, 0.6, 0.12, 0.05, 7.6);
@@ -428,27 +415,25 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
     pane.castShadow = false;
     box(scene, 0xc4c8cc, LENGTH + 0.12, TOP + 1.02, (from + to) / 2, 0.06, 0.05, to - from);
   }
-  // Hanging sign over the top of the escalators.
   const hanging = paint(192, 48, (ctx) => {
     ctx.fillStyle = "#1a2a44";
     ctx.fillRect(0, 0, 192, 48);
     ctx.fillStyle = "#f2c14e";
     ctx.fillRect(0, 44, 192, 4);
     ctx.fillStyle = "#f6f7f2";
-    ctx.font = "bold 22px sans-serif";
+    ctx.font = "bold 17px sans-serif";
     ctx.textAlign = "center";
     ctx.fillText("↑  Exit · Street level", 96, 31);
   }, 1, 1, true);
   const signX = LENGTH - 1.6;
-  box(scene, 0x1a1d22, signX, TOP + 2.15, 0, 0.08, 0.52, 2.5);
-  plane(keep(new THREE.MeshBasicMaterial({ map: hanging })), signX - 0.045, TOP + 2.15, 0, 2.4, 0.46, 0, -Math.PI / 2);
-  for (const z of [-0.9, 0.9]) box(scene, 0x55595f, signX, TOP + 3.1, z, 0.03, 1.4, 0.03);
+  box(scene, 0x1a1d22, signX, TOP + 2.4, 0, 0.08, 0.52, 2.5);
+  plane(keep(new THREE.MeshBasicMaterial({ map: hanging })), signX - 0.045, TOP + 2.4, 0, 2.4, 0.46, 0, -Math.PI / 2);
+  for (const z of [-0.9, 0.9]) box(scene, 0x55595f, signX, TOP + 3.35, z, 0.03, 1.4, 0.03);
 
   for (const [x, z, y] of [[-2.4, 0.6, 0], [-6.4, -1.7, 0], [LENGTH + 1.4, -0.4, TOP], [2.4, 2.4, 0]]) {
     plane(pool, x, y + 0.012, z, 4.4, 4.4, -Math.PI / 2);
   }
 
-  // ── Twin escalators ─────────────────────────────────────────────────
   const WIDTH = 1.0;
   const SKIRT = WIDTH / 2 + 0.04;
   const GLASS = SKIRT + 0.04;
@@ -466,7 +451,6 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
       const z = lane + side * SKIRT;
       ribbon(steel, (s) => [h(s) - 0.95, z], (s) => [h(s) + 0.16, z]);
       ribbon(led, (s) => [h(s) + 0.02, z - side * 0.006], (s) => [h(s) + 0.05, z - side * 0.006], 0, LENGTH);
-      // Skirt brushes stop feet and laces from sliding into the gap.
       ribbon(brush, (s) => [h(s) + 0.26, z - side * 0.006], (s) => [h(s) + 0.26, z - side * 0.08], 0.2, LENGTH - 0.2);
       ribbon(glass, (s) => [h(s) + 0.16, lane + side * GLASS], (s) => [h(s) + RAIL - 0.05, lane + side * GLASS]);
     }
@@ -477,7 +461,6 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
       box(scene, combLight, s + inward * (STEP + 0.05), y + 0.004, lane, 0.03, 0.01, WIDTH - 0.04);
     }
   }
-  // Centre decking between the two escalators, and the outer cladding.
   const deckEdge = LANE_DOWN - GLASS;
   ribbon(cladding, (s) => [h(s) + 0.16, -deckEdge], (s) => [h(s) + 0.16, deckEdge]);
   for (const side of [-1, 1]) {
@@ -486,7 +469,6 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
   }
   for (let s = 1.6; s < LENGTH - 1.4; s += 0.9) box(scene, 0x5d6168, s, h(s) + 0.2, 0, 0.06, 0.06, 0.06);
 
-  // Handrails loop round at each end and run at belt speed, each in its escalator's direction.
   const handrailMarks = paint(16, 4, (ctx) => {
     ctx.fillStyle = "#16181b";
     ctx.fillRect(0, 0, 16, 4);
@@ -521,7 +503,6 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
     }
   }
 
-  // Steps: one instanced mesh per part and escalator, repositioned every frame.
   const COUNT = Math.ceil(LENGTH / STEP) + 2;
   const cleats = paint(16, 32, (ctx) => {
     ctx.fillStyle = "#979da4";
@@ -577,7 +558,6 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
     for (const mesh of Object.values(parts)) mesh.instanceMatrix.needsUpdate = true;
   }
 
-  // ── People, at adult proportions (about 1.75 m) ──────────────────────
   function joint(parent: THREE.Object3D, x: number, y: number) {
     const pivot = new THREE.Group();
     pivot.position.set(x, y, 0);
@@ -629,7 +609,6 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
   }
   type Person = ReturnType<typeof person>;
 
-  // Shared posing: a walk/run cycle blended with the special poses each character needs.
   type Pose = { gait: number; phase: number; lean: number; bend?: number; look?: number; flail?: number; breath?: number; backwards?: boolean; climb?: boolean; rail?: boolean; phone?: boolean };
   function pose(p: Person, { gait, phase, lean, bend = 0, look = 0, flail = 0, breath = 0, backwards = false, climb = false, rail = false, phone = false }: Pose) {
     p.hips.position.y = 0.92 + Math.abs(Math.sin(phase)) * 0.05 * gait - 0.1 * bend;
@@ -662,7 +641,6 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
     { body: person({ top: 0xc99a3c, bottom: 0x22252b, shoes: 0xe9e6de, skin: 0x8a5a3e, hair: 0x1a1210, long: true, phone: true }), offset: 3.4 + DURATION, rail: false, phone: true },
   ];
 
-  // Breath puffs while the climber rests, always facing the camera.
   const puffMap = paint(16, 16, (ctx) => {
     const gradient = ctx.createRadialGradient(8, 8, 0, 8, 8, 8);
     gradient.addColorStop(0, "rgba(235,242,250,.6)");
@@ -679,7 +657,6 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
   });
   const mouthAt = new THREE.Vector3();
 
-  // ── Frame ───────────────────────────────────────────────────────────
   let currentTime = 0;
   let applied = { zoom: 0, pixel: 0, glow: -1 };
   function applySettings() {
@@ -699,7 +676,6 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
     currentTime = seconds;
     applySettings();
     const shot = storyAt(seconds);
-    // The down escalator follows the story's loop; the up one just runs on real time.
     placeSteps(lanes[0], -shot.belt);
     placeSteps(lanes[1], seconds * SPEED);
     for (const { map, direction } of handrails) {
@@ -769,17 +745,15 @@ function buildScene(host: HTMLDivElement, settings: Settings) {
   };
 }
 
-export function AgainstTheEscalator() {
+export function AgainstTheEscalator({ thumbnail = false }: { thumbnail?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const paneHost = useRef<HTMLDivElement>(null);
   const toggle = useRef<(() => void) | null>(null);
-  // One mutable settings object: Tweakpane edits it in place and the scene reads it every frame.
   const settings = useRef<Settings>({ ...DEFAULTS });
   const jump = useRef<((seconds: number) => void) | null>(null);
   const redraw = useRef<(() => void) | null>(null);
   const [status, setStatus] = useState<"playing" | "paused" | "unavailable">("playing");
 
-  // Tweakpane builds DOM as soon as it loads, so import it on the client only.
   useEffect(() => {
     let dispose = () => {};
     let cancelled = false;
@@ -874,19 +848,19 @@ export function AgainstTheEscalator() {
   }, []);
 
   return (
-    <div className="craft-fill relative isolate w-full min-h-[min(30rem,75svh)] overflow-hidden bg-[#141b25]">
+    <div className={`${thumbnail ? "pointer-events-none mx-auto aspect-video max-w-md rounded-xl" : "craft-fill not-prose min-h-[30rem]"} relative isolate w-full overflow-hidden bg-[#141b25]`}>
       <div
         ref={host}
         role="img"
         aria-label="Twin escalators in a metro concourse. Commuters ride the up escalator, one holding the handrail and one looking at a phone. On the down escalator, a person in an orange hoodie runs up against the steps, slows as they tire, stops to catch their breath with hands on knees, and is carried all the way back to the bottom. They look up and try again."
         className="absolute inset-0"
       />
-      <div ref={paneHost} data-og-hide className="absolute top-3 right-3 z-10 w-64" />
+      {!thumbnail && <div ref={paneHost} data-og-hide className="absolute top-3 right-3 z-10 w-64" />}
       {status === "unavailable" ? (
         <div className="absolute inset-0 grid place-items-center text-sm text-stone-200">
           This scene needs WebGL.
         </div>
-      ) : (
+      ) : !thumbnail && (
         <button
           type="button"
           data-og-hide
@@ -897,18 +871,5 @@ export function AgainstTheEscalator() {
         </button>
       )}
     </div>
-  );
-}
-
-export function AgainstTheEscalatorThumbnail() {
-  return (
-    <Image
-      src="/og/against-the-escalator.png"
-      alt=""
-      width={1200}
-      height={630}
-      unoptimized
-      className="h-full w-full object-cover [image-rendering:pixelated]"
-    />
   );
 }
