@@ -1,0 +1,50 @@
+---
+title: Octopus CTA
+description: A bored octopus runs the front desk. Go near the button and it picks up a phone. Press it and it answers all four.
+category: cta
+order: 2
+updatedAt: 2026-12-24
+publishedAt: 2026-12-24
+assets:
+  - { label: idle.webp, href: /assets/octopus-desk/idle.webp }
+  - { label: alert.webp, href: /assets/octopus-desk/alert.webp }
+  - { label: busy.webp, href: /assets/octopus-desk/busy.webp }
+props:
+  - { name: title, type: ReactNode, description: "The headline." }
+  - { name: action, type: string, description: "The button label." }
+  - { name: children, type: ReactNode, description: "A short line under the headline." }
+  - { name: onAction, type: "() => Promise<unknown> | void", description: "Called on press. Return a promise to hold the scene until it settles." }
+  - { name: href, type: string, description: "Renders a link in place of the button. The hover scene still plays." }
+  - { name: doneLabel, type: string, default: "\"Connected\"", description: "The button label after a success." }
+  - { name: failedLabel, type: string, default: "\"Try again\"", description: "The button label after a failure." }
+  - { name: images, type: "{ idle: string, alert: string, busy: string }", description: "Paths to the paintings, if you keep them elsewhere." }
+  - { name: className, type: string, description: "Classes for the section." }
+---
+
+## Usage
+
+```tsx
+import { OctopusCta } from "@/components/octopus-cta"
+
+export function Banner() {
+  return (
+    <OctopusCta title="Eight arms. No hold music." action="Book a call" onAction={() => bookCall()}>
+      Talk to a real person within a minute.
+    </OctopusCta>
+  )
+}
+```
+
+`bookCall` stands for your own request. If its promise rejects, the button shows `failedLabel` and can be pressed again. Save the images above to `public/assets/octopus-desk`, or pass your own paths through `images`.
+
+## When to use it
+
+It suits booking a call, contacting support, or anything else where someone picks up at the other end.
+
+## How it behaves
+
+- The octopus sighs at its desk until you reach the button.
+- On hover or keyboard focus it looks over and lifts the red phone. It stays that way while your request runs.
+- After a success it answers every phone, and the handsets and the bell keep ringing.
+- On a phone the text sits above the picture.
+- With reduced motion on, the paintings still change but nothing moves.

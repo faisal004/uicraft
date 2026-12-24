@@ -10,7 +10,12 @@ import { BlobCarousel } from "@/components/library/blob-carousel";
 import { BlobMorphCarousel } from "@/components/library/blob-morph-carousel";
 import { CardForm } from "@/components/library/card-form";
 import { CheckoutForm } from "@/components/library/checkout-form";
+import { BurrowFooter } from "@/components/library/burrow-footer";
 import { ClawFooter } from "@/components/library/claw-footer";
+import { GiantFooter } from "@/components/library/giant-footer";
+import { LighthouseCta } from "@/components/library/lighthouse-cta";
+import { OctopusCta } from "@/components/library/octopus-cta";
+import { SleepyDogCta } from "@/components/library/sleepy-dog-cta";
 import { CouponTicket } from "@/components/library/coupon-ticket";
 import { FilmBurnCarousel } from "@/components/library/film-burn-carousel";
 import { PageTurnCarousel } from "@/components/library/page-turn-carousel";
@@ -687,6 +692,129 @@ export function ClawWordmarkExample() {
   return (
     <div className="not-prose mt-6 overflow-hidden border border-foreground/10">
       <ClawFooter word="goodbye" letter={4} speed={1.3} wordClassName="font-heading font-normal" />
+    </div>
+  );
+}
+
+const characterCtas = {
+  "sleepy-dog-cta": {
+    Cta: SleepyDogCta,
+    title: "Let your website take a nap",
+    body: "We watch your site overnight and only wake you when it matters.",
+    action: "Start free",
+    done: "Good choice",
+  },
+  "octopus-cta": {
+    Cta: OctopusCta,
+    title: "Eight arms. No hold music.",
+    body: "Book a call and talk to a real person within a minute.",
+    action: "Book a call",
+    done: "Connected",
+  },
+  "lighthouse-cta": {
+    Cta: LighthouseCta,
+    title: "Keep a light on for someone",
+    body: "Your gift helps a small crew bring boats home every night.",
+    action: "Give now",
+    done: "The light is on",
+  },
+} as const;
+
+type CharacterCtaSlug = keyof typeof characterCtas;
+
+function CharacterCtaDemo({ slug }: { slug: CharacterCtaSlug }) {
+  const { Cta, title, body, action, done } = characterCtas[slug];
+  const [result, setResult] = useState<(typeof sceneResults)[number]>("Works");
+  const [wait, setWait] = useState(0.6);
+  const [run, setRun] = useState(0);
+
+  return (
+    <Demo
+      className="block p-0 sm:p-0"
+      action={<TweakAction onClick={() => setRun((current) => current + 1)}>Reset</TweakAction>}
+      tweaks={
+        <>
+          <TweakChoice label="Request" value={result} options={sceneResults} onChange={setResult} />
+          <TweakRange label="Wait" value={wait} min={0} max={4} step={0.2} unit="s" decimals={1} onChange={setWait} />
+        </>
+      }
+    >
+      <Cta
+        key={run}
+        title={title}
+        action={action}
+        doneLabel={done}
+        onAction={async () => {
+          await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+          if (result === "Fails") throw new Error("Request failed");
+        }}
+      >
+        {body}
+      </Cta>
+    </Demo>
+  );
+}
+
+const burrowColumns = [
+  {
+    title: "Workshop",
+    links: [
+      { label: "Components", href: "/components" },
+      { label: "Lab", href: "/craft" },
+    ],
+  },
+  {
+    title: "Library",
+    links: [
+      { label: "CSS", href: "/craft/css" },
+      { label: "WebGL", href: "/craft/webgl" },
+    ],
+  },
+  {
+    title: "Kitchen",
+    links: [
+      { label: "Canvas", href: "/craft/canvas" },
+      { label: "SVG", href: "/craft/svg" },
+    ],
+  },
+  {
+    title: "Family",
+    links: [
+      { label: "GitHub", href: "https://github.com/faisal004/uicraft" },
+      { label: "RSS", href: "/feed.xml" },
+    ],
+  },
+];
+
+function BurrowFooterDemo() {
+  const [tour, setTour] = useState(true);
+
+  return (
+    <Demo
+      className="block p-0 sm:p-0"
+      tweaks={<TweakSwitch label="Tour the rooms when idle" checked={tour} onChange={setTour} />}
+    >
+      <BurrowFooter columns={burrowColumns} tour={tour}>
+        Made underground, with the lamps on.
+      </BurrowFooter>
+    </Demo>
+  );
+}
+
+function GiantFooterDemo() {
+  return (
+    <Demo className="block p-0 sm:p-0">
+      <GiantFooter title="Thanks for walking all the way down." columns={burrowColumns.slice(0, 3)}>
+        Please keep your voice down.
+      </GiantFooter>
+    </Demo>
+  );
+}
+
+function Miniature({ children }: { children: ReactNode }) {
+  return (
+    <div inert className="grid size-full place-items-center overflow-hidden">
+      <div className="w-full [zoom:0.42]">{children}</div>
     </div>
   );
 }
@@ -2409,6 +2537,11 @@ export const componentDemos: Record<string, React.ComponentType> = {
   "card-flip-carousel": CardFlipCarouselDemo,
   "ink-carousel": InkCarouselDemo,
   "depth-carousel": DepthCarouselDemo,
+  "sleepy-dog-cta": () => <CharacterCtaDemo key="sleepy-dog-cta" slug="sleepy-dog-cta" />,
+  "octopus-cta": () => <CharacterCtaDemo key="octopus-cta" slug="octopus-cta" />,
+  "lighthouse-cta": () => <CharacterCtaDemo key="lighthouse-cta" slug="lighthouse-cta" />,
+  "burrow-footer": BurrowFooterDemo,
+  "giant-footer": GiantFooterDemo,
   "claw-footer": ClawFooterDemo,
   "timezone-picker": TimezonePickerDemo,
   "tasteful-button": TastefulButtonDemo,
@@ -2615,6 +2748,30 @@ export function ComponentThumbnail({ slug }: { slug: string }) {
       <div inert className="size-full">
         <DepthCarousel slides={scenes} look="ascii" controls={false} autoplay={3600} className="h-full" />
       </div>
+    );
+  }
+  if (slug in characterCtas) {
+    const { Cta, title, body, action } = characterCtas[slug as CharacterCtaSlug];
+    return (
+      <Miniature>
+        <Cta title={title} action={action}>
+          {body}
+        </Cta>
+      </Miniature>
+    );
+  }
+  if (slug === "burrow-footer") {
+    return (
+      <Miniature>
+        <BurrowFooter columns={burrowColumns} />
+      </Miniature>
+    );
+  }
+  if (slug === "giant-footer") {
+    return (
+      <Miniature>
+        <GiantFooter title="Thanks for walking all the way down." columns={burrowColumns.slice(0, 3)} />
+      </Miniature>
     );
   }
   if (slug === "claw-footer") {

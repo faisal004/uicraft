@@ -1,0 +1,50 @@
+---
+title: Giant Footer
+description: A quiet row of hills that turns out to be a sleeping giant. He breathes, and opens his eyes when someone reaches for a link.
+category: sections
+order: 3
+updatedAt: 2026-12-24
+publishedAt: 2026-12-24
+assets:
+  - { label: asleep.webp, href: /assets/hill-giant/asleep.webp }
+  - { label: awake.webp, href: /assets/hill-giant/awake.webp }
+props:
+  - { name: columns, type: "FooterColumn[]", description: "Link columns. Each has a title and a list of links." }
+  - { name: title, type: ReactNode, description: "A few words on the left, such as a sign-off." }
+  - { name: children, type: ReactNode, description: "A closing line at the bottom, such as the copyright." }
+  - { name: images, type: "{ asleep: string, awake: string }", description: "Paths to the two paintings, if you keep them elsewhere." }
+  - { name: className, type: string, description: "Classes for the footer." }
+---
+
+## Usage
+
+```tsx
+import { GiantFooter } from "@/components/giant-footer"
+
+const columns = [
+  { title: "Product", links: [{ label: "Pricing", href: "/pricing" }] },
+  { title: "Company", links: [{ label: "About", href: "/about" }] },
+]
+
+export function SiteFooter() {
+  return (
+    <GiantFooter title="Thanks for walking all the way down." columns={columns}>
+      © 2026 Acme
+    </GiantFooter>
+  )
+}
+```
+
+Save the images above to `public/assets/hill-giant`.
+
+## When to use it
+
+It works best under a calm, light page with two or three columns of links. The picture needs room, so give the footer the full width of the page.
+
+## How it behaves
+
+- His belly rises and falls, with his hands on top.
+- Hovering or focusing the links wakes him. He looks up, blinks, and the village turns its lights on.
+- When you leave, he goes back to sleep.
+- On a phone the picture is cropped to his hands and face.
+- With reduced motion on, he still opens his eyes, but nothing else moves.
