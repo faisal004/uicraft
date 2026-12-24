@@ -91,7 +91,9 @@ import {
   AsciiWaveFieldPlayground,
   AsciiWaveFieldStep,
 } from "@/components/mdx/ascii-wave-field";
+import { DigitZoomDemo } from "@/components/mdx/digit-zoom";
 import { EndlessStaircase } from "@/components/mdx/endless-staircase";
+import { DigitZoomThumbnail } from "@/components/mdx/thumbnails/digit-zoom";
 import { RooftopCity } from "@/components/mdx/rooftop-city";
 import { RollingCubesCraftDemo } from "@/components/mdx/rolling-cubes";
 import { SvgClawDemo } from "@/components/mdx/svg-claw";
@@ -230,6 +232,7 @@ export const mdxComponents = {
   AsciiWaveFieldStep,
   RollingCubesCraftDemo,
   EndlessStaircase,
+  DigitZoomDemo,
   RooftopCity,
   ThemeToggle,
   SvgClawDemo,
@@ -311,5 +314,6 @@ export const previewCrafts: Record<string, React.ComponentType> = {
   "ascii-wave-field": AsciiWaveFieldThumbnail,
   "rolling-cubes": RollingCubesThumbnail,
   "endless-staircase": () => createElement(EndlessStaircase, { thumbnail: true }),
+  "digit-zoom": DigitZoomThumbnail,
   "rooftop-city": () => createElement(RooftopCity, { thumbnail: true }),
 };

@@ -1,68 +1,47 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 
-// Digit zoom: rings of seven-segment digits that zoom forever while a spiral turns through them.
-//
-// 1. A ring is the outline of a square, `side` tiles per side. Every ring is RATIO times bigger than
-//    the one inside it, where RATIO = side / (side - 2): a ring's outer edge is side/2 tiles from the
-//    centre and its inner edge is (side - 2)/2, so the next ring in fits exactly.
-// 2. Each tile remembers its own (x, y) and ring level. The shader turns that into a world distance
-//    and angle, and cos(angle * arms + distance * twist - time) picks a digit, so equal digits line
-//    up into spiral arms.
-// 3. The whole group scales by RATIO ** (loopLevels * t). After one loop every ring has grown into
-//    the ring `loopLevels` further out, and the spiral (which uses the same scaled distance) matches
-//    too, so the last frame equals the first. Anything that must loop (levels, spiral turns, spin
-//    quarter turns) is an integer.
-// 4. Depth of field and bloom are optional post effects.
-
-const STEP = 0.1; // distance between tile centres in the base ring
+const STEP = 0.1;
 
 export type DigitZoomSettings = {
-  // Animation
   playing: boolean;
-  progress: number; // 0..1 position in the loop (scrub it while paused)
+  progress: number;
   loopSeconds: number;
-  loopLevels: number; // rings travelled per loop (integer, keeps the loop seamless)
-  spiralTurns: number; // spiral rotations per loop (integer)
-  spinQuarterTurns: number; // whole-tunnel rotation per loop, in 90° steps (integer)
-  // Spiral
-  digits: number; // how many different digits the spiral uses
-  digitOffset: number; // first digit used
-  twist: number; // how tightly the spiral winds with distance (negative flips it)
-  arms: number; // number of spiral arms (integer)
-  spiralMode: "linear" | "log"; // linear = Archimedean, log = self-similar logarithmic spiral
-  flicker: number; // chance a tile shows a random digit
-  flickerSteps: number; // how many times per loop the flicker changes
-  // Rings
-  side: number; // tiles per ring side
-  tileGap: number; // gap between tiles, as a fraction of a tile
-  // Digit style
+  loopLevels: number;
+  spiralTurns: number;
+  spinQuarterTurns: number;
+  digits: number;
+  digitOffset: number;
+  twist: number;
+  arms: number;
+  spiralMode: "linear" | "log";
+  flicker: number;
+  flickerSteps: number;
+  side: number;
+  tileGap: number;
   segmentThickness: number;
   glyphWidth: number;
-  skew: number; // italic lean
-  // Colour
+  skew: number;
   background: string;
   lit: string;
-  lit2: string; // second lit colour, blended across digits by `gradient`
+  lit2: string;
   gradient: number;
   brightness: number;
   dim: string;
-  dimStrength: number; // how visible the unlit "8" is
-  centerFade: number; // fade the tiny centre to black within this world radius
-  // Camera
+  dimStrength: number;
+  centerFade: number;
   fov: number;
   distance: number;
   tiltX: number;
   tiltY: number;
-  roll: number; // degrees
-  sway: number; // camera drifts in a loop-synced circle
-  // Depth of field
+  roll: number;
+  sway: number;
   dofEnabled: boolean;
   focusOffset: number;
   focalLength: number;
   bokeh: number;
-  // Bloom
   bloomEnabled: boolean;
   bloomStrength: number;
   bloomRadius: number;
@@ -161,12 +140,9 @@ export const DIGIT_ZOOM_PRESETS: Record<string, Partial<DigitZoomSettings>> = {
   },
 };
 
-// Segments: a top, b top right, c bottom right, d bottom, e bottom left, f top left, g middle.
 const SEGMENTS_FOR_DIGIT = ["abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgedc", "abc", "abcdefg", "abcdfg"];
 const CELL = 128;
 
-// One row of ten square cells. Red channel = lit segments, green channel = every segment (the
-// unlit "8" you see behind each digit on a real display). The shader colours both.
 function drawDigitAtlas(canvas: HTMLCanvasElement, thickness: number, glyphWidth: number, skew: number) {
   canvas.width = CELL * 10;
   canvas.height = CELL;
@@ -208,7 +184,6 @@ function drawDigitAtlas(canvas: HTMLCanvasElement, thickness: number, glyphWidth
   };
 
   for (let digit = 0; digit < 10; digit++) {
-    // Draw each digit around its cell centre, leaning by `skew`.
     ctx.setTransform(1, 0, -skew, 1, digit * CELL + CELL / 2, CELL / 2);
     const left = -w / 2;
     const top = -h / 2;
@@ -232,7 +207,6 @@ function drawDigitAtlas(canvas: HTMLCanvasElement, thickness: number, glyphWidth
   }
 }
 
-// Tile centres around the outline of a side × side square, centred on the origin.
 function ringPositions(side: number) {
   const positions: [number, number][] = [];
   const half = ((side - 1) / 2) * STEP;
@@ -255,7 +229,6 @@ export function DigitZoom({
   settings = DIGIT_ZOOM_DEFAULTS,
 }: {
   className?: string;
-  /** Read every frame, so a caller (like a Tweakpane panel) can mutate it in place. */
   settings?: DigitZoomSettings;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -296,15 +269,12 @@ export function DigitZoom({
       scene.background = new THREE.Color();
       const camera = new THREE.PerspectiveCamera(40, 1, 0.005, 80);
 
-      // Digit atlas, redrawn when the digit style changes.
       const atlasCanvas = document.createElement("canvas");
       const atlas = new THREE.CanvasTexture(atlasCanvas);
-      atlas.colorSpace = THREE.NoColorSpace; // channels are masks, not colours
+      atlas.colorSpace = THREE.NoColorSpace;
       atlas.anisotropy = 8;
       let atlasKey = "";
 
-      // One geometry holding every tile of every ring: 4 vertices per tile, each carrying the tile's
-      // unscaled centre and its ring level in `aCoord`. Rebuilt when ring shape changes.
       const buildGeometry = (side: number, tileGap: number) => {
         const ratio = ringRatio(side);
         const inner = Math.ceil(Math.log(250) / Math.log(ratio));
@@ -347,7 +317,6 @@ export function DigitZoom({
       };
       let geometryKey = "";
 
-      // Shader uniforms.
       const u = {
         progress: uniform(0),
         ratio: uniform(1.4),
@@ -373,10 +342,8 @@ export function DigitZoom({
       const material = new THREE.MeshBasicNodeMaterial();
       material.colorNode = Fn(() => {
         const c = attribute("aCoord", "vec3");
-        // Where this tile is in the world right now: its ring scale times the current zoom.
         const zoomLevel = c.z.add(u.progress.mul(u.loopLevels));
         const dist = length(c.xy).mul(pow(u.ratio, zoomLevel));
-        // World angle includes the tunnel spin, so the spiral stays put while the tiles turn.
         const angle = atan(c.y, c.x).add(u.rotation).mul(u.arms);
         const radial = mix(dist, log(max(dist, 1e-4)), u.logMode);
         const wave = cos(angle.add(radial.mul(u.twist)).sub(u.progress.mul(u.spiralTurns).mul(Math.PI * 2)))
@@ -384,7 +351,6 @@ export function DigitZoom({
           .add(0.5);
         const spiralDigit = min(floor(wave.mul(u.digits)), u.digits.sub(1));
 
-        // Flicker: some tiles briefly show a random digit, changing `flickerSteps` times per loop.
         const frame = floor(u.progress.mul(u.flickerSteps));
         const rnd = fract(sin(dot(vec3(c.x.mul(13.1).add(c.z.mul(7.7)), c.y.mul(17.3), frame), vec3(12.9898, 78.233, 37.719))).mul(43758.5453));
         const randomDigit = floor(fract(rnd.mul(91.7)).mul(10));
@@ -406,7 +372,6 @@ export function DigitZoom({
       group.add(mesh);
       scene.add(group);
 
-      // Post: depth of field and bloom, rebuilt when either is toggled.
       const pipeline = new THREE.RenderPipeline(renderer);
       const scenePass = pass(scene, camera);
       const sceneColor = scenePass.getTextureNode();
@@ -450,17 +415,22 @@ export function DigitZoom({
       const observer = new ResizeObserver(resize);
       observer.observe(host);
 
+      let visible = true;
+      const visibility = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+      });
+      visibility.observe(host);
+
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
       let last = performance.now();
       renderer.setAnimationLoop(() => {
         const s = settingsRef.current;
         const now = performance.now();
-        // Phase is accumulated per frame so changing the loop length doesn't make the zoom jump.
         if (s.playing && !reduceMotion.matches) s.progress = (s.progress + (now - last) / 1000 / s.loopSeconds) % 1;
         last = now;
+        if (!visible) return;
         const t = s.progress;
 
-        // Rebuild what can't be changed with a uniform.
         const side = Math.round(s.side);
         const nextGeometryKey = `${side}|${s.tileGap}`;
         if (nextGeometryKey !== geometryKey) {
@@ -480,14 +450,12 @@ export function DigitZoom({
           buildOutput(s.dofEnabled, s.bloomEnabled);
         }
 
-        // Tunnel transform.
         const ratio = ringRatio(side);
         const loopLevels = Math.round(s.loopLevels);
         const rotation = (Math.round(s.spinQuarterTurns) * t * Math.PI) / 2;
         group.scale.setScalar(ratio ** (loopLevels * t));
         group.rotation.z = rotation;
 
-        // Camera, with an optional loop-synced drift.
         const swayAngle = t * Math.PI * 2;
         camera.fov = s.fov;
         camera.updateProjectionMatrix();
@@ -499,7 +467,6 @@ export function DigitZoom({
         camera.up.set(Math.sin((s.roll * Math.PI) / 180), Math.cos((s.roll * Math.PI) / 180), 0);
         camera.lookAt(0, 0, 0);
 
-        // Shader inputs.
         (scene.background as InstanceType<typeof THREE.Color>).set(s.background);
         u.progress.value = t;
         u.ratio.value = ratio;
@@ -534,6 +501,7 @@ export function DigitZoom({
       cleanup = () => {
         renderer.setAnimationLoop(null);
         observer.disconnect();
+        visibility.disconnect();
         for (const effect of effects) effect.dispose();
         pipeline.dispose();
         mesh.geometry.dispose();
@@ -557,5 +525,22 @@ export function DigitZoom({
       role="img"
       aria-label="Rings of digital numbers zooming forever while a spiral turns through them"
     />
+  );
+}
+
+export function DigitZoomDemo() {
+  const [settings] = useState<DigitZoomSettings>(() => ({ ...DIGIT_ZOOM_DEFAULTS }));
+
+  return (
+    <div className="craft-fill not-prose relative min-h-[30rem] w-full overflow-hidden bg-black">
+      <DigitZoom className="absolute inset-0" settings={settings} />
+      <Link
+        data-og-hide
+        href="/demo/digit-zoom"
+        className="absolute right-4 bottom-4 rounded-full border border-white/20 bg-black/70 px-3.5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      >
+        Open playground
+      </Link>
+    </div>
   );
 }
