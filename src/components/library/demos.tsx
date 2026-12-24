@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ArrowRight, ArrowUpRight, CalendarDays, Check, ImageIcon, ListTodo, Mail, NotebookPen, PhoneCall, Play, Plus, Rocket, Shapes, Trash2 } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarDays, Check, ImageIcon, ListTodo, Mail, NotebookPen, PhoneCall, Play, Plus, Rocket, Shapes, SkipBack, SkipForward, Trash2 } from "lucide-react";
 
 import { AddToCart, CartButton } from "@/components/library/add-to-cart";
 import { AvatarGroup } from "@/components/library/avatar-group";
@@ -32,6 +32,7 @@ import { GenieGallery } from "@/components/library/genie-gallery";
 import { GeniePlayer } from "@/components/library/genie-player";
 import { HoldButton } from "@/components/library/hold-button";
 import { LockButton } from "@/components/library/lock-button";
+import { MetalButton, MetalField, MetalLight } from "@/components/library/metal-button";
 import { ParticleText } from "@/components/library/particle-text";
 import { GradientAvatar, ProfileCard, type Profile } from "@/components/library/profile-card";
 import { RevealButton } from "@/components/library/reveal-button";
@@ -1186,6 +1187,158 @@ const ballTones = {
   Green: "[--tone:#0b7a4b]",
 };
 const ballToneNames = ["Red", "Blue", "Green"] as const;
+
+const metalNames = ["silver", "graphite", "gold"] as const;
+const metalOrbs = [
+  { name: "Blue", color: "#2f8dff", x: 24, y: 28 },
+  { name: "Green", color: "#25d07a", x: 50, y: 84 },
+  { name: "Orange", color: "#ff5a36", x: 88, y: 20 },
+];
+
+function MetalOrb({ name, color, x, y }: (typeof metalOrbs)[number]) {
+  const [place, setPlace] = useState({ x, y });
+  const grab = useRef<{ x: number; y: number } | null>(null);
+
+  const moveTo = (nextX: number, nextY: number) =>
+    setPlace({ x: Math.min(96, Math.max(4, nextX)), y: Math.min(94, Math.max(6, nextY)) });
+
+  return (
+    <MetalLight
+      color={color}
+      className="absolute z-10 size-14 -translate-1/2"
+      style={{ left: `${place.x}%`, top: `${place.y}%` }}
+    >
+      <button
+        type="button"
+        aria-label={`${name} light. Drag it, or move it with the arrow keys.`}
+        className="size-full cursor-grab touch-none rounded-full outline-offset-4 focus-visible:outline-2 focus-visible:outline-foreground active:cursor-grabbing"
+        style={{
+          background: `radial-gradient(circle at 35% 30%, color-mix(in srgb, ${color} 45%, white), ${color} 65%)`,
+          boxShadow: `0 0 44px 8px color-mix(in srgb, ${color} 55%, transparent)`,
+        }}
+        onPointerDown={(event) => {
+          const box = event.currentTarget.getBoundingClientRect();
+          event.currentTarget.setPointerCapture(event.pointerId);
+          grab.current = {
+            x: event.clientX - box.left - box.width / 2,
+            y: event.clientY - box.top - box.height / 2,
+          };
+        }}
+        onPointerMove={(event) => {
+          const stage = event.currentTarget.closest("[data-metal-stage]")?.getBoundingClientRect();
+          if (!grab.current || !stage) return;
+          moveTo(
+            ((event.clientX - grab.current.x - stage.left) / stage.width) * 100,
+            ((event.clientY - grab.current.y - stage.top) / stage.height) * 100,
+          );
+        }}
+        onPointerUp={() => (grab.current = null)}
+        onPointerCancel={() => (grab.current = null)}
+        onKeyDown={(event) => {
+          const step = { ArrowLeft: [-3, 0], ArrowRight: [3, 0], ArrowUp: [0, -4], ArrowDown: [0, 4] }[event.key];
+          if (!step) return;
+          event.preventDefault();
+          moveTo(place.x + step[0], place.y + step[1]);
+        }}
+      />
+    </MetalLight>
+  );
+}
+
+function MetalButtonDemo() {
+  const [metal, setMetal] = useState<(typeof metalNames)[number]>("silver");
+  const [size, setSize] = useState<(typeof tastefulSizes)[number]>("lg");
+
+  return (
+    <Demo
+      className="block p-0 sm:p-0"
+      tweaks={
+        <>
+          <TweakChoice label="Metal" value={metal} options={metalNames} onChange={setMetal} />
+          <TweakChoice label="Size" value={size} options={tastefulSizes} onChange={setSize} />
+        </>
+      }
+    >
+      <div data-metal-stage className="relative grid h-[26rem] w-full place-items-center overflow-hidden">
+        <div className="flex items-center justify-center gap-5">
+          <MetalButton metal={metal} size={size}>
+            Continue
+          </MetalButton>
+          <MetalButton metal={metal} size={size} round aria-label="Play">
+            <Play fill="currentColor" className="translate-x-[6%]" />
+          </MetalButton>
+        </div>
+        {metalOrbs.map((orb) => (
+          <MetalOrb key={orb.name} {...orb} />
+        ))}
+        <p className="pointer-events-none absolute bottom-4 left-5 text-xs text-foreground/60">Drag a color to the metal</p>
+      </div>
+    </Demo>
+  );
+}
+
+const metalAlbums = [
+  { title: "Deep Water", color: "#1f7bff", art: "linear-gradient(145deg,#7cc4ff,#1f7bff 45%,#0a1f7a)" },
+  { title: "Hot Pavement", color: "#ff5a36", art: "linear-gradient(145deg,#ffd08a,#ff5a36 50%,#7a1230)" },
+  { title: "Night Garden", color: "#1fc777", art: "linear-gradient(145deg,#c8ff9a,#1fc777 45%,#064436)" },
+];
+
+export function MetalPlayerExample() {
+  const [index, setIndex] = useState(0);
+  const album = metalAlbums[index];
+  const step = (by: number) => setIndex((index + by + metalAlbums.length) % metalAlbums.length);
+
+  return (
+    <Example>
+      <div className="grid justify-items-center gap-5">
+        <MetalLight color={album.color} className="size-48 rounded-3xl" style={{ background: album.art }} />
+        <p aria-live="polite" className="text-sm font-medium">
+          {album.title}
+        </p>
+        <div className="-mt-1 flex items-center gap-3">
+          <MetalButton metal="graphite" round aria-label="Previous album" onClick={() => step(-1)}>
+            <SkipBack fill="currentColor" />
+          </MetalButton>
+          <MetalButton metal="graphite" round aria-label="Next album" onClick={() => step(1)}>
+            <SkipForward fill="currentColor" />
+          </MetalButton>
+        </div>
+      </div>
+    </Example>
+  );
+}
+
+export function MetalFieldExample() {
+  const [sent, setSent] = useState("");
+
+  return (
+    <Example>
+      <div className="grid w-full max-w-sm gap-4">
+        <MetalField
+          onSend={async (message) => {
+            await new Promise((resolve) => setTimeout(resolve, 1200));
+            setSent(message);
+          }}
+        />
+        <p role="status" className="min-h-5 truncate px-6 text-sm text-muted-foreground">
+          {sent ? `Sent: ${sent}` : ""}
+        </p>
+      </div>
+    </Example>
+  );
+}
+
+export function MetalKindsExample() {
+  return (
+    <Example>
+      <div className="flex flex-wrap items-center justify-center gap-5">
+        <MetalButton>Preview</MetalButton>
+        <MetalButton metal="graphite">Listen</MetalButton>
+        <MetalButton metal="gold">Upgrade</MetalButton>
+      </div>
+    </Example>
+  );
+}
 
 function RollButtonDemo() {
   const [size, setSize] = useState<(typeof tastefulSizes)[number]>("lg");
@@ -2664,6 +2817,7 @@ export const componentDemos: Record<string, React.ComponentType> = {
   "tasteful-button": TastefulButtonDemo,
   "tasteful-switch": TastefulSwitchDemo,
   "reveal-button": RevealButtonDemo,
+  "metal-button": MetalButtonDemo,
   "roll-button": RollButtonDemo,
   "slide-button": SlideButtonDemo,
   "lock-button": LockButtonDemo,
@@ -2920,6 +3074,15 @@ export function ComponentThumbnail({ slug }: { slug: string }) {
   }
   if (slug === "reveal-button") {
     return <RevealButtonThumbnail />;
+  }
+  if (slug === "metal-button") {
+    return (
+      <div inert className="relative flex items-center">
+        <MetalLight color="#2f8dff" className="absolute -top-9 left-2 size-8 rounded-full bg-[#2f8dff] shadow-[0_0_28px_6px_#2f8dff80]" />
+        <MetalButton>Continue</MetalButton>
+        <MetalLight color="#ff5a36" className="absolute right-0 -bottom-9 size-8 rounded-full bg-[#ff5a36] shadow-[0_0_28px_6px_#ff5a3680]" />
+      </div>
+    );
   }
   if (slug === "roll-button") {
     return <RollButtonThumbnail />;
