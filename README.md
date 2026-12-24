@@ -25,6 +25,7 @@ The site exports to static files and runs on Cloudflare Workers static assets (`
 - `npm run build:cloudflare` builds `out/`. It needs `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_CLIPS_URL`, because both are baked in at build time.
 - `npm run preview:cloudflare` serves `out/` locally.
 - `npm run deploy:cloudflare` builds and deploys.
+- `npm run deploy:apex` deploys the separate Worker that redirects `uicraft.in` to `www.uicraft.in`. It only needs to run again if that redirect changes.
 
 `npm run build` is unchanged and still works on Vercel.
 

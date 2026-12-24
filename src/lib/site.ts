@@ -37,4 +37,8 @@ export const links = {
   bookCall: "https://cal.com/faisalhusain/quick-chat",
   // Sibling product: free animated video templates edited in the browser.
   studio: "https://reelkitapp.com",
+  // Sibling tool: a gradient editor in the browser.
+  gradients: "https://gradient.uicraft.in",
+  // Sibling tool: copyable ASCII and text styles.
+  typeLab: "https://text.uicraft.in",
 } as const;

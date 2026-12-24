@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "uicraft-apex-redirect",
+  "main": "apex-redirect.js",
+  "compatibility_date": "2026-12-01",
+  // The proxied uicraft.in DNS record must stay in Cloudflare for this route to run.
+  "routes": [{ "pattern": "uicraft.in/*", "zone_name": "uicraft.in" }],
+  "workers_dev": false
+}

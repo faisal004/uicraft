@@ -80,6 +80,8 @@ export function SiteFooter({ components = getComponents() }: { components?: Comp
               <li><a href={links.bookCall} className={footerLink}>Book a call</a></li>
               <li><a href={links.repo} className={footerLink}>GitHub</a></li>
               <li><a href={links.studio} className={footerLink}>ReelKit</a></li>
+              <li><a href={links.gradients} target="_blank" rel="noreferrer" className={footerLink}>Gradient studio</a></li>
+              <li><a href={links.typeLab} target="_blank" rel="noreferrer" className={footerLink}>Type Lab</a></li>
             </ul>
           </nav>
         </div>
