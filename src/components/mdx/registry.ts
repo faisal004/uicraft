@@ -92,7 +92,6 @@ import {
   AsciiWaveFieldStep,
 } from "@/components/mdx/ascii-wave-field";
 import { RollingCubesCraftDemo } from "@/components/mdx/rolling-cubes";
-import { RollingCubesSource } from "@/components/mdx/rolling-cubes-source";
 import { SvgClawDemo } from "@/components/mdx/svg-claw";
 import { SvgClawThumbnail } from "@/components/mdx/thumbnails/svg-claw";
 import { LineLandscapes } from "@/components/mdx/line-landscapes";
@@ -228,7 +227,6 @@ export const mdxComponents = {
   AsciiWaveFieldPlayground,
   AsciiWaveFieldStep,
   RollingCubesCraftDemo,
-  RollingCubesSource,
   ThemeToggle,
   SvgClawDemo,
   LineLandscapes,
