@@ -196,6 +196,7 @@ function boards(text: string) {
 
 function createWorld({ renderer, still, thumbnail, report }: Setup): World {
   renderer.toneMapping = THREE.NeutralToneMapping;
+  const light = thumbnail || window.matchMedia("(pointer: coarse)").matches;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#cfe2ee");
   const haze = new THREE.Fog("#cfe2ee", 200, 420);
@@ -208,7 +209,7 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(thumbnail ? 2048 : 4096);
+  sun.shadow.mapSize.setScalar(light ? 2048 : 4096);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
   sun.shadow.autoUpdate = false;

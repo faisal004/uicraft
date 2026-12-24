@@ -33,6 +33,8 @@ const SPEED = 13;
 const HOLD = 18;
 const FLOWERS = 10;
 const KOI = 8;
+const JOINTS = 18;
+const LINK = 0.153;
 const STONES = 15;
 const REEDS = 10;
 
@@ -179,20 +181,23 @@ void main() {
 }`;
 
 const FISH_VERTEX = `
-attribute vec4 aLook; attribute vec3 aSwim;
-uniform float uTime, uShadow;
+attribute vec4 aLook; attribute vec2 aSwim;
+uniform float uTime, uShadow; uniform sampler2D uSpine;
+vec2 joint(int at) { return texelFetch(uSpine, ivec2(clamp(at, 0, ${JOINTS - 1}), gl_InstanceID), 0).xy; }
 varying vec2 vBody; varying vec4 vLook; varying vec2 vTurn; varying vec2 vSpot; varying vec2 vStroke;
 void main() {
   vBody = position.xz; vLook = aLook;
-  float back = clamp((1.0 - position.x) / 2.35, 0.0, 1.0);
-  float beat = aSwim.y, sweep = aSwim.z, curl = aSwim.x;
-  float side = (sin(beat - back * 3.6) * 0.25 * pow(back, 1.5) - sin(beat) * 0.03 * (1.0 - back)) * sweep + curl * back * back * 0.85;
-  float lean = -((cos(beat - back * 3.6) * 0.32 * pow(back, 1.3) + sin(beat) * 0.03) * sweep + curl * back * 0.75);
-  vec3 p = vec3(position.x - sin(lean) * position.z, 0.0, side + cos(lean) * position.z);
-  vStroke = vec2(sin(uTime * 1.6 + aLook.x * 40.0), smoothstep(0.75, 1.5, sweep));
-  vec4 spot = instanceMatrix * vec4(p, 1.0);
-  vec2 ahead = normalize((instanceMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xz);
-  vTurn = vec2(ahead.x * cos(lean) - ahead.y * sin(lean), ahead.x * sin(lean) + ahead.y * cos(lean));
+  float along = (1.0 - position.x) / ${LINK.toFixed(3)};
+  int near = int(clamp(floor(along), 0.0, ${(JOINTS - 2).toFixed(1)}));
+  float t = along - float(near);
+  vec2 a = joint(near - 1), b = joint(near), c = joint(near + 1), d = joint(near + 2);
+  if (near == 0) a = 2.0 * b - c;
+  if (near == ${JOINTS - 2}) d = 2.0 * c - b;
+  vec2 mid = b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a)));
+  vec2 ahead = -normalize(c - a + t * (2.0 * (2.0 * a - 5.0 * b + 4.0 * c - d) + 3.0 * t * (3.0 * (b - c) + d - a)));
+  vStroke = vec2(sin(uTime * 1.6 + aLook.x * 40.0), smoothstep(0.75, 1.5, aSwim.x));
+  vec4 spot = vec4(mid.x - ahead.y * position.z * aSwim.y, 0.008, mid.y + ahead.x * position.z * aSwim.y, 1.0);
+  vTurn = ahead;
   spot.xz += uShadow * vec2(0.55, 0.75);
   vSpot = spot.xz;
   gl_Position = projectionMatrix * viewMatrix * spot;
@@ -205,13 +210,13 @@ uniform float uShadow;
 ${LIGHT}
 float girth(float u) {
   float t = clamp((u + 0.62) / 1.62, 0.0, 1.0);
-  return 0.048 * (1.0 - t) + 0.208 * pow(t, 0.62) * sqrt(max(0.0, 1.0 - pow(t, 6.5)));
+  return 0.05 * (1.0 - t) + 0.222 * pow(t, 0.62) * sqrt(max(0.0, 1.0 - pow(t, 6.5)));
 }
 vec2 fan(vec2 p, float reach, float spread) {
   float r = length(p), a = atan(p.y, p.x);
   float rim = reach * (1.0 - 0.22 * pow(abs(a) / spread, 2.0)) * (1.0 + 0.025 * sin(a * 26.0));
   float mask = smoothstep(rim, rim - 0.035, r) * smoothstep(spread, spread - 0.14, abs(a));
-  return vec2(mask * (0.86 - 0.45 * r / reach), 0.72 + 0.28 * sin(a * 44.0));
+  return vec2(mask * (0.92 - 0.38 * r / reach), 0.72 + 0.28 * sin(a * 44.0));
 }
 vec2 spin(vec2 p, float a) { return vec2(cos(a) * p.x + sin(a) * p.y, cos(a) * p.y - sin(a) * p.x); }
 void main() {
@@ -225,13 +230,14 @@ void main() {
   vec2 hip = fan(spin(vec2(-(u + 0.02), av - girth(0.0) * 0.75), 0.6 - vStroke.x * 0.1 - vStroke.y * 0.32), 0.24, 0.42);
   if (chest.x > fins.x) fins = chest;
   if (hip.x > fins.x) fins = hip;
-  float s = (-0.56 - u) / 0.76;
+  float s = (-0.54 - u) / 1.02;
   if (s > 0.0) {
-    float wide = 0.045 + 0.37 * pow(s, 0.85);
+    float wide = 0.045 + 0.4 * pow(s, 0.8) * (1.0 - 0.16 * s);
     float rel = av / wide;
-    float stop = 0.55 + 0.45 * pow(rel, 1.3) + 0.018 * sin(v * 70.0);
-    float mask = smoothstep(1.0, 0.92, rel) * smoothstep(stop, stop - 0.06, s);
-    fins = vec2(mask * (0.95 - 0.5 * s), 0.7 + 0.3 * sin(rel * 32.0 + s * 3.0));
+    float fray = cloud(vec2(v * 26.0, vLook.x * 90.0 + flip)) * 0.16 + cloud(vec2(v * 70.0, vLook.y * 60.0)) * 0.07;
+    float stop = 0.56 + 0.52 * pow(rel, 1.25) - fray;
+    float mask = smoothstep(1.0, 0.86, rel) * smoothstep(stop, stop - 0.13, s);
+    fins = vec2(mask * (0.98 - 0.4 * s), 0.78 + 0.22 * sin(rel * 30.0 + s * 4.0 + cloud(vBody * 9.0) * 2.0));
   }
 
   if (uShadow > 0.5) {
@@ -284,7 +290,7 @@ void main() {
   color += smoothstep(0.011, 0.004, length(eye - vec2(0.006, -0.008))) * 0.85;
   color *= 1.0 - 0.55 * smoothstep(0.012, 0.006, length(vec2(u - 0.925, av - 0.045)));
 
-  vec3 web_ = mix(skin, white, 0.3) * (0.62 + 0.38 * day) * fins.y + 0.03;
+  vec3 web_ = mix(skin, vec3(0.93, 0.92, 0.88), 0.62) * (0.85 + 0.4 * day) * mix(0.72, 1.0, fins.y) + 0.06;
   float alpha = max(body, fins.x);
   color = mix(web_, color, body);
   color *= 0.82 + 0.25 * cloud(vSpot * 1.3);
@@ -547,16 +553,20 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
   const lotusMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6, emissive: "#c77f92", emissiveIntensity: 0.32 });
   const lotuses = new THREE.InstancedMesh(lotusGeometry(), lotusMaterial, FLOWERS);
   const hearts = new THREE.InstancedMesh(new THREE.SphereGeometry(0.17, 12, 8).scale(1, 0.7, 1), new THREE.MeshStandardMaterial({ color: "#e9b63a", roughness: 0.8 }), FLOWERS);
-  const school = Array.from({ length: thumbnail ? 5 : KOI }, (_, i) => ({ x: rand(-13, 13), z: rand(-8, 8), heading: rand(0, 6), turn: 0, speed: rand(0.5, 1.4), size: rand(2.05, 2.85), look: i % 4, aim: new THREE.Vector2(), rest: 0, effort: 0, kick: rand(0, 2), beat: rand(0, 6), sweep: 0.2, wait: -1, jolt: 0, alarm: 0, escape: 0, power: 0 }));
-  const koiShape = new THREE.PlaneGeometry(2.42, 1.3, 40, 8).rotateX(-Math.PI / 2).translate(-0.18, 0, 0);
-  const bends = new THREE.InstancedBufferAttribute(new Float32Array(school.length * 3), 3);
+  const school = Array.from({ length: thumbnail ? 5 : KOI }, (_, i) => ({ x: rand(-13, 13), z: rand(-8, 8), heading: rand(0, 6), turn: 0, speed: rand(0.5, 1.4), size: rand(2.05, 2.85), look: i % 4, aim: new THREE.Vector2(), rest: 0, effort: 0, kick: rand(0, 2), beat: rand(0, 6), sweep: 0.2, wait: -1, jolt: 0, alarm: 0, escape: 0, power: 0, curl: rand(-0.6, 0.6), spine: new Float32Array(JOINTS * 2) }));
+  school.forEach((fish) => {
+    for (let j = 0; j < JOINTS; j++) fish.spine.set([fish.x + Math.cos(fish.heading) * (1 - j * LINK) * fish.size, fish.z - Math.sin(fish.heading) * (1 - j * LINK) * fish.size], j * 2);
+  });
+  const spines = new THREE.DataTexture(new Float32Array(school.length * JOINTS * 4), JOINTS, school.length, THREE.RGBAFormat, THREE.FloatType);
+  const koiShape = new THREE.PlaneGeometry(2.64, 1.3, 72, 8).rotateX(-Math.PI / 2).translate(-0.28, 0, 0);
+  const bends = new THREE.InstancedBufferAttribute(new Float32Array(school.length * 2), 2);
   koiShape.setAttribute("aLook", new THREE.InstancedBufferAttribute(new Float32Array(school.flatMap((fish) => [Math.random(), Math.random(), fish.look, 0])), 4));
   koiShape.setAttribute("aSwim", bends);
   const [koi, koiShade] = [0, 1].map(
     (shadow) =>
       new THREE.InstancedMesh(
         koiShape,
-        new THREE.ShaderMaterial({ uniforms: { ...uniforms, uShadow: { value: shadow } }, vertexShader: FISH_VERTEX, fragmentShader: FISH_FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+        new THREE.ShaderMaterial({ uniforms: { ...uniforms, uShadow: { value: shadow }, uSpine: { value: spines } }, vertexShader: FISH_VERTEX, fragmentShader: FISH_FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
         school.length,
       ),
   );
@@ -591,12 +601,12 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
   const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
   const scatter = (count: number) => {
-    const pitch = Math.sqrt((area.w * area.h * 4) / count);
-    const cols = Math.ceil((area.w * 2) / pitch);
+    const [w, h] = [area.w * 1.45, area.h * 1.35];
+    const cols = Math.ceil((w * 2) / Math.sqrt((w * h * 4) / count));
     const rows = Math.ceil(count / cols);
     const spots = Array.from({ length: cols * rows }, (_, i) => ({
-      x: -area.w + (((i % cols) + 0.5 + rand(-0.42, 0.42)) / cols) * area.w * 2,
-      z: -area.h + ((Math.floor(i / cols) + 0.5 + rand(-0.42, 0.42)) / rows) * area.h * 2,
+      x: -w + (((i % cols) + 0.5 + rand(-0.46, 0.46)) / cols) * w * 2,
+      z: -h + ((Math.floor(i / cols) + 0.5 + rand(-0.46, 0.46)) / rows) * h * 2,
     }));
     for (let i = spots.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -697,12 +707,42 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
     uniforms.uWaves.value[wave].set(x, z, time);
     wave = (wave + 1) % WAVES;
   };
+  const bendSpine = (fish: (typeof school)[number], row: number, dt: number) => {
+    const { spine, size: scale } = fish;
+    const data = spines.image.data as Float32Array;
+    const step = LINK * scale;
+    const flex = fish.jolt > 0 ? 16 : fish.alarm > 0 ? 6 : 2.6;
+    let angle = fish.heading;
+    let x = fish.x + Math.cos(angle) * scale;
+    let z = fish.z - Math.sin(angle) * scale;
+    for (let j = 0; j < JOINTS; j++) {
+      if (j) {
+        const drag = Math.atan2(-(z - spine[j * 2 + 1]), x - spine[j * 2]);
+        const fin = j / (JOINTS - 1);
+        const muscle = smooth(0.08, 0.3, fin) * (1 - 0.6 * smooth(0.55, 0.8, fin));
+        const limit = lerp(0.045, 0.27, smooth(0.08, 0.32, fin)) + 0.1 * smooth(0.6, 0.85, fin);
+        const slack = Math.atan2(Math.sin(drag - angle), Math.cos(drag - angle));
+        const bent = damp(slack, -(fish.curl * muscle) / 9.5, flex * (1 - 0.72 * smooth(0.55, 0.85, fin)), dt);
+        angle += limit * Math.tanh(bent / limit);
+        x -= Math.cos(angle) * step;
+        z += Math.sin(angle) * step;
+      }
+      spine[j * 2] = x;
+      spine[j * 2 + 1] = z;
+      const part = j / (JOINTS - 1);
+      const wave = (Math.sin(fish.beat - part * 4.4) * 0.27 * Math.pow(part, 1.55) - Math.sin(fish.beat) * 0.022 * (1 - part)) * fish.sweep * scale;
+      data.set([x + Math.sin(angle) * wave, z + Math.cos(angle) * wave, 0, 1], (row * JOINTS + j) * 4);
+    }
+  };
   const touching = (x: number, z: number) =>
     school.map((fish) => {
+      let [gap, at] = [Infinity, 0];
+      for (let j = 0; j < JOINTS; j++) {
+        const far = Math.hypot(x - fish.spine[j * 2], z - fish.spine[j * 2 + 1]);
+        if (far < gap) [gap, at] = [far, j];
+      }
       const [cos, sin] = [Math.cos(fish.heading), -Math.sin(fish.heading)];
-      const [dx, dz] = [x - fish.x, z - fish.z];
-      const along = clamp(dx * cos + dz * sin, -1.2 * fish.size, fish.size);
-      return { fish, along, side: dz * cos - dx * sin, gap: Math.hypot(dx - along * cos, dz - along * sin) };
+      return { fish, along: (1 - at * LINK) * fish.size, side: (z - fish.spine[at * 2 + 1]) * cos - (x - fish.spine[at * 2]) * sin, gap };
     });
   const startle = (x: number, z: number, reach: number) => {
     if (still) return;
@@ -881,9 +921,9 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
         });
         const want = scared ? fish.escape : Math.atan2(-(fish.aim.y - fish.z + pushZ), fish.aim.x - fish.x + pushX);
         const gap = Math.atan2(Math.sin(want - fish.heading), Math.cos(want - fish.heading));
-        const agile = fish.jolt > 0 ? 13 : scared ? 2.6 : 0.22 + fish.speed * 0.34;
+        const agile = fish.jolt > 0 ? 13 : scared ? 2.6 : 0.42 + fish.speed * 0.36;
         fish.turn = damp(fish.turn, clamp(gap * (scared ? 7 : 1.2), -agile, agile), fish.jolt > 0 ? 34 : scared ? 9 : 2.2, dt);
-        fish.heading += fish.turn * dt;
+        if (!still) fish.heading += fish.turn * dt;
 
         fish.kick -= dt;
         if (fish.kick < 0) fish.kick = rand(1.8, 4.6);
@@ -893,19 +933,16 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
         fish.speed += (dash + fish.effort * (scared ? 19 : 2.6) + 0.22 - fish.speed * (scared ? 2.3 : 0.75)) * dt;
         fish.beat += Math.min(27, 1.6 + fish.effort * 4.2 + fish.speed * (scared ? 1.7 : 0.7)) * dt;
         fish.sweep = damp(fish.sweep, scared ? 0.7 + 1.05 * fish.effort : 0.16 + fish.effort * 0.72, scared ? 16 : 4, dt);
-        const curl = fish.jolt > 0 ? clamp(fish.turn * 0.24, -1.7, 1.7) : clamp(fish.turn * 0.7, -0.9, 0.9);
-        bends.setXYZ(i, damp(bends.getX(i), curl, fish.jolt > 0 ? 30 : 6, dt), fish.beat % (Math.PI * 200), fish.sweep);
+        const curl = fish.jolt > 0 ? clamp(fish.turn * 0.26, -2.7, 2.7) : clamp(fish.turn * 1.15, -1.7, 1.7);
+        fish.curl = damp(fish.curl, curl, fish.jolt > 0 ? 26 : scared ? 7 : 2.4, dt);
+        bends.setXY(i, fish.sweep, fish.size);
         const speed = still ? 0 : fish.speed;
         fish.x += Math.cos(fish.heading) * speed * dt;
         fish.z -= Math.sin(fish.heading) * speed * dt;
-        dummy.position.set(fish.x, 0.008, fish.z);
-        dummy.rotation.set(0, fish.heading, 0);
-        dummy.scale.setScalar(fish.size);
-        dummy.updateMatrix();
-        koi.setMatrixAt(i, dummy.matrix);
-        koiShade.setMatrixAt(i, dummy.matrix);
+        bendSpine(fish, i, dt);
       });
       bends.needsUpdate = true;
+      spines.needsUpdate = true;
       layers.forEach((mesh) => (mesh.instanceMatrix.needsUpdate = true));
 
       const climbing = gathered && since > 0.9;
@@ -936,6 +973,7 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
       layers.forEach((mesh) => mesh.dispose());
       leaf.dispose();
       ribs.dispose();
+      spines.dispose();
       blur.dispose();
     },
   };

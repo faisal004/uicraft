@@ -305,6 +305,7 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  const light = thumbnail || window.matchMedia("(pointer: coarse)").matches;
   const scene = new THREE.Scene();
   const air = new THREE.Color("#d9e3e6");
   scene.background = air;
@@ -313,7 +314,7 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
   const camera = new THREE.PerspectiveCamera(24, 1, 1, 900);
   const sun = new THREE.DirectionalLight("#ffedcb", 3.3);
   sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(thumbnail ? 2048 : 4096);
+  sun.shadow.mapSize.setScalar(light ? 2048 : 4096);
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.05;
   sun.shadow.autoUpdate = false;
@@ -445,13 +446,13 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
     shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;");
   };
   const bark = new THREE.MeshStandardMaterial({ color: "#5b4836", roughness: 0.95 });
-  const wheatShape = bladesGeometry(thumbnail ? 6 : 9, 0.2, [0.42, 0.6], "#7d5820", "#f3d58f", true);
+  const wheatShape = bladesGeometry(light ? 6 : 9, 0.2, [0.42, 0.6], "#7d5820", "#f3d58f", true);
   const tuftShape = bladesGeometry(9, 0.2, [0.12, 0.34], "#2d4212", "#92a344", false);
   let wheat = new THREE.InstancedMesh(wheatShape, wheatMaterial, 1);
-  const tufts = new THREE.InstancedMesh(tuftShape, grassMaterial, thumbnail ? 3000 : 15000);
+  const tufts = new THREE.InstancedMesh(tuftShape, grassMaterial, light ? 4000 : 14000);
   tufts.receiveShadow = true;
   tufts.frustumCulled = false;
-  const { crown, wood } = treeGeometries(thumbnail ? 1300 : 3000);
+  const { crown, wood } = treeGeometries(light ? 1300 : 2500);
   const trees = new THREE.InstancedMesh(crown, leaf, 44);
   const trunks = new THREE.InstancedMesh(wood, bark, 44);
   [trees, trunks].forEach((mesh) => {
@@ -586,7 +587,7 @@ function createWorld({ renderer, still, thumbnail, report }: Setup): World {
     furnish();
 
     const span = size + 8;
-    const each = thumbnail ? 6 : 12;
+    const each = light ? 8 : 10;
     scene.remove(wheat);
     wheat.dispose();
     wheat = new THREE.InstancedMesh(wheatShape, wheatMaterial, span * span * each);
