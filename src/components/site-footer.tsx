@@ -10,8 +10,12 @@ import { author, links, siteConfig } from "@/lib/site";
 
 const footerLink = "text-sm text-foreground/70 hover:text-(--craft-accent) focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--craft-accent)";
 
+const RECENT_COUNT = 9;
+
 export function SiteFooter({ components = getComponents() }: { components?: ComponentEntry[] }) {
-  const entries = [...components].sort((a, b) => a.title.localeCompare(b.title));
+  const recent = [...components]
+    .sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? "") || a.title.localeCompare(b.title))
+    .slice(0, RECENT_COUNT);
 
   return (
     <footer role="contentinfo" data-track-area="footer" data-og-hide className="relative z-20 mt-auto overflow-clip border-t border-foreground/10 bg-(--craft-sidebar) text-foreground">
@@ -34,16 +38,21 @@ export function SiteFooter({ components = getComponents() }: { components?: Comp
           <nav aria-label="Component directory" className="col-span-2 min-w-0">
             <h2 className="font-heading text-base">
               <Link href="/components" className="inline-flex items-center gap-2 hover:text-(--craft-accent) focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--craft-accent)">
-                Components
+                New components
                 <ArrowUpRight className="size-3.5 text-(--craft-accent)" aria-hidden="true" />
               </Link>
             </h2>
             <ul className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 sm:gap-x-8">
-              {entries.map((component) => (
+              {recent.map((component) => (
                 <li key={component.slug}>
                   <Link href={component.href} prefetch={false} className={footerLink}>{component.title}</Link>
                 </li>
               ))}
+              <li>
+                <Link href="/components" prefetch={false} className={`${footerLink} font-medium underline decoration-current/30 underline-offset-4`}>
+                  View all {components.length}
+                </Link>
+              </li>
             </ul>
           </nav>
 
