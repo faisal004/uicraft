@@ -1,6 +1,8 @@
 import { getCraftContent } from "@/lib/content";
 import { siteConfig, siteUrl } from "@/lib/site";
 
+export const dynamic = "force-static";
+
 function escapeXml(value: string) {
   return value
     .replaceAll("&", "&amp;")

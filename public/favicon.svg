@@ -1,3 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <circle cx="16" cy="16" r="6" fill="#91a7ff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .tile { fill: #0c0c0e; }
+      .edge { stroke: #fff; stroke-opacity: 0.2; }
+    }
+  </style>
+  <defs>
+    <radialGradient id="body" gradientUnits="userSpaceOnUse" cx="42" cy="46" r="70">
+      <stop stop-color="#6d92ff"/>
+      <stop offset="0.5" stop-color="#2f59df"/>
+      <stop offset="1" stop-color="#1b369f"/>
+    </radialGradient>
+    <radialGradient id="shine">
+      <stop stop-color="#fff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#a3bbff" stop-opacity="0.7"/>
+      <stop offset="1" stop-color="#a3bbff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="eye" x2="0" y2="1">
+      <stop offset="0.45" stop-color="#fff"/>
+      <stop offset="1" stop-color="#c3d2ff"/>
+    </linearGradient>
+    <clipPath id="clip"><rect width="100" height="100" rx="25"/></clipPath>
+  </defs>
+  <g clip-path="url(#clip)">
+    <rect class="tile" width="100" height="100" fill="#fff"/>
+    <rect class="edge" x="1.5" y="1.5" width="97" height="97" rx="23.5" fill="none" stroke="#000" stroke-opacity="0.15" stroke-width="3"/>
+    <g>
+      <path d="M6 56C9 36 11 24 19 22C27 20 36 29 44 44Z" fill="url(#body)"/>
+      <path d="M17 48C15 36 16 28 20 27C25 26.5 31 33 36 42Z" fill="#a3bbff"/>
+    </g>
+    <g>
+      <path d="M94 54C92 34 90 22 82 20C74 18 65 27 58 43Z" fill="url(#body)"/>
+      <path d="M85 47C87 34 86 26 81 25C76 25 70 32 65 41Z" fill="#a3bbff"/>
+    </g>
+    <path d="M-6 112V84C-6 52 18 34 48 32C80 30 106 50 106 82V112Z" fill="url(#body)"/>
+    <ellipse cx="34" cy="43" rx="22" ry="7.5" fill="url(#shine)" transform="rotate(-16 34 43)"/>
+    <ellipse cx="50" cy="103" rx="46" ry="15" fill="url(#glow)"/>
+    <g transform="rotate(-6 53 62)">
+      <g fill="url(#eye)">
+        <ellipse cx="38" cy="62" rx="7.8" ry="11"/>
+        <ellipse cx="68" cy="62" rx="7.8" ry="11"/>
+        <g fill="#0b0d14">
+          <ellipse cx="38.5" cy="62.5" rx="4.6" ry="6.8"/>
+          <ellipse cx="67.5" cy="62.5" rx="4.6" ry="6.8"/>
+          <circle cx="37" cy="59.5" r="1.7" fill="#fff"/>
+          <circle cx="66" cy="59.5" r="1.7" fill="#fff"/>
+        </g>
+      </g>
+      <path d="M46.5 75.5Q50 80 53 75.5Q56 80 59.5 75.5" fill="none" stroke="#0f1f66" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
 </svg>

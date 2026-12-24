@@ -1,0 +1,77 @@
+---
+title: Depth Carousel
+description: A photo carousel where the picture rises into 3D and becomes the next one, as a relief, ASCII, dots, wireframe, map lines, or heat.
+category: carousels
+order: 10
+updatedAt: 2026-12-24
+publishedAt: 2026-12-24
+dependencies: ["lucide-react"]
+assets:
+  - { label: neon-portrait.webp, href: /assets/carousel-photos/neon-portrait.webp }
+  - { label: depth-neon-portrait.png, href: /assets/carousel-photos/depth/neon-portrait.png }
+  - { label: vintage-car.webp, href: /assets/carousel-photos/vintage-car.webp }
+  - { label: depth-vintage-car.png, href: /assets/carousel-photos/depth/vintage-car.png }
+  - { label: tokyo-neon.webp, href: /assets/carousel-photos/tokyo-neon.webp }
+  - { label: depth-tokyo-neon.png, href: /assets/carousel-photos/depth/tokyo-neon.png }
+  - { label: coast-railway.webp, href: /assets/carousel-photos/coast-railway.webp }
+  - { label: depth-coast-railway.png, href: /assets/carousel-photos/depth/coast-railway.png }
+  - { label: lighthouse-wave.webp, href: /assets/carousel-photos/lighthouse-wave.webp }
+  - { label: depth-lighthouse-wave.png, href: /assets/carousel-photos/depth/lighthouse-wave.png }
+props:
+  - { name: slides, type: "{ src, depth?, alt }[]", description: "The photos, in order. depth is an optional gray picture of how close things are." }
+  - { name: index, type: number, description: "The slide to show, when you control it." }
+  - { name: defaultIndex, type: number, default: "0", description: "The first slide, when you don't." }
+  - { name: onIndexChange, type: "(index: number) => void", description: "Called when a button, swipe, click, arrow key, or autoplay asks for another slide." }
+  - { name: autoplay, type: number, default: "0", description: "Milliseconds between slides. 0 turns it off." }
+  - { name: speed, type: number, default: "1", description: "Speed of the transition. 2 is twice as fast." }
+  - { name: controls, type: boolean, default: "true", description: "Show the bar with arrows and dots." }
+  - { name: label, type: string, default: "\"Photos\"", description: "Name of the carousel for screen readers." }
+  - { name: aspect, type: number, default: "1.5", description: "Shape of the frame, as width divided by height. Photos are cropped to fill it." }
+  - { name: look, type: "\"relief\" | \"depth\" | \"thermal\" | \"ascii\" | \"points\" | \"wireframe\" | \"contour\"", default: "\"relief\"", description: "What the photo turns into on the way." }
+  - { name: color, type: string, description: "One color for the look, as any CSS color. Each look has its own when you leave it out. thermal ignores it." }
+  - { name: depth, type: number, default: "0.7", description: "How far the photo rises and the camera moves, from 0 to 1." }
+  - { name: detail, type: number, default: "0.5", description: "How fine the characters, dots, and lines are, from 0 to 1." }
+  - { name: className, type: string, description: "Classes for the stage. Set the height here, such as h-96. The default is h-[34rem]." }
+---
+
+## Usage
+
+```tsx
+import { DepthCarousel } from "@/components/depth-carousel"
+
+const slides = [
+  { src: "/vintage-car.webp", depth: "/depth-vintage-car.png", alt: "A cream vintage car in the desert" },
+  { src: "/tokyo-neon.webp", depth: "/depth-tokyo-neon.png", alt: "A wet city street under neon signs" },
+]
+
+export function Scenes() {
+  return <DepthCarousel slides={slides} look="ascii" label="Film scenes" />
+}
+```
+
+## Making a depth map
+
+A depth map is a gray copy of the photo: white where things are close, black where they are far. Any depth estimation tool can make one, such as Depth Anything. Keep the same framing as the photo. It can be much smaller, and 780 pixels wide is plenty.
+
+`depth` is optional. Without it, bright parts of the photo rise and dark parts sink, which is good enough for the ASCII, dots, and wireframe looks:
+
+<DepthPlainExample />
+
+```tsx
+<DepthCarousel slides={[{ src: "/sea-cliffs.webp", alt: "Sea cliffs" }, ...]} look="points" />
+```
+
+## When to use it
+
+It suits technical and cinematic pages: a launch, a music or film site, a developer tool. Photos with something close in front of open space rise the most.
+
+## How it behaves
+
+The photo lifts off the page, the camera moves around it, and the next photo sweeps in from its nearest part to its farthest.
+
+- Between changes the page shows an ordinary image, so photos stay sharp and nothing is being drawn.
+- Photos from another domain need to allow cross-origin access. Without it, the carousel still works, but photos swap without the effect.
+- Clicking through quickly doesn't stack up animations. The one in progress finishes, then it goes straight to the slide you landed on.
+- Swipe, arrow keys, and the bar all work. Screen readers hear the new photo's `alt` text.
+- Autoplay waits while someone hovers or focuses the carousel, and when it is off screen.
+- With reduced motion on, or if WebGL 2 isn't available, photos swap without the animation.

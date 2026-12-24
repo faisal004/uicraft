@@ -14,8 +14,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Keep the live craft demo focused on the smallest content that shows the effect. Put larger showcase variants on separate pages and link to them from the craft.
 - The **How does it work?** tab is a beginner tutorial. Start with the visible HTML and explain each browser API before using it. Build the effect in small numbered steps from the plain starting point through animation, cleanup, and accessibility. Show only the code needed for each step and explain what changes on screen and why.
 - When editing a craft, verify that the displayed copy/paste source and rendered demo are still the same component, and that each tutorial step matches the implementation.
-- Social previews come from the craft itself: with `npm run dev` running, `npm run og <slug>` captures `public/og/<slug>.png` (the OG image) and `public/og/<slug>.mp4` (og:video). Re-run it for a new craft or any visual change, and look at both files before committing. Small crafts can be enlarged for the shot with `ZOOM` in `scripts/capture-og.mjs`, and crafts that only move when touched get a scripted touch in `ACTIONS`.
-- Every craft sets `concept` in frontmatter to the main technique it is built with (one of the slugs in `src/lib/concepts.ts`: design-engineering, css, svg, canvas, webgl). Its URL is `/craft/<concept>/<slug>`. If a craft mixes techniques, ask which concept it belongs to. Moving a craft to another concept changes its URL, so add a redirect from the old URL in `next.config.ts`.
+- Social previews are one simple generated image, with no screenshots and no og:video: the mascot and UICraft top right, then the page's title and description. `src/lib/social-image.tsx` draws it and each route's `opengraph-image.tsx` passes the text, so a new craft or component gets one automatically from its frontmatter.
+- The home page canvas shows a short hand-picked list (`canvasCrafts` in `src/app/page.tsx`), not every craft. Add a craft there only when asked, then record its loop with `npm run clips <slug>`.
+- Every craft sets `concept` in frontmatter to the main technique it is built with (one of the slugs in `src/lib/concepts.ts`: design-engineering, css, svg, canvas, webgl). Its URL is `/craft/<concept>/<slug>`. If a craft mixes techniques, ask which concept it belongs to. Moving a craft to another concept changes its URL, so add a redirect from the old URL in `scripts/craft-redirects.mjs` (used by both the Vercel and Cloudflare builds).
+
+## Component workflow
+
+- Experiments live in the Lab (`/craft`). When one is useful in a real interface, build a separate component from it under `/components`; the lab craft stays as it is. Both share one sidebar.
+- A component is one self-contained file, `src/components/library/<slug>.tsx`, shaped by props. It uses Tailwind, the shadcn color names, and `cn`; it must not import other UICraft code. The Code tab reads that file, so never paste its source into MDX.
+- Its docs are `src/content/components/<slug>.mdx`. Frontmatter holds `publishedAt` (it drives the "New" badge for the first week), the category, npm dependencies, downloadable assets, the props table, and the `lab` craft it came from. The body covers usage, examples, when to use it, and how it behaves.
+- Categories describe what a component is for and live in `src/lib/component-categories.ts`. Empty ones stay hidden. Register the live demo, thumbnail, and examples in `src/components/library/demos.tsx`; examples used in MDX also go in `src/components/mdx/registry.ts`.
 
 ## Personal course workflow
 

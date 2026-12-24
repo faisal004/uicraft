@@ -12,6 +12,7 @@ const focusRing =
 export function SupportCta({ className }: { className?: string }) {
   return (
     <aside
+      data-track-area="support-cta"
       aria-labelledby="support-cta-title"
       className={cn("mt-20 border border-foreground/10 bg-(--craft-surface) p-6 sm:p-8", className)}
     >
@@ -60,7 +61,7 @@ export function SupportLinks() {
   );
 
   return (
-    <div className="mt-8 flex flex-col gap-2.5 border-t border-foreground/10 pt-5">
+    <div data-track-area="support-links" className="mt-8 flex flex-col gap-2.5 border-t border-foreground/10 pt-5">
       <a href={links.repo} target="_blank" rel="noreferrer" className={cn("star-trigger", link)}>
         <SpinStar size={14} />
         Star on GitHub

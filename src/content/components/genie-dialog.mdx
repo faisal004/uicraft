@@ -1,0 +1,102 @@
+---
+title: Genie Dialog
+description: A dialog that pours out of the button you pressed and gets pulled back into it when you close it, like a macOS window going to the Dock.
+category: overlays
+order: 1
+updatedAt: 2026-12-23
+publishedAt: 2026-12-23
+lab: genie-minimize
+props:
+  - { name: title, type: ReactNode, description: "Heading of the dialog. Screen readers announce it when the dialog opens." }
+  - { name: children, type: "ReactNode | ((close: () => void) => ReactNode)", description: "The content. Pass a function to get close, for a Cancel button or after a form is saved." }
+  - { name: trigger, type: ReactElement, description: "The button that opens it. It must pass onClick and the aria attributes to a real button." }
+  - { name: description, type: ReactNode, description: "Line under the title." }
+  - { name: open, type: boolean, description: "Controls the dialog yourself. Use it with onOpenChange." }
+  - { name: onOpenChange, type: "(open: boolean) => void", description: "Called when the dialog wants to open or close." }
+  - { name: origin, type: "RefObject<HTMLElement | null>", description: "Element to pour out of and back into. Defaults to the trigger, or to whatever had focus." }
+  - { name: duration, type: number, default: "560", description: "Opening time in milliseconds. Closing is a little faster." }
+  - { name: closeLabel, type: string, default: "\"Close\"", description: "Screen reader label for the close button." }
+  - { name: className, type: string, description: "Classes for the dialog's size and corners, such as max-w-xl or rounded-3xl." }
+---
+
+## Usage
+
+```tsx
+import { GenieDialog } from "@/components/genie-dialog"
+import { Button } from "@/components/ui/button"
+
+export function NewProject() {
+  return (
+    <GenieDialog
+      title="New project"
+      description="You can change everything later."
+      trigger={<Button>New project</Button>}
+    >
+      {(close) => (
+        <form
+          onSubmit={async (event) => {
+            event.preventDefault()
+            await createProject(new FormData(event.currentTarget))
+            close()
+          }}
+        >
+          <input name="name" aria-label="Project name" data-autofocus />
+          <Button type="submit">Create</Button>
+        </form>
+      )}
+    </GenieDialog>
+  )
+}
+```
+
+`createProject` stands for your own code. Add `data-autofocus` to the field that should be focused first. Without it, focus goes to the dialog itself.
+
+## One dialog per item
+
+Each dialog goes back to the item it came from, so people don't lose their place in a grid or list.
+
+<GeniePhotosExample />
+
+```tsx
+<GenieDialog
+  title={photo.alt}
+  className="max-w-xl"
+  trigger={
+    <button aria-label={`Open photo: ${photo.alt}`}>
+      <img src={photo.src} alt="" />
+    </button>
+  }
+>
+  <img src={photo.src} alt={photo.alt} />
+</GenieDialog>
+```
+
+## Opening it from code
+
+Leave out `trigger` and control `open` yourself. Point `origin` at the element the dialog should come from.
+
+<GenieControlledExample />
+
+```tsx
+const [open, setOpen] = useState(false)
+const badge = useRef<HTMLSpanElement>(null)
+
+<span ref={badge}>Exports</span>
+
+<GenieDialog open={open} onOpenChange={setOpen} origin={badge} title="Your export is ready">
+  <Button onClick={() => setOpen(false)}>Done</Button>
+</GenieDialog>
+```
+
+## When to use it
+
+Use it when the dialog belongs to something on the page: a photo, a card, a "New" button. The motion shows where it came from and where it went. For something people open dozens of times a day, use a plain dialog or a shorter `duration`.
+
+## How it behaves
+
+- It pours toward the button wherever that is: above, below, or to the side. If the button is behind the dialog, both ends get pulled in toward it.
+- Escape, the close button, and a click outside all close it. Closing halfway through opening turns it around from where it is.
+- It is built on the browser's `<dialog>` element, so the page behind can't be focused or clicked. Focus returns to the button afterwards.
+- The bend is made from thin strips copied from your real content, so text, fonts, and theme colors stay exact. Videos hold still and embedded frames are blank until it lands.
+- Content is removed when the dialog closes, so anything typed is cleared unless you keep it in your own state.
+- With reduced motion on, or if the button is gone by the time it closes, it fades instead.

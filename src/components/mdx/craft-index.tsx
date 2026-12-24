@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 
 import { DeferredPreview } from "@/components/mdx/deferred-preview";
 import { previewCrafts } from "@/components/mdx/registry";
+import { NewBadge } from "@/components/new-badge";
 import { getCraftsByConcept, type ContentEntry } from "@/lib/content";
 
 /** Every craft, grouped under the concept (technique) it is built with. */
@@ -100,6 +101,7 @@ export function CraftGrid({
               <div className="mt-3 flex items-start justify-between gap-4">
                 <HeadingTag className="text-balance text-xl font-medium text-foreground">
                   {craft.title}
+                  <NewBadge date={craft.publishedAt} className="ml-2.5 align-middle" />
                 </HeadingTag>
                 <ArrowUpRight
                   className="mt-0.5 size-4 shrink-0 text-(--craft-accent)"
