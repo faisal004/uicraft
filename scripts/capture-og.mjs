@@ -26,6 +26,8 @@ const SIDEBAR = 240;
 const WIDTH = 1200;
 const HEIGHT = 630;
 const CLIP_SECONDS = 4;
+// Crafts whose story needs longer than that, in seconds.
+const LONGER = { "umbrella-qr": 11, "sundial-qr": 7, "lily-pond-qr": 10, "shattered-qr": 6, "stadium-qr": 9, "tiny-farm-qr": 24 };
 
 const CLIPS = process.argv.includes("--clips");
 const CLIPS_OUT = path.join(ROOT, "public/clips");
@@ -79,14 +81,23 @@ const clipSize = (slug) => {
 };
 
 // How long to let a craft settle before the screenshot, in ms.
-const SETTLE = { "text-to-particles": 4500, "vault-card": 3300, "world-clock-board": 3500, "svg-claw": 3200, "word-swap-claw": 4200 };
+const SETTLE = { "stadium-qr": 3500, "tiny-farm-qr": 3500, "text-to-particles": 4500, "vault-card": 3300, "world-clock-board": 3500, "svg-claw": 3200, "word-swap-claw": 4200 };
 
 // Small crafts get a close-up: the demo is enlarged with CSS zoom, so it renders sharp at the bigger
 // size while the stage's grid stays at its usual scale.
 const ZOOM = { "tasteful-button": 3, "tasteful-tabs": 2.5, "waving-flag": 2.5 };
 
+// Crafts whose best still comes after their action: how long to wait for it, in ms.
+const STILL_AFTER = { "umbrella-qr": 3000, "sundial-qr": 6000, "lily-pond-qr": 7500, "shattered-qr": 2500, "stadium-qr": 3100, "tiny-farm-qr": 8500 };
+
 // Crafts that only move when touched get a scripted touch while the video records.
 const ACTIONS = {
+  "umbrella-qr": (page) => page.getByRole("button", { name: "Make it rain" }).click(),
+  "sundial-qr": (page) => page.getByRole("button", { name: "Let the sun set" }).click(),
+  "lily-pond-qr": (page) => page.getByRole("button", { name: "Drop a pebble" }).click(),
+  "shattered-qr": (page) => page.getByRole("button", { name: "Line it up" }).click(),
+  "stadium-qr": (page) => page.getByRole("button", { name: "Start the wave" }).click(),
+  "tiny-farm-qr": (page) => page.getByRole("button", { name: "Plough it" }).click(),
   // Turn the ring through the afternoon's weather, pausing at each stop.
   "weather-bitmap": async (page) => {
     const box = await page.locator(".craft-stage [data-face]").boundingBox();
@@ -272,14 +283,21 @@ async function capture(browser, { slug, concept }, tmp) {
   }
   await page.waitForTimeout(SETTLE[slug] ?? 2000);
 
-  await page.screenshot({
-    path: path.join(OUT, `${slug}.png`),
-    clip: { x: SIDEBAR, y: 0, width: WIDTH, height: HEIGHT },
-  });
+  const still = () =>
+    page.screenshot({
+      path: path.join(OUT, `${slug}.png`),
+      clip: { x: SIDEBAR, y: 0, width: WIDTH, height: HEIGHT },
+    });
+  const seconds = LONGER[slug] ?? CLIP_SECONDS;
+  if (!STILL_AFTER[slug]) await still();
   const clipStart = Math.max(0, (Date.now() - started) / 1000 - 0.2);
 
   await ACTIONS[slug]?.(page);
-  await page.waitForTimeout(CLIP_SECONDS * 1000);
+  if (STILL_AFTER[slug]) {
+    await page.waitForTimeout(STILL_AFTER[slug]);
+    await still();
+  }
+  await page.waitForTimeout(seconds * 1000 - (STILL_AFTER[slug] ?? 0));
 
   const video = page.video();
   await context.close();
@@ -287,7 +305,7 @@ async function capture(browser, { slug, concept }, tmp) {
 
   execFileSync("ffmpeg", [
     "-y", "-loglevel", "error",
-    "-ss", clipStart.toFixed(2), "-i", webm, "-t", String(CLIP_SECONDS),
+    "-ss", clipStart.toFixed(2), "-i", webm, "-t", String(seconds),
     "-vf", `crop=${WIDTH}:${HEIGHT}:${SIDEBAR}:0,fps=30`,
     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "30", "-preset", "slow",
     "-movflags", "+faststart", "-an",
@@ -297,10 +315,13 @@ async function capture(browser, { slug, concept }, tmp) {
 
 // Use Playwright's own Chromium when it's installed. If it isn't, fall back to OG_CHROMIUM or the
 // newest complete headless Chromium already in Playwright's cache, so a stalled download doesn't block.
+// On a Mac it draws with the GPU: without it, heavy WebGL scenes record in slow motion.
+const GPU = process.platform === "darwin" ? ["--use-angle=metal", "--enable-gpu"] : [];
+
 async function launch() {
-  if (process.env.OG_CHROMIUM) return chromium.launch({ executablePath: process.env.OG_CHROMIUM });
+  if (process.env.OG_CHROMIUM) return chromium.launch({ executablePath: process.env.OG_CHROMIUM, args: GPU });
   try {
-    return await chromium.launch();
+    return await chromium.launch({ args: GPU });
   } catch (error) {
     const cache = path.join(os.homedir(), "Library/Caches/ms-playwright");
     const shells = fs.existsSync(cache)
@@ -316,7 +337,7 @@ async function launch() {
       const binary = folder && path.join(cache, dir, folder, "chrome-headless-shell");
       if (binary && fs.existsSync(binary)) {
         console.log(`Using ${dir} (Playwright's own Chromium isn't installed)`);
-        return chromium.launch({ executablePath: binary });
+        return chromium.launch({ executablePath: binary, args: GPU });
       }
     }
     throw error;
