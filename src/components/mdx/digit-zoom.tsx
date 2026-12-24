@@ -12,6 +12,7 @@ export type DigitZoomSettings = {
   loopLevels: number;
   spiralTurns: number;
   spinQuarterTurns: number;
+  source: "spiral" | "clock";
   digits: number;
   digitOffset: number;
   twist: number;
@@ -55,6 +56,7 @@ export const DIGIT_ZOOM_DEFAULTS: DigitZoomSettings = {
   loopLevels: 2,
   spiralTurns: 1,
   spinQuarterTurns: 0,
+  source: "spiral",
   digits: 4,
   digitOffset: 0,
   twist: 5,
@@ -222,14 +224,36 @@ function ringPositions(side: number) {
   return positions;
 }
 
+function slotOnSide(x: number, y: number, side: number) {
+  const half = (side - 1) / 2;
+  const col = Math.round(x / STEP + half);
+  const row = Math.round(half - y / STEP);
+  if (row === 0 && col < side - 1) return col;
+  if (col === side - 1 && row < side - 1) return row;
+  if (row === side - 1 && col > 0) return col - 1;
+  return row - 1;
+}
+
+const CLOCK_SIDE = 7;
+const MAX_VELOCITY = 14;
+
+function clockDigits() {
+  const now = new Date();
+  return [now.getHours(), now.getMinutes(), now.getSeconds()].flatMap((part) => [Math.floor(part / 10), part % 10]);
+}
+
+const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
+
 const ringRatio = (side: number) => side / (side - 2);
 
 export function DigitZoom({
   className,
   settings = DIGIT_ZOOM_DEFAULTS,
+  interactive = false,
 }: {
   className?: string;
   settings?: DigitZoomSettings;
+  interactive?: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const settingsRef = useRef(settings);
@@ -248,7 +272,7 @@ export function DigitZoom({
       const tsl = await import("three/tsl");
       const { Fn, attribute, uniform, uv, vec2, vec3, vec4, float, floor, min, max, length, atan, cos, sin, pow, log } =
         tsl;
-      const { texture, pass, mix, step, fract, dot, mod, smoothstep } = tsl;
+      const { texture, uniformArray, pass, mix, step, fract, dot, mod, smoothstep } = tsl;
       const { dof } = await import("three/addons/tsl/display/DepthOfFieldNode.js");
       const { bloom } = await import("three/addons/tsl/display/BloomNode.js");
       if (disposed) return;
@@ -285,6 +309,7 @@ export function DigitZoom({
         const position = new Float32Array(tileCount * 12);
         const uvs = new Float32Array(tileCount * 8);
         const coord = new Float32Array(tileCount * 12);
+        const slots = new Float32Array(tileCount * 4);
         const index = new Uint32Array(tileCount * 6);
         const corners = [
           [-0.5, -0.5, 0, 0],
@@ -296,6 +321,7 @@ export function DigitZoom({
         for (let level = -inner; level <= outer; level++) {
           const scale = ratio ** level;
           for (const [x, y] of ring) {
+            slots.fill(slotOnSide(x, y, side) % 6, tile * 4, tile * 4 + 4);
             for (let c = 0; c < 4; c++) {
               const v = tile * 4 + c;
               const [cx, cy, u, w] = corners[c];
@@ -312,6 +338,7 @@ export function DigitZoom({
         geometry.setAttribute("position", new THREE.BufferAttribute(position, 3));
         geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
         geometry.setAttribute("aCoord", new THREE.BufferAttribute(coord, 3));
+        geometry.setAttribute("aSlot", new THREE.BufferAttribute(slots, 1));
         geometry.setIndex(new THREE.BufferAttribute(index, 1));
         return geometry;
       };
@@ -337,7 +364,10 @@ export function DigitZoom({
         dim: uniform(new THREE.Color()),
         dimStrength: uniform(1),
         centerFade: uniform(0),
+        clock: uniform(0),
       };
+      const clockValues = clockDigits();
+      const clockUniform = uniformArray<"float">(clockValues, "float");
 
       const material = new THREE.MeshBasicNodeMaterial();
       material.colorNode = Fn(() => {
@@ -354,13 +384,15 @@ export function DigitZoom({
         const frame = floor(u.progress.mul(u.flickerSteps));
         const rnd = fract(sin(dot(vec3(c.x.mul(13.1).add(c.z.mul(7.7)), c.y.mul(17.3), frame), vec3(12.9898, 78.233, 37.719))).mul(43758.5453));
         const randomDigit = floor(fract(rnd.mul(91.7)).mul(10));
-        const flickering = step(rnd, u.flicker);
-        const digit = mod(mix(spiralDigit.add(u.digitOffset), randomDigit, flickering), 10);
+        const flickering = step(rnd, u.flicker).mul(float(1).sub(u.clock));
+        const clockDigit = float(clockUniform.element(attribute("aSlot", "float").add(0.5).toInt()));
+        const digit = mod(mix(mix(spiralDigit.add(u.digitOffset), clockDigit, u.clock), randomDigit, flickering), 10);
+        const sweep = mix(float(1), wave.mul(0.82).add(0.18), u.clock);
 
         const atlasUv = vec2(uv().x.add(digit).mul(0.1), uv().y);
         const mask = texture(atlas, atlasUv);
         const blend = spiralDigit.div(max(u.digits.sub(1), 1)).mul(u.gradient);
-        const litColor = mix(u.lit, u.lit2, blend).mul(u.brightness);
+        const litColor = mix(u.lit, u.lit2, blend).mul(u.brightness).mul(sweep);
         const rgb = litColor.mul(mask.r).add(u.dim.mul(u.dimStrength).mul(max(mask.g.sub(mask.r), 0)));
         const fade = smoothstep(float(0), max(u.centerFade, 1e-4), dist);
         return vec4(rgb.mul(mix(float(1), fade, step(1e-4, u.centerFade))), 1);
@@ -422,16 +454,110 @@ export function DigitZoom({
       visibility.observe(host);
 
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const motion = {
+        velocity: 1,
+        cruise: 1,
+        tiltX: 0,
+        tiltY: 0,
+        targetX: 0,
+        targetY: 0,
+        dragging: false,
+        radius: 0,
+        movedAt: 0,
+      };
+      const travel = (amount: number) => {
+        const s = settingsRef.current;
+        s.progress = (((s.progress + amount) % 1) + 1) % 1;
+      };
+      const push = (amount: number) => {
+        motion.velocity = clamp(motion.velocity + amount, MAX_VELOCITY);
+        motion.cruise = Math.sign(amount) || motion.cruise;
+      };
+      const radiusOf = (event: PointerEvent) => {
+        const rect = host.getBoundingClientRect();
+        const x = event.clientX - rect.left - rect.width / 2;
+        const y = event.clientY - rect.top - rect.height / 2;
+        return Math.max(48, Math.hypot(x, y));
+      };
+      const onPointerDown = (event: PointerEvent) => {
+        if (event.button !== 0) return;
+        host.setPointerCapture(event.pointerId);
+        motion.dragging = true;
+        motion.velocity = 0;
+        motion.radius = radiusOf(event);
+        motion.movedAt = performance.now();
+      };
+      const onPointerMove = (event: PointerEvent) => {
+        if (event.pointerType === "mouse") {
+          const rect = host.getBoundingClientRect();
+          motion.targetX = ((event.clientX - rect.left) / rect.width - 0.5) * 0.7;
+          motion.targetY = (0.5 - (event.clientY - rect.top) / rect.height) * 0.7;
+        }
+        if (!motion.dragging) return;
+        const s = settingsRef.current;
+        const now = performance.now();
+        const radius = radiusOf(event);
+        const side = s.source === "clock" ? CLOCK_SIDE : Math.round(s.side);
+        const moved = Math.log(radius / motion.radius) / Math.log(ringRatio(side)) / Math.round(s.loopLevels);
+        const elapsed = Math.max(now - motion.movedAt, 8) / 1000;
+        travel(moved);
+        motion.velocity = clamp(motion.velocity * 0.6 + ((moved * s.loopSeconds) / elapsed) * 0.4, MAX_VELOCITY);
+        motion.radius = radius;
+        motion.movedAt = now;
+      };
+      const onPointerUp = () => {
+        if (!motion.dragging) return;
+        motion.dragging = false;
+        if (performance.now() - motion.movedAt > 90) motion.velocity = 0;
+        if (Math.abs(motion.velocity) > 0.5) motion.cruise = Math.sign(motion.velocity);
+      };
+      const onPointerLeave = () => {
+        motion.targetX = 0;
+        motion.targetY = 0;
+      };
+      const onWheel = (event: WheelEvent) => {
+        if (event.ctrlKey) return;
+        const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+        if (reduceMotion.matches) travel(delta * 0.0004);
+        else push(clamp(delta * 0.02, 3));
+      };
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        event.preventDefault();
+        const direction = event.key === "ArrowUp" ? 1 : -1;
+        if (reduceMotion.matches) travel(direction * 0.04);
+        else push(direction * 3);
+      };
+      const listeners = new AbortController();
+      if (interactive) {
+        const { signal } = listeners;
+        host.addEventListener("pointerdown", onPointerDown, { signal });
+        host.addEventListener("pointermove", onPointerMove, { signal });
+        host.addEventListener("pointerup", onPointerUp, { signal });
+        host.addEventListener("pointercancel", onPointerUp, { signal });
+        host.addEventListener("pointerleave", onPointerLeave, { signal });
+        host.addEventListener("wheel", onWheel, { passive: true, signal });
+        host.addEventListener("keydown", onKeyDown, { signal });
+      }
+
       let last = performance.now();
       renderer.setAnimationLoop(() => {
         const s = settingsRef.current;
         const now = performance.now();
-        if (s.playing && !reduceMotion.matches) s.progress = (s.progress + (now - last) / 1000 / s.loopSeconds) % 1;
+        const dt = Math.min((now - last) / 1000, 0.1);
+        if (!motion.dragging) {
+          motion.velocity += (motion.cruise - motion.velocity) * (1 - Math.exp(-dt * 1.8));
+          if (s.playing && !reduceMotion.matches) travel((dt / s.loopSeconds) * motion.velocity);
+        }
+        const ease = reduceMotion.matches ? 0 : 1 - Math.exp(-dt * 5);
+        motion.tiltX += (motion.targetX - motion.tiltX) * ease;
+        motion.tiltY += (motion.targetY - motion.tiltY) * ease;
         last = now;
         if (!visible) return;
         const t = s.progress;
 
-        const side = Math.round(s.side);
+        const isClock = s.source === "clock";
+        const side = isClock ? CLOCK_SIDE : Math.round(s.side);
         const nextGeometryKey = `${side}|${s.tileGap}`;
         if (nextGeometryKey !== geometryKey) {
           geometryKey = nextGeometryKey;
@@ -452,7 +578,7 @@ export function DigitZoom({
 
         const ratio = ringRatio(side);
         const loopLevels = Math.round(s.loopLevels);
-        const rotation = (Math.round(s.spinQuarterTurns) * t * Math.PI) / 2;
+        const rotation = isClock ? 0 : (Math.round(s.spinQuarterTurns) * t * Math.PI) / 2;
         group.scale.setScalar(ratio ** (loopLevels * t));
         group.rotation.z = rotation;
 
@@ -460,14 +586,16 @@ export function DigitZoom({
         camera.fov = s.fov;
         camera.updateProjectionMatrix();
         camera.position.set(
-          (s.tiltX + Math.cos(swayAngle) * s.sway) * s.distance,
-          (s.tiltY + Math.sin(swayAngle) * s.sway) * s.distance,
+          (s.tiltX + motion.tiltX + Math.cos(swayAngle) * s.sway) * s.distance,
+          (s.tiltY + motion.tiltY + Math.sin(swayAngle) * s.sway) * s.distance,
           s.distance,
         );
         camera.up.set(Math.sin((s.roll * Math.PI) / 180), Math.cos((s.roll * Math.PI) / 180), 0);
         camera.lookAt(0, 0, 0);
 
         (scene.background as InstanceType<typeof THREE.Color>).set(s.background);
+        u.clock.value = isClock ? 1 : 0;
+        if (isClock) clockDigits().forEach((digit, i) => (clockValues[i] = digit));
         u.progress.value = t;
         u.ratio.value = ratio;
         u.loopLevels.value = loopLevels;
@@ -500,6 +628,7 @@ export function DigitZoom({
 
       cleanup = () => {
         renderer.setAnimationLoop(null);
+        listeners.abort();
         observer.disconnect();
         visibility.disconnect();
         for (const effect of effects) effect.dispose();
@@ -516,31 +645,85 @@ export function DigitZoom({
       disposed = true;
       cleanup();
     };
-  }, []);
+  }, [interactive]);
 
   return (
     <div
       ref={hostRef}
       className={className}
-      role="img"
-      aria-label="Rings of digital numbers zooming forever while a spiral turns through them"
+      role={interactive ? "group" : "img"}
+      tabIndex={interactive ? 0 : undefined}
+      aria-label={
+        interactive
+          ? "Rings of digital numbers zooming forever. Drag or scroll to zoom, or press the up and down arrow keys."
+          : "Rings of digital numbers zooming forever while a spiral turns through them"
+      }
     />
   );
 }
 
+const LOOKS = [
+  { name: "Red", preset: "Stream", color: "#ff2a12" },
+  { name: "Green", preset: "Matrix", color: "#38ff7a" },
+  { name: "Amber", preset: "Amber clock", color: "#ffae1a" },
+  { name: "Ice", preset: "Ice tunnel", color: "#9fd8ff" },
+];
+
 export function DigitZoomDemo() {
-  const [settings] = useState<DigitZoomSettings>(() => ({ ...DIGIT_ZOOM_DEFAULTS }));
+  const [settings, setSettings] = useState<DigitZoomSettings>(() => ({ ...DIGIT_ZOOM_DEFAULTS }));
+  const [look, setLook] = useState("Stream");
+  const isClock = settings.source === "clock";
+
+  const show = (preset: string, source: DigitZoomSettings["source"]) => {
+    setLook(preset);
+    setSettings((current) => ({
+      ...DIGIT_ZOOM_DEFAULTS,
+      ...DIGIT_ZOOM_PRESETS[preset],
+      progress: current.progress,
+      source,
+    }));
+  };
 
   return (
     <div className="craft-fill not-prose relative min-h-[30rem] w-full overflow-hidden bg-black">
-      <DigitZoom className="absolute inset-0" settings={settings} />
-      <Link
-        data-og-hide
-        href="/demo/digit-zoom"
-        className="absolute right-4 bottom-4 rounded-full border border-white/20 bg-black/70 px-3.5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-      >
-        Open playground
-      </Link>
+      <DigitZoom
+        interactive
+        className="absolute inset-0 cursor-grab touch-pan-y outline-none select-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-inset active:cursor-grabbing"
+        settings={settings}
+      />
+      <div data-og-hide className="pointer-events-none absolute inset-x-4 bottom-4 flex items-center justify-between gap-2">
+        <div className="pointer-events-auto flex h-10 items-center gap-1 rounded-full border border-white/20 bg-black/75 px-1.5">
+          {LOOKS.map(({ name, preset, color }) => (
+            <button
+              key={preset}
+              type="button"
+              aria-label={`${name} digits`}
+              aria-pressed={look === preset}
+              onClick={() => show(preset, settings.source)}
+              className="group grid size-7 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <span
+                className="size-3.5 rounded-full ring-white ring-offset-2 ring-offset-black group-aria-pressed:ring-1"
+                style={{ backgroundColor: color }}
+              />
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-pressed={isClock}
+            onClick={() => show(look, isClock ? "spiral" : "clock")}
+            className="h-7 rounded-full px-3 text-[13px] font-medium text-white/80 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white aria-pressed:bg-white aria-pressed:text-black"
+          >
+            Clock
+          </button>
+        </div>
+        <Link
+          href="/demo/digit-zoom"
+          className="pointer-events-auto flex h-10 items-center rounded-full border border-white/20 bg-black/75 px-4 text-[13px] font-medium text-white outline-none hover:bg-black focus-visible:ring-2 focus-visible:ring-white"
+        >
+          Playground
+        </Link>
+      </div>
     </div>
   );
 }

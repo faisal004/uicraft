@@ -23,6 +23,7 @@ import { GlassWipeCarousel } from "@/components/library/glass-wipe-carousel";
 import { CardFlipCarousel } from "@/components/library/card-flip-carousel";
 import { InkCarousel } from "@/components/library/ink-carousel";
 import { DepthCarousel } from "@/components/library/depth-carousel";
+import { DigitTunnel } from "@/components/library/digit-tunnel";
 import { FlagSelect } from "@/components/library/flag-select";
 import { FoldGallery } from "@/components/library/fold-gallery";
 import { GenieDialog } from "@/components/library/genie-dialog";
@@ -2517,9 +2518,125 @@ export function SplitFlapColorsExample() {
   );
 }
 
+const tunnelColors = { Red: "#ff2a12", Amber: "#ffae1a", Green: "#38ff7a", Ice: "#9fd8ff" };
+const tunnelColorNames = Object.keys(tunnelColors) as (keyof typeof tunnelColors)[];
+const tunnelValues = ["Clock", "2027", "404", "HELLO"] as const;
+
+function useClockDigits() {
+  const [time, setTime] = useState("000000");
+
+  useEffect(() => {
+    const update = () => setTime(new Date().toTimeString().slice(0, 8).replaceAll(":", ""));
+    update();
+    const timer = setInterval(update, 250);
+    return () => clearInterval(timer);
+  }, []);
+
+  return time;
+}
+
+function DigitTunnelDemo() {
+  const [shown, setShown] = useState<(typeof tunnelValues)[number]>("Clock");
+  const [color, setColor] = useState<keyof typeof tunnelColors>("Red");
+  const [speed, setSpeed] = useState(1);
+  const [opening, setOpening] = useState(0);
+  const time = useClockDigits();
+
+  return (
+    <Demo
+      className="block p-0 sm:p-0"
+      tweaks={
+        <>
+          <TweakChoice label="Value" value={shown} options={tunnelValues} onChange={setShown} />
+          <TweakChoice label="Color" value={color} options={tunnelColorNames} onChange={setColor} />
+          <TweakRange label="Speed" value={speed} min={-3} max={3} step={0.25} unit="×" decimals={2} onChange={setSpeed} />
+          <TweakRange label="Opening" value={opening} min={0} max={0.9} step={0.05} decimals={2} onChange={setOpening} />
+        </>
+      }
+    >
+      <div className="w-full" style={{ color: tunnelColors[color] }}>
+        <DigitTunnel
+          key={color}
+          value={shown === "Clock" ? time : shown}
+          label={shown === "Clock" ? "The current time" : shown}
+          speed={speed}
+          opening={opening}
+          className="h-[28rem] bg-black"
+        />
+      </div>
+    </Demo>
+  );
+}
+
+export function DigitTunnelCountdownExample() {
+  const [left, setLeft] = useState(600);
+
+  useEffect(() => {
+    const timer = setInterval(() => setLeft((value) => (value > 0 ? value - 1 : 600)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const minutes = String(Math.floor(left / 60)).padStart(2, "0");
+  const seconds = String(left % 60).padStart(2, "0");
+
+  return (
+    <div className="not-prose mt-6">
+      <DigitTunnel value={`${minutes}-${seconds}`} label="Launching soon" className="h-96 bg-black text-amber-400" />
+    </div>
+  );
+}
+
+export function DigitTunnelLoadingExample() {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => setProgress((value) => (value >= 100 ? 0 : value + 1)), 90);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <div className="not-prose mt-6">
+      <DigitTunnel
+        value={String(progress).padStart(3, "0")}
+        label="Loading"
+        opening={0.4}
+        className="h-96 border border-foreground/10 bg-(--craft-surface) text-foreground"
+      >
+        <div
+          role="progressbar"
+          aria-label="Loading"
+          aria-valuenow={progress}
+          className="text-3xl font-semibold tabular-nums"
+        >
+          {progress}%
+        </div>
+      </DigitTunnel>
+    </div>
+  );
+}
+
+export function DigitTunnelNotFoundExample() {
+  return (
+    <div className="not-prose mt-6">
+      <DigitTunnel value="404" label="Error 404" opening={0.6} className="h-[28rem] bg-black text-red-500">
+        <div className="grid justify-items-center gap-4 text-center text-white">
+          <p className="text-2xl font-semibold tracking-tight">This page is gone</p>
+          <Link
+            href="/"
+            className="rounded-full bg-white px-4 py-2 text-sm font-medium text-black outline-offset-2 focus-visible:outline-2 focus-visible:outline-white"
+          >
+            Go home
+          </Link>
+        </div>
+      </DigitTunnel>
+    </div>
+  );
+}
+
 export const componentDemos: Record<string, React.ComponentType> = {
   "particle-text": ParticleTextDemo,
   "split-flap": SplitFlapDemo,
+  "digit-tunnel": DigitTunnelDemo,
   "flag-select": FlagSelectDemo,
   "card-form": CardFormDemo,
   "checkout-form": CheckoutFormDemo,
@@ -2624,6 +2741,13 @@ export function ComponentThumbnail({ slug }: { slug: string }) {
       <div inert className="grid justify-items-center gap-2 text-[2rem]">
         <SplitFlap value="Tokyo" />
         <SplitFlap value="09:41" className="text-[#ffd043]" />
+      </div>
+    );
+  }
+  if (slug === "digit-tunnel") {
+    return (
+      <div inert className="size-full">
+        <DigitTunnel value="2027" className="h-full min-h-0 bg-black text-[#ff2a12]" />
       </div>
     );
   }

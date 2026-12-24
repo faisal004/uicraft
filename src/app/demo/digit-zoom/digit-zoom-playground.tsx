@@ -21,8 +21,8 @@ export function DigitZoomPlayground() {
     const pane = new Pane({ container, title: "Digit zoom" });
 
     const applyPreset = (preset: Partial<DigitZoomSettings>) => {
-      const progress = settings.progress;
-      Object.assign(settings, DIGIT_ZOOM_DEFAULTS, preset, { progress });
+      const { progress, source } = settings;
+      Object.assign(settings, DIGIT_ZOOM_DEFAULTS, preset, { progress, source });
       pane.refresh();
     };
 
@@ -80,6 +80,7 @@ export function DigitZoomPlayground() {
     // Spiral
     const spiral = pane.addFolder({ title: "Spiral" });
     spiral.addBinding(settings, "spiralMode", { label: "mode", options: { Linear: "linear", Logarithmic: "log" } });
+    spiral.addBinding(settings, "source", { label: "digits show", options: { Spiral: "spiral", "Live time": "clock" } });
     spiral.addBinding(settings, "digits", { min: 1, max: 10, step: 1 });
     spiral.addBinding(settings, "digitOffset", { label: "first digit", min: 0, max: 9, step: 1 });
     spiral.addBinding(settings, "twist", { min: -20, max: 20, step: 0.05 });
@@ -132,10 +133,8 @@ export function DigitZoomPlayground() {
     bloomFolder.addBinding(settings, "bloomRadius", { label: "radius", min: 0, max: 1, step: 0.01 });
     bloomFolder.addBinding(settings, "bloomThreshold", { label: "threshold", min: 0, max: 1, step: 0.01 });
 
-    // Keep the progress slider moving while it plays.
-    const refresh = window.setInterval(() => {
-      if (settings.playing) pane.refresh();
-    }, 150);
+    // Keep the progress slider in step with playback and dragging.
+    const refresh = window.setInterval(() => pane.refresh(), 150);
 
     return () => {
       window.clearInterval(refresh);
@@ -145,7 +144,7 @@ export function DigitZoomPlayground() {
 
   return (
     <>
-      <DigitZoom className="h-screen w-full" settings={settings} />
+      <DigitZoom interactive className="h-screen w-full cursor-grab touch-none select-none active:cursor-grabbing" settings={settings} />
       <div
         ref={paneHostRef}
         className="fixed top-3 right-3 max-h-[calc(100vh-24px)] w-72 overflow-y-auto"
