@@ -1,5 +1,9 @@
 import { ImageResponse } from "next/og";
 
+import { getMascotImage } from "@/lib/mascot-image";
+
+export const dynamic = "force-static";
+
 export const size = {
   width: 180,
   height: 180,
@@ -7,7 +11,9 @@ export const size = {
 
 export const contentType = "image/png";
 
-export default function AppleIcon() {
+export default async function AppleIcon() {
+  const mascot = await getMascotImage();
+
   return new ImageResponse(
     (
       <div
@@ -20,15 +26,7 @@ export default function AppleIcon() {
           width: "100%",
         }}
       >
-        <div
-          style={{
-            background: "#91a7ff",
-            borderRadius: 999,
-            display: "flex",
-            height: 68,
-            width: 68,
-          }}
-        />
+        <img src={mascot} width={104} height={104} alt="" />
       </div>
     ),
     size,

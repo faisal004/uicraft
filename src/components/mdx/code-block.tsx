@@ -4,6 +4,7 @@ import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { trackCodeCopied } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 
 export function CodeBlock({
@@ -24,12 +25,14 @@ export function CodeBlock({
   }, []);
 
   async function copyCode() {
-    const code = preRef.current?.textContent;
+    const pre = preRef.current;
+    const code = pre?.textContent;
 
     if (!code) return;
 
     await navigator.clipboard.writeText(code);
     setCopied(true);
+    trackCodeCopied(pre, "button");
 
     if (resetTimeoutRef.current) {
       clearTimeout(resetTimeoutRef.current);

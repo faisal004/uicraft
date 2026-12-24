@@ -1,0 +1,87 @@
+---
+title: Tasteful Button
+description: An everyday button with just enough light, depth, and movement to feel physical, in any color.
+category: buttons
+order: 1
+updatedAt: 2026-12-23
+publishedAt: 2026-12-23
+lab: tasteful-button
+props:
+  - { name: variant, type: "\"dark\" | \"light\" | \"danger\"", default: "\"dark\"", description: "Color of the button. For other colors, set --tone with className." }
+  - { name: size, type: "\"sm\" | \"md\" | \"lg\" | \"icon\"", default: "\"md\"", description: "Height, padding, corners, and icon size. Use icon for a square button and give it an aria-label." }
+  - { name: loading, type: boolean, default: "false", description: "Shows a spinner in place of the label and ignores clicks. The width stays the same." }
+  - { name: type, type: "\"button\" | \"submit\" | \"reset\"", default: "\"button\"", description: "Set submit to send a form." }
+  - { name: className, type: string, description: "Extra classes, including the color variables below." }
+  - { name: "...props", type: "ComponentProps<\"button\">", description: "Every other button attribute, such as onClick and disabled." }
+---
+
+## Usage
+
+```tsx
+import { ArrowUpRight } from "lucide-react"
+
+import { TastefulButton } from "@/components/tasteful-button"
+
+export function OpenProject() {
+  return (
+    <TastefulButton onClick={() => openProject()}>
+      View project
+      <ArrowUpRight aria-hidden="true" />
+    </TastefulButton>
+  )
+}
+```
+
+`openProject` stands for your own code. Icons take their size from the button, so they need no classes.
+
+## Loading
+
+Set `loading` while you wait. The label hides but still holds its space, so the button keeps its width.
+
+<TastefulSaveExample />
+
+```tsx
+<TastefulButton loading={saving} onClick={save}>
+  Save changes
+</TastefulButton>
+```
+
+## Any color
+
+The gradient and border are mixed from one color, `--tone`. Two more variables adjust the light: `--shade` is how dark the bottom edge gets, and `--shine` is the strength of the highlight along the top.
+
+<TastefulColorsExample />
+
+```tsx
+<TastefulButton className="[--shade:24%] [--shine:28%] [--tone:#2563eb]">
+  Upgrade
+</TastefulButton>
+```
+
+The label is white unless you use the `light` variant, so pick a tone dark enough to read it on.
+
+## As a link
+
+A button that goes to another page should be a link. `tastefulButtonClass` gives any element the same look, including your router's link component.
+
+<TastefulLinkExample />
+
+```tsx
+import Link from "next/link"
+
+import { tastefulButtonClass } from "@/components/tasteful-button"
+
+<Link href="/work" className={tastefulButtonClass({ variant: "light" })}>
+  See the work
+</Link>
+```
+
+## When to use it
+
+Use it for the main action on a screen. The depth draws the eye, so keep the buttons around it flat, and don't line up several in a row.
+
+## How it behaves
+
+- Pressing moves the button down one pixel, shrinks it slightly, and pulls its shadow in.
+- While loading, it keeps keyboard focus and does not submit a form. Screen readers hear that it is busy; add your own status message to announce the result.
+- With reduced motion on, it does not move when pressed, and the spinner turns slowly.

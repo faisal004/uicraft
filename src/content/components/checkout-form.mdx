@@ -1,0 +1,68 @@
+---
+title: Checkout Form
+description: A checkout with a tiny ticket inside the discount code field. Claim it and the ticket tears off, flutters away, and the total drops.
+category: cards
+order: 2
+updatedAt: 2026-12-23
+publishedAt: 2026-12-23
+lab: tear-off-ticket
+dependencies: ["lucide-react"]
+props:
+  - { name: items, type: "CheckoutItem[]", description: "What is being bought: name, price, and an optional detail and image. Names must be unique." }
+  - { name: onClaim, type: "(code: string) => Promise<CheckoutDiscount> | CheckoutDiscount", description: "Called with the code in capitals. Return { amount, label } to tear the ticket. Throw an Error to refuse the code and show its message." }
+  - { name: onSubmit, type: "(order) => Promise<unknown> | void", description: "Called with { details, code } when someone pays. Throw an Error to show its message." }
+  - { name: defaultDetails, type: "Partial<CheckoutDetails>", description: "Saved email, name, address, city, and postcode to fill in." }
+  - { name: defaultCode, type: string, description: "A code to fill in, such as one from a link. It still has to be claimed." }
+  - { name: payment, type: string, description: "The saved payment method, such as Visa ending 4242. Hidden when left out." }
+  - { name: shipping, type: number, default: "0", description: "Shipping price. 0 shows Free." }
+  - { name: currency, type: string, default: "\"USD\"", description: "Currency code used to format prices." }
+  - { name: locale, type: string, default: "\"en-US\"", description: "Locale used to format prices." }
+  - { name: claimLabel, type: string, default: "\"Claim\"", description: "Text on the ticket. Keep it to one short word." }
+  - { name: claimedMessage, type: "(discount: CheckoutDiscount) => string", description: "Line under the field after a claim. Defaults to You're in. 20% off applied." }
+  - { name: successMessage, type: string, default: "\"Order placed. Thank you.\"", description: "Line under the pay button after success." }
+  - { name: ticket, type: string, default: "\"#ffd23f\"", description: "Color of the ticket. Use a light one, since its text is dark." }
+  - { name: className, type: string, description: "Classes for the form, such as its width." }
+---
+
+## Usage
+
+```tsx
+import { CheckoutForm } from "@/components/checkout-form"
+
+export function Checkout() {
+  return (
+    <CheckoutForm
+      items={[{ name: "Sky Runner", detail: "Size 42", price: 84, image: "/shoe.jpg" }]}
+      defaultDetails={customer}
+      payment="Visa ending 4242"
+      onClaim={async (code) => {
+        const result = await applyDiscount(code)
+        if (result.error) throw new Error(result.error)
+        return { amount: result.amount, label: "20% off" }
+      }}
+      onSubmit={({ details, code }) => placeOrder(details, code)}
+    />
+  )
+}
+```
+
+`customer`, `applyDiscount`, and `placeOrder` stand for your own data and requests. `amount` is the money taken off, in the same unit as `price`.
+
+## Before you take real payments
+
+The form only shows a saved payment method. It never asks for card details, so collect those with your payment provider. Work out the discount and the final price again on your server when the order is placed, because numbers from the browser can be changed.
+
+## A larger ticket
+
+For a page that is only about the offer, use [Coupon Ticket](/components/coupon-ticket), where the whole card is the ticket.
+
+## How it behaves
+
+- Point at the ticket and it starts to lift. While the code is checked, it tugs at its holes.
+- If the code is refused, the ticket settles back, the field shakes, and the error appears with the code still filled in.
+- The torn ticket is drawn on top of the page, so it flies off the top of the screen even if the form sits in a box that hides overflow.
+- After a claim, the torn end stays in the field with a check. **Remove** takes the discount off and brings the ticket back.
+- Enter in the code field claims the code and does not place the order.
+- Pressing pay with an unclaimed code claims it first and stops there, so nobody pays full price by accident. The next press pays the new total. If the code was refused, pay goes ahead without it.
+- The two columns become one when the form itself is narrow, not only on phones.
+- With reduced motion on, the ticket disappears and the total changes without counting.

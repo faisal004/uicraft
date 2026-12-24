@@ -1,0 +1,86 @@
+---
+title: Blob Morph
+description: A photo carousel where each picture collapses into its colored shape, shrinks to a dot, and grows into the next.
+category: carousels
+order: 3
+updatedAt: 2026-12-22
+publishedAt: 2026-12-22
+lab: blob-morph
+dependencies: ["lucide-react"]
+assets:
+  - { label: green-hat.jpg, href: /assets/blob-morph/green-hat.jpg }
+  - { label: red-apple.jpg, href: /assets/blob-morph/red-apple.jpg }
+  - { label: lemon.jpg, href: /assets/blob-morph/lemon.jpg }
+  - { label: blue-sneaker.jpg, href: /assets/blob-morph/blue-sneaker.jpg }
+  - { label: orange.jpg, href: /assets/blob-morph/orange.jpg }
+props:
+  - { name: slides, type: "{ src, alt, hue?, hueRange?, swatch? }[]", description: "The photos, in order. hue and hueRange pick out that photo's shape, and swatch colors its dot." }
+  - { name: index, type: number, description: "The slide to show, when you control it." }
+  - { name: defaultIndex, type: number, default: "0", description: "The first slide, when you don't." }
+  - { name: onIndexChange, type: "(index: number) => void", description: "Called when a button, swipe, click, arrow key, or autoplay asks for another slide." }
+  - { name: autoplay, type: number, default: "0", description: "Milliseconds between slides. 0 turns it off." }
+  - { name: speed, type: number, default: "1", description: "Speed of the whole transition. 2 is twice as fast." }
+  - { name: controls, type: boolean, default: "true", description: "Show the bar with arrows and dots." }
+  - { name: label, type: string, default: "\"Photos\"", description: "Name of the carousel for screen readers." }
+  - { name: hue, type: number, description: "The color to pick out of every photo, from 0 to 360. Left out, each photo's strongest color is used." }
+  - { name: hueRange, type: number, default: "30", description: "How far from that hue a color can be and still count, in degrees." }
+  - { name: color, type: string, description: "One CSS color for every shape. Left out, each shape takes the average color of its object." }
+  - { name: hop, type: number, default: "0.12", description: "How high the shape jumps, as a share of the stage's height." }
+  - { name: swirl, type: number, default: "0.5", description: "How far the shape turns on the way. Negative values turn the other way." }
+  - { name: size, type: number, default: "0.82", description: "How much of the stage a photo can fill, from 0 to 1." }
+  - { name: corner, type: number, default: "0", description: "Corner rounding, as a share of the photo's shorter side." }
+  - { name: className, type: string, description: "Classes for the stage. Set the height here, such as h-96. The default is h-[34rem]." }
+---
+
+## Usage
+
+```tsx
+import { BlobMorphCarousel } from "@/components/blob-morph-carousel"
+
+const slides = [
+  { src: "/red-apple.jpg", alt: "A shiny red apple", hue: 0, hueRange: 24 },
+  { src: "/lemon.jpg", alt: "A yellow lemon on a branch", hue: 52, hueRange: 14 },
+  { src: "/blue-sneaker.jpg", alt: "A light blue running shoe", hue: 200 },
+]
+
+export function Objects() {
+  return <BlobMorphCarousel slides={slides} label="Colorful objects" />
+}
+```
+
+## Getting a clean shape
+
+The shape comes from color: everything close to `hue` becomes part of it. Leave `hue` out and the strongest color in the photo is used, which is often enough for one object on a plain background.
+
+- If the shape picks up the background too, lower `hueRange`. The lemon uses 14 to leave its leaves out.
+- If the shape has holes, raise `hueRange`. White highlights always leave small ones, and they close up as the shape shrinks.
+- If the object isn't one clear color, use [Silhouette Carousel](/components/silhouette-carousel), which takes a mask instead.
+
+## One color for every shape
+
+Shapes take their object's color by default. Pass `color` to use one color throughout, such as your brand color or a theme variable.
+
+<BlobMorphOneColorExample />
+
+```tsx
+<BlobMorphCarousel slides={slides} color="#111111" corner={0.06} />
+```
+
+Theme variables work too, such as `color="var(--foreground)"`. The color is read at the start of each change, so it follows a switch between light and dark.
+
+## When to use it
+
+Use it for single, bold objects: fruit, shoes, packaging, toys. Busy scenes have no clear shape to collapse into, and the effect turns into scattered specks.
+
+## How it behaves
+
+For every photo, the component works out how far each pixel is from the edge of the colored shape. Blending those distances is what lets an apple turn smoothly into a shoe.
+
+- Photos keep their own proportions. They are never cropped.
+- The space around the photo is transparent, so your own background shows through.
+- Photos from another domain need to allow cross-origin access, because the component reads their pixels. Without it, the carousel still works, but photos swap without the effect.
+- Clicking through quickly doesn't stack up animations. The one in progress finishes, then it goes straight to the slide you landed on, taking the shorter way round.
+- Swipe, arrow keys, and the bar all work. Screen readers hear the new photo's `alt` text.
+- Autoplay waits while someone hovers or focuses the carousel, and when it is off screen.
+- With reduced motion on, photos swap without the animation and autoplay stays off.
+- Until the photos are ready, or if WebGL 2 isn't available, it shows the current photo as an ordinary image.

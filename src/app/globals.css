@@ -100,8 +100,8 @@
   --craft-surface: #fff;
   --craft-muted-surface: #f2f2f2;
   --craft-muted: #5d5e62;
-  --craft-accent: #3155d9;
-  --craft-accent-soft: rgb(49 85 217 / 8%);
+  --craft-accent: #2f59df;
+  --craft-accent-soft: rgb(47 89 223 / 8%);
   --demo-bg: var(--craft-surface);
   --demo-bar: #eeeeeb;
   --demo-ink: #181916;
@@ -151,8 +151,9 @@
   --craft-surface: #0a0a0a;
   --craft-muted-surface: #141414;
   --craft-muted: #b2b6c1;
-  --craft-accent: #91a7ff;
-  --craft-accent-soft: rgb(145 167 255 / 12%);
+  /* The same blue one step lighter, so small text stays readable on black. */
+  --craft-accent: #4a74f0;
+  --craft-accent-soft: rgb(74 116 240 / 7%);
   --demo-bar: #171717;
   --demo-ink: #f4f4f4;
   --demo-muted: #bdbdbd;
@@ -230,6 +231,7 @@ figure[data-rehype-pretty-code-figure] code {
 
 figure[data-rehype-pretty-code-figure] [data-line] {
   min-width: 100%;
+  min-height: 1lh;
   padding-inline: 1.25rem;
 }
 
@@ -254,12 +256,12 @@ figure[data-rehype-pretty-code-figure] [data-highlighted-line] {
 
 ::view-transition-old(root) {
   animation: 200ms ease-out both theme-fade-out;
-  mix-blend-mode: normal;
+  mix-blend-mode: plus-lighter;
 }
 
 ::view-transition-new(root) {
   animation: 200ms ease-out both theme-fade-in;
-  mix-blend-mode: normal;
+  mix-blend-mode: plus-lighter;
 }
 
 @keyframes theme-fade-out {
@@ -273,9 +275,10 @@ figure[data-rehype-pretty-code-figure] [data-highlighted-line] {
 /* Craft demo block: many demos ship their own bordered frame. When one does,
    the preview panel becomes that frame instead of nesting a box in a box.
    `.craft-bleed` opts an unframed demo into filling the panel edge to edge. */
-/* The full-page craft stage: the demo sits on a grid that fades out from the
-   middle, over a soft accent glow. Framed demos lose their box here so the
-   stage itself is the frame; their label bar stays as a quiet caption. */
+/* The full-page craft stage: a plain page with the grid showing only in the
+   top-left corner and along the bottom edge, fading in like a vignette. Framed
+   demos lose their box here so the stage itself is the frame; their label bar
+   stays as a quiet caption. */
 .craft-stage {
   position: relative;
   isolation: isolate;
@@ -285,12 +288,10 @@ figure[data-rehype-pretty-code-figure] [data-highlighted-line] {
   align-items: center;
   justify-content: center;
   gap: 1.25rem;
-  min-height: 100%;
   padding: 2.5rem 1rem;
   overflow: hidden;
 }
-.craft-stage::before,
-.craft-stage::after {
+.craft-stage::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -303,11 +304,9 @@ figure[data-rehype-pretty-code-figure] [data-highlighted-line] {
     linear-gradient(to bottom, var(--demo-grid) 1px, transparent 1px);
   background-size: 40px 40px;
   background-position: center;
-  mask-image: radial-gradient(ellipse 95% 90% at 50% 50%, #000 55%, transparent 100%);
-}
-.craft-stage::after {
-  z-index: -2;
-  background: radial-gradient(ellipse 55% 45% at 50% 45%, var(--craft-accent-soft), transparent 70%);
+  mask-image:
+    radial-gradient(ellipse 60% 65% at 0% 0%, #000, transparent 100%),
+    radial-gradient(ellipse 110% 45% at 50% 100%, #000, transparent 100%);
 }
 .craft-stage > * {
   width: 100%;
@@ -387,6 +386,33 @@ figure[data-rehype-pretty-code-figure] [data-highlighted-line] {
   margin-bottom: 1rem;
 }
 
+/* The landing workbench: each demo fills a layer, and pixel-morph.ts turns one into the next. */
+.workbench-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: safe center;
+  overflow: hidden auto;
+  background: var(--craft-page);
+}
+.workbench-layer:not(:has(> .craft-fill, > [role="region"], > [role="group"], > footer)) {
+  padding: 1.5rem;
+}
+.workbench-layer .craft-fill {
+  height: 100%;
+  min-height: 0 !important;
+}
+.workbench-layer [data-og-hide] {
+  display: none;
+}
+/* Status captions run into each other when the bench is this narrow. */
+@media (max-width: 639px) {
+  .workbench-layer .craft-fill > p:not(.sr-only) {
+    display: none;
+  }
+}
+
 /* SpinStar: hovering a `.star-trigger` spins the star two points round and splits light out of it. */
 .spin-star {
   position: relative;
@@ -398,6 +424,15 @@ figure[data-rehype-pretty-code-figure] [data-highlighted-line] {
 }
 .spin-star__icon {
   transition: color 200ms ease, fill 200ms ease;
+}
+.spin-star__art {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.spin-star__art--ready {
+  opacity: 1;
+  animation: spin-star-arrive 480ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .spin-star__ray {
   position: absolute;
@@ -420,6 +455,17 @@ figure[data-rehype-pretty-code-figure] [data-highlighted-line] {
 .star-trigger:is(:hover, :focus-visible) .spin-star__ray {
   animation: spin-star-ray 560ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
 }
+/* The art has a face, so it goes all the way round. */
+.star-trigger:is(:hover, :focus-visible) .spin-star__art--ready {
+  animation: spin-star-turn 720ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes spin-star-arrive {
+  from { transform: rotate(-90deg) scale(0.4); }
+}
+@keyframes spin-star-turn {
+  35% { transform: rotate(150deg) scale(1.3); }
+  100% { transform: rotate(360deg) scale(1); }
+}
 @keyframes spin-star-spin {
   0% { transform: rotate(0deg) scale(1); }
   35% { transform: rotate(60deg) scale(1.3); }
@@ -440,6 +486,8 @@ figure[data-rehype-pretty-code-figure] [data-highlighted-line] {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .spin-star__art--ready,
+  .star-trigger:is(:hover, :focus-visible) .spin-star__art--ready,
   .star-trigger:is(:hover, :focus-visible) .spin-star__icon,
   .star-trigger:is(:hover, :focus-visible) .spin-star__ray {
     animation: none;

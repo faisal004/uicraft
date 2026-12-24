@@ -1,0 +1,95 @@
+---
+title: Metal Button
+description: A plain brushed metal button that reflects the colors around it. Bring something colorful close and the rim picks it up on that side.
+category: buttons
+order: 13
+updatedAt: 2026-12-24
+publishedAt: 2026-12-24
+dependencies: ["@base-ui/react"]
+props:
+  - { name: metal, type: "\"silver\" | \"graphite\" | \"gold\"", default: "\"silver\"", description: "What the button is made of." }
+  - { name: size, type: "\"sm\" | \"md\" | \"lg\"", default: "\"md\"", description: "Height of 40, 52, or 64 pixels." }
+  - { name: round, type: boolean, default: "false", description: "Makes a circle for a single icon. Give it an aria-label." }
+  - { name: render, type: ReactElement, description: "Draws the button as another element, such as a link." }
+  - { name: className, type: string, description: "Extra classes." }
+  - { name: "...props", type: "ComponentProps<\"button\">", description: "Every other button attribute, such as onClick and disabled." }
+---
+
+## Usage
+
+```tsx
+import { MetalButton, MetalLight } from "@/components/metal-button"
+
+export function Start() {
+  return (
+    <div className="grid justify-items-center gap-6">
+      <MetalLight color="#2f8dff" className="size-24 rounded-full bg-[#2f8dff]" />
+      <MetalButton onClick={() => start()}>Continue</MetalButton>
+    </div>
+  )
+}
+```
+
+`start` stands for your own code. The button has no color of its own. Wrap anything colorful in `MetalLight`, tell it the color, and every metal button near it reflects that color.
+
+## Next to something colorful
+
+Here the album cover is the light. Change the album and the buttons under it change too.
+
+<MetalPlayerExample />
+
+```tsx
+<MetalLight color={album.color}>
+  <img src={album.cover} alt={album.title} />
+</MetalLight>
+
+<MetalButton metal="graphite" round aria-label="Next album">
+  <SkipForward />
+</MetalButton>
+```
+
+`MetalLight` is a plain `div` with one extra prop, `color`, which takes any CSS color. It adds no glow or styling. Like the button, it takes `render` if you need another element.
+
+## Message field
+
+The same file exports `MetalField`, a message box with a round metal send button.
+
+<MetalFieldExample />
+
+```tsx
+import { MetalField } from "@/components/metal-button"
+
+<MetalField label="Message" onSend={(message) => sendMessage(message)} />
+```
+
+Return a promise from `onSend` and the button spins until it settles. If it succeeds, the field clears. If it fails, the text stays and `failedMessage` appears below. It also takes `placeholder`, `sendLabel`, `metal`, and `className`.
+
+## Silver, graphite, and gold
+
+<MetalKindsExample />
+
+```tsx
+<MetalButton metal="graphite">Listen</MetalButton>
+```
+
+## As a link
+
+A button that goes to another page should be a link. Pass one to `render`, including your router's link component.
+
+```tsx
+<MetalButton render={<Link href="/components" />}>See the components</MetalButton>
+```
+
+## When to use it
+
+Use it beside something with a strong color, such as a cover, a photo, or a product shot, so the button feels like part of the same scene. On a page with no `MetalLight`, it is simply a metal button.
+
+## How it behaves
+
+- A color starts to show about 170 pixels away and gets stronger as it comes closer. It lights the side that faces it, and tints the face a little.
+- Up to five colors can show on one button at once.
+- It follows lights that move, whether you drag, scroll, or animate them.
+- It checks positions once per frame while a light and a metal button are both on the page. Without a light, it does no work.
+- The reflections are CSS gradients, with no images to download.
+- The metal looks the same in light and dark themes.
+- With reduced motion on, the button doesn't shrink when pressed.

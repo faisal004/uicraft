@@ -1,0 +1,52 @@
+---
+title: Lighthouse CTA
+description: A lighthouse beam follows the cursor and lights whatever it touches. Press the button and the whole coast lights up.
+category: cta
+order: 3
+updatedAt: 2026-12-24
+publishedAt: 2026-12-24
+assets:
+  - { label: idle.webp, href: /assets/lighthouse-keeper/idle.webp }
+  - { label: awake.webp, href: /assets/lighthouse-keeper/awake.webp }
+  - { label: beam.webp, href: /assets/lighthouse-keeper/beam.webp }
+  - { label: lit.webp, href: /assets/lighthouse-keeper/lit.webp }
+props:
+  - { name: title, type: ReactNode, description: "The headline." }
+  - { name: action, type: string, description: "The button label." }
+  - { name: children, type: ReactNode, description: "A short line under the headline." }
+  - { name: onAction, type: "() => Promise<unknown> | void", description: "Called on press. Return a promise to hold the scene until it settles." }
+  - { name: href, type: string, description: "Renders a link in place of the button. The hover scene still plays." }
+  - { name: doneLabel, type: string, default: "\"The light is on\"", description: "The button label after a success." }
+  - { name: failedLabel, type: string, default: "\"Try again\"", description: "The button label after a failure." }
+  - { name: images, type: "{ idle: string, awake: string, beam: string, lit: string }", description: "Paths to the paintings, if you keep them elsewhere." }
+  - { name: className, type: string, description: "Classes for the section." }
+---
+
+## Usage
+
+```tsx
+import { LighthouseCta } from "@/components/lighthouse-cta"
+
+export function Banner() {
+  return (
+    <LighthouseCta title="Keep a light on for someone" action="Give now" onAction={() => donate()}>
+      Your gift helps bring boats home.
+    </LighthouseCta>
+  )
+}
+```
+
+`donate` stands for your own request. If its promise rejects, the button shows `failedLabel` and can be pressed again. Save the images above to `public/assets/lighthouse-keeper`, or pass your own paths through `images`.
+
+## When to use it
+
+It suits a donation, a safety product, or any promise to look after someone. Point the beam at the boat.
+
+## How it behaves
+
+- The keeper dozes until the pointer enters the section, then wakes and turns on the beam.
+- The beam follows the pointer. It reveals a second painting of the same coast in lamplight, so the sea, the cliff, and the boat light up where it lands.
+- With the keyboard, the beam sweeps slowly by itself.
+- After a success the whole scene lights up and the keeper waves.
+- On a phone the text sits above the picture.
+- With reduced motion on, the paintings still change but nothing moves.

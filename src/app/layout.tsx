@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Pixel } from "next/font/google";
+import { ChristmasSnow } from "@/components/christmas-snow";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Analytics } from "@vercel/analytics/next";
 import { author, siteConfig, siteUrl } from "@/lib/site";
@@ -73,7 +74,7 @@ export const metadata: Metadata = {
     icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
     shortcut: "/favicon.svg",
     apple: "/apple-icon",
-    other: [{ rel: "mask-icon", url: "/favicon.svg", color: "#91a7ff" }],
+    other: [{ rel: "mask-icon", url: "/mask-icon.svg", color: "#2f59df" }],
   },
   verification: {
     ...(process.env.GOOGLE_SITE_VERIFICATION
@@ -113,7 +114,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full">
         <TooltipProvider>{children}</TooltipProvider>
-        <Analytics />
+        <ChristmasSnow />
+        {/* Its script only exists on Vercel. Cloudflare adds its own from the dashboard. */}
+        {process.env.VERCEL ? <Analytics /> : null}
       </body>
     </html>
   );

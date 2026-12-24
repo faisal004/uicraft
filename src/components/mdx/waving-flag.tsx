@@ -70,6 +70,10 @@ export function WavingFlagDemo() {
   );
 }
 
+export function WavingFlagBench() {
+  return <Flag width={288} height={192} />;
+}
+
 export function WavingFlagPlayground() {
   const [columns, setColumns] = useState(24);
   const [stagger, setStagger] = useState(50);
