@@ -32,6 +32,197 @@ const STEPS = SIDES.flatMap((side) => Array.from({ length: side.steps }, () => s
   return [...steps, { at, dir: new THREE.Vector2(side.x, side.z) }];
 }, []);
 
+type Shape = "box" | "ball" | "tube" | "cone";
+type Prop = {
+  shape: Shape;
+  step: number;
+  at: [number, number, number];
+  size: [number, number, number];
+  turn?: [number, number, number];
+  color: string;
+  kind?: number;
+};
+
+const LAMP = 1;
+const CLOUD = 2;
+const OUTSIDE = [
+  [0, -1],
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+];
+const LEAVES = ["#3f7a63", "#57936a", "#2f6358", "#7aa968"];
+const PETALS = ["#ffd166", "#fff1dc", "#ff8fa3"];
+
+function sideOf(step: number) {
+  return step < 6 ? 0 : step < 12 ? 1 : step < 16 ? 2 : 3;
+}
+
+function noise(seed: number) {
+  const value = Math.sin(seed * 91.7 + 17.3) * 43758.5453;
+  return value - Math.floor(value);
+}
+
+function furnish() {
+  const props: Prop[] = [];
+  const add = (prop: Prop) => props.push(prop);
+
+  for (let i = 0; i < COUNT; i++) {
+    const side = sideOf(i);
+    const [ox, oz] = OUTSIDE[side];
+    const { dir } = STEPS[i];
+    const railAt = 0.43;
+    const first = i === 0 || sideOf(i - 1) !== side;
+    for (const half of first ? [0.24] : [-0.24, 0.24]) {
+      add({
+        shape: "tube",
+        step: i,
+        at: [ox * railAt + dir.x * half, 0.15, oz * railAt + dir.y * half],
+        size: [0.032, 0.3, 0.032],
+        color: "#7b3a5c",
+      });
+      add({
+        shape: "ball",
+        step: i,
+        at: [ox * railAt + dir.x * half, 0.32, oz * railAt + dir.y * half],
+        size: [0.06, 0.06, 0.06],
+        color: "#f4b660",
+      });
+    }
+    add({
+      shape: "box",
+      step: i,
+      at: [ox * railAt, 0.25, oz * railAt],
+      size: [dir.x ? 0.98 : 0.03, 0.026, dir.y ? 0.98 : 0.03],
+      color: "#8d4666",
+    });
+
+    const faces = side % 2 ? [[1, 0]] : [[0, 1]];
+    if (i === 12) faces.push([1, 0]);
+    for (const [fx, fz] of faces) {
+      const wall = (across: number, y: number, out: number): [number, number, number] => [
+        fx ? 0.5 + out : across,
+        y,
+        fz ? 0.5 + out : -across,
+      ];
+      const slab = (wide: number, tall: number, deep: number): [number, number, number] =>
+        fx ? [deep, tall, wide] : [wide, tall, deep];
+      add({ shape: "box", step: i, at: wall(0, -0.05, 0.02), size: slab(1, 0.1, 0.07), color: "#ffd9bd" });
+      for (let tooth = 0; tooth < 5; tooth++) {
+        add({
+          shape: "box",
+          step: i,
+          at: wall(-0.4 + tooth * 0.2, -0.135, 0.015),
+          size: slab(0.08, 0.07, 0.05),
+          color: "#f0b49f",
+        });
+      }
+
+      if (i % 4 === 1) {
+        add({ shape: "box", step: i, at: wall(0, -1.62, 0.09), size: slab(0.46, 0.1, 0.17), color: "#a14f52" });
+        for (let leaf = 0; leaf < 9; leaf++) {
+          const seed = i * 31 + leaf;
+          const petal = leaf % 3 === 0;
+          const size = petal ? 0.07 : 0.1 + noise(seed) * 0.05;
+          add({
+            shape: "ball",
+            step: i,
+            at: wall(-0.2 + leaf * 0.05, -1.55 + noise(seed + 5) * 0.07 + (petal ? 0.05 : 0), 0.06 + noise(seed + 9) * 0.09),
+            size: [size, size, size],
+            color: petal ? PETALS[leaf % 9 === 0 ? 0 : leaf % 2 ? 1 : 2] : LEAVES[(leaf + i) % 4],
+          });
+        }
+      }
+      if (i % 4 === 3) {
+        for (let stripe = 0; stripe < 5; stripe++) {
+          add({
+            shape: "box",
+            step: i,
+            at: wall(-0.2 + stripe * 0.1, -0.9, 0.12),
+            size: slab(0.1, 0.02, 0.27),
+            turn: fx ? [0, 0, -0.55] : [0.55, 0, 0],
+            color: stripe % 2 ? "#fff0dc" : "#2f7f88",
+          });
+        }
+        add({ shape: "box", step: i, at: wall(0, -1.58, 0.05), size: slab(0.44, 0.05, 0.1), color: "#f0b49f" });
+      }
+      if (i === 2 || i === 8 || i === 14 || i === 18) {
+        for (let strand = 0; strand < 6; strand++) {
+          const across = -0.4 + strand * 0.16;
+          const reach = 5 + Math.floor(noise(i * 7 + strand) * 11);
+          for (let leaf = 0; leaf < reach; leaf++) {
+            const seed = i * 53 + strand * 17 + leaf;
+            const size = 0.13 * (1 - (leaf / reach) * 0.55);
+            add({
+              shape: "ball",
+              step: i,
+              at: wall(across + (noise(seed) - 0.5) * 0.09, 0.02 - leaf * 0.095, 0.05 + noise(seed + 3) * 0.04),
+              size: [size, size * 0.8, size],
+              color: LEAVES[Math.floor(noise(seed + 8) * 4)],
+            });
+          }
+        }
+      }
+      if (i === 10 || i === 4) {
+        add({ shape: "tube", step: i, at: wall(0, -0.34, 0.08), size: [0.03, 0.03, 0.03], color: "#f4b660" });
+        add({ shape: "box", step: i, at: wall(0, -0.36, 0.08), size: slab(0.44, 0.03, 0.03), color: "#f4b660" });
+        add({ shape: "box", step: i, at: wall(0, -0.92, 0.07), size: slab(0.34, 1.1, 0.016), color: "#2f7f88" });
+        add({ shape: "box", step: i, at: wall(0, -1.4, 0.072), size: slab(0.34, 0.06, 0.02), color: "#f4b660" });
+        add({ shape: "ball", step: i, at: wall(0, -0.85, 0.075), size: slab(0.19, 0.19, 0.03), color: "#ffe0a0" });
+      }
+    }
+
+    if (i === 3 || i === 9 || i === 17) {
+      const px = ox * 0.3 + dir.x * 0.3;
+      const pz = oz * 0.3 + dir.y * 0.3;
+      add({ shape: "tube", step: i, at: [px, 0.08, pz], size: [0.2, 0.16, 0.2], color: "#c4604f" });
+      add({ shape: "tube", step: i, at: [px, 0.165, pz], size: [0.23, 0.035, 0.23], color: "#e08066" });
+      add({ shape: "cone", step: i, at: [px, 0.36, pz], size: [0.25, 0.38, 0.25], color: "#3f7a63" });
+      add({ shape: "cone", step: i, at: [px, 0.54, pz], size: [0.18, 0.3, 0.18], color: "#57936a" });
+    }
+  }
+
+  const corners = [
+    [0, -1, -1],
+    [6, 1, -1],
+    [12, 1, 1],
+    [16, -1, 1],
+  ];
+  for (const [step, sx, sz] of corners) {
+    const x = sx * 0.4;
+    const z = sz * 0.4;
+    add({ shape: "tube", step, at: [x, 0.05, z], size: [0.15, 0.1, 0.15], color: "#6b3253" });
+    add({ shape: "tube", step, at: [x, 0.45, z], size: [0.05, 0.8, 0.05], color: "#6b3253" });
+    add({ shape: "tube", step, at: [x, 0.86, z], size: [0.15, 0.03, 0.15], color: "#6b3253" });
+    add({ shape: "ball", step, at: [x, 0.97, z], size: [0.17, 0.2, 0.17], color: "#ffe6a3", kind: LAMP });
+    add({ shape: "cone", step, at: [x, 1.12, z], size: [0.22, 0.13, 0.22], color: "#6b3253" });
+  }
+
+  const banks = [
+    [6, 1.5, -4.0, -0.5],
+    [9, 1.7, -4.5, 0.2],
+    [12, 1.6, -4.1, 1.5],
+    [15, -0.2, -4.4, 1.8],
+    [16, -1.1, -3.7, 1.1],
+  ];
+  banks.forEach(([step, x, y, z], bank) => {
+    for (let puff = 0; puff < 6; puff++) {
+      const seed = bank * 19 + puff;
+      const size = 0.7 + noise(seed) * 0.75;
+      const across = (puff - 2.5) * 0.5;
+      add({
+        shape: "ball",
+        step,
+        at: [x + across, y + noise(seed + 4) * 0.35 - Math.abs(across) * 0.16, z - across],
+        size: [size, size * 0.66, size],
+        color: "#ffe1c9",
+        kind: CLOUD,
+      });
+    }
+  });
+  return props;
+}
+
 const SKY = `
   uniform vec2 uResolution;
   vec3 sky(vec2 frag) {
@@ -105,6 +296,14 @@ const STEP_FRAGMENT = `
     float depth = -vLocal.y;
     if (vFace.y > 0.5) {
       color = mix(vec3(1.0, 0.900, 0.790), vec3(1.0, 0.835, 0.715), vLocal.x * 0.5 + vLocal.z * 0.5 + 0.5);
+      vec2 tile = abs(vLocal.xz);
+      float inset = max(tile.x, tile.y);
+      float fine = fwidth(inset);
+      color *= 1.0 - 0.13 * (smoothstep(0.012 + fine, 0.012, abs(inset - 0.36)));
+      float diamond = tile.x + tile.y;
+      float mark = smoothstep(0.013 + fine * 1.4, 0.013, abs(diamond - 0.24));
+      mark = max(mark, smoothstep(0.075 + fine, 0.075, diamond));
+      color = mix(color, vec3(0.900, 0.560, 0.500), mark * 0.5);
       float back = dot(vLocal.xz, vDir);
       color = mix(color, vec3(0.870, 0.560, 0.540), smoothstep(0.12, 0.5, back) * 0.5);
       float lip = smoothstep(0.455, 0.47, -back);
@@ -121,17 +320,79 @@ const STEP_FRAGMENT = `
       vec3 low = right ? vec3(0.730, 0.370, 0.450) : vec3(0.930, 0.560, 0.510);
       color = mix(color, low, smoothstep(0.0, 3.6, depth));
       color = mix(color * 1.12 + 0.05, color, smoothstep(0.045, 0.06, depth));
+      vec2 brick = vec2(u * 3.0, depth / 0.165);
+      float course = floor(brick.y);
+      brick.x += mod(course, 2.0) * 0.5;
+      vec2 joint = min(fract(brick), 1.0 - fract(brick)) * vec2(1.0 / 3.0, 0.165);
+      float thin = fwidth(depth);
+      float gap = 1.0 - smoothstep(0.005, 0.005 + thin, min(joint.x, joint.y));
+      float tint = fract(sin(dot(vec2(mod(floor(brick.x), 3.0), course) + vDir * 3.7, vec2(41.3, 289.1))) * 9173.7);
+      color *= 0.955 + tint * 0.1;
+      color = mix(color, color * 0.8, gap * 0.55);
       vec2 p = vec2(u, 1.12 - depth);
       float pixel = fwidth(p.y) + 1e-5;
       float hole = 1.0 - smoothstep(-pixel, pixel, arch(p, 0.15, 0.42));
       float frame = 1.0 - smoothstep(-pixel, pixel, arch(p, 0.2, 0.46));
       vec3 inside = mix(vec3(0.300, 0.110, 0.290), vec3(1.0, 0.790, 0.420), smoothstep(0.02, 0.3, vGlow));
       color = mix(color, color * 1.14 + 0.03, frame * vWindow);
+      float bars = min(abs(p.x), abs(p.y + 0.14));
+      inside = mix(inside, vec3(0.620, 0.290, 0.360), 1.0 - smoothstep(0.009, 0.009 + pixel, bars));
       color = mix(color, inside, hole * vWindow);
       color = mix(color, vec3(1.0, 0.640, 0.330), vGlow * 0.3 * exp(-depth * 3.0));
       color = mix(color, sky(gl_FragCoord.xy), smoothstep(1.3, 4.6, depth));
     }
     gl_FragColor = vec4(color, 1.0);
+  }
+`;
+
+const PROP_VERTEX = `
+  attribute vec3 aColor;
+  attribute float aKind;
+  varying vec3 vColor;
+  varying vec3 vFace;
+  varying float vKind;
+  void main() {
+    vColor = aColor;
+    vKind = aKind;
+    mat3 turn = mat3(instanceMatrix);
+    vec3 size = vec3(dot(turn[0], turn[0]), dot(turn[1], turn[1]), dot(turn[2], turn[2]));
+    vFace = normalize(turn * (normal / size));
+    gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+  }
+`;
+
+const PROP_FRAGMENT = `
+  ${SKY}
+  varying vec3 vColor;
+  varying vec3 vFace;
+  varying float vKind;
+  void main() {
+    vec3 n = normalize(vFace);
+    float light = n.y * 0.42 + n.z * 0.2 - n.x * 0.16 + 0.66;
+    vec3 color = vColor * mix(vec3(0.500, 0.330, 0.520), vec3(1.06, 1.02, 0.98), clamp(light, 0.0, 1.0));
+    if (vKind > 1.5) {
+      color = mix(sky(gl_FragCoord.xy), vec3(1.0, 0.900, 0.815), smoothstep(-0.35, 1.0, n.y) * 0.8);
+    } else if (vKind > 0.5) {
+      color = vColor * 1.06;
+    }
+    gl_FragColor = vec4(color, 1.0);
+  }
+`;
+
+const HALO_VERTEX = `
+  varying vec2 vSpot;
+  void main() {
+    vSpot = position.xy * 2.0;
+    vec4 center = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    gl_Position = projectionMatrix * (center + vec4(position.xy * 1.5, 0.4, 0.0));
+  }
+`;
+
+const HALO_FRAGMENT = `
+  varying vec2 vSpot;
+  void main() {
+    float fall = max(0.0, 1.0 - length(vSpot));
+    gl_FragColor = vec4(1.0, 0.780, 0.420, fall * fall * 0.5);
   }
 `;
 
@@ -206,6 +467,62 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
   stairs.frustumCulled = false;
   scene.add(stairs);
 
+  const shapes: Record<Shape, THREE.BufferGeometry> = {
+    box: new THREE.BoxGeometry(1, 1, 1),
+    ball: new THREE.SphereGeometry(0.5, 14, 10),
+    tube: new THREE.CylinderGeometry(0.5, 0.5, 1, 14),
+    cone: new THREE.ConeGeometry(0.5, 1, 14),
+  };
+  const propMaterial = new THREE.ShaderMaterial({
+    uniforms: { uResolution },
+    vertexShader: PROP_VERTEX,
+    fragmentShader: PROP_FRAGMENT,
+  });
+  const furniture = furnish();
+  const groups = (Object.keys(shapes) as Shape[]).map((shape) => {
+    const items = furniture.filter((prop) => prop.shape === shape);
+    const tint = new THREE.Color();
+    const colors = items.flatMap(({ color }) => {
+      const hex = tint.set(color).getHex(THREE.SRGBColorSpace);
+      return [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
+    });
+    const geometry = shapes[shape];
+    geometry.setAttribute("aColor", new THREE.InstancedBufferAttribute(new Float32Array(colors), 3));
+    geometry.setAttribute(
+      "aKind",
+      new THREE.InstancedBufferAttribute(new Float32Array(items.map(({ kind = 0 }) => kind)), 1),
+    );
+    const mesh = new THREE.InstancedMesh(geometry, propMaterial, items.length);
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    const poses = items.map(({ step, at, size, turn: angles = [0, 0, 0] }) => {
+      const pose = new THREE.Matrix4().compose(
+        new THREE.Vector3(...at).add(STEPS[step].at),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(...angles)),
+        new THREE.Vector3(...size),
+      );
+      return { step, pose, y: pose.elements[13] };
+    });
+    poses.forEach(({ pose }, i) => mesh.setMatrixAt(i, pose));
+    return { mesh, items, poses };
+  });
+
+  const haloGeometry = new THREE.PlaneGeometry(1, 1);
+  const haloMaterial = new THREE.ShaderMaterial({
+    vertexShader: HALO_VERTEX,
+    fragmentShader: HALO_FRAGMENT,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  for (const { kind, step, at } of furniture) {
+    if (kind !== LAMP) continue;
+    const halo = new THREE.Mesh(haloGeometry, haloMaterial);
+    halo.position.set(...at).add(STEPS[step].at);
+    halo.frustumCulled = false;
+    scene.add(halo);
+  }
+
   const ballGeometry = new THREE.SphereGeometry(1, 48, 32);
   const ballMaterial = new THREE.ShaderMaterial({
     vertexShader: BALL_VERTEX,
@@ -223,6 +540,7 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
   const best = new THREE.Vector3();
   const axis = new THREE.Vector3();
   const roll = new THREE.Quaternion();
+  const dips = new Float32Array(COUNT);
   const turn = { x: 0, y: 0, vx: 0, vy: 0 };
   const drag = { id: -1, x: 0, y: 0 };
   let hops = still ? STILL : 0;
@@ -258,6 +576,7 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
       const { at } = STEPS[i];
       const since = mod(hops + i, COUNT);
       const dip = Math.exp(-since * 2.4) * Math.sin(since * 7) * 0.085;
+      dips[i] = dip;
       const early = Math.max(0, (since - COUNT + 0.06) / 0.06);
       glows.setX(i, Math.max(Math.exp(-since * 0.55), early));
       best.set(9, 9, 9);
@@ -267,6 +586,15 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
       }
       balls.setXYZ(i, best.x, best.y, best.z);
       stairs.setMatrixAt(i, matrix.makeTranslation(at.x, at.y - dip, at.z));
+    }
+    for (const { mesh, items, poses } of groups) {
+      for (let i = 0; i < poses.length; i++) {
+        const { pose, step, y } = poses[i];
+        pose.elements[13] =
+          y - (items[i].kind === CLOUD ? Math.sin(hops * 0.35 + step) * 0.07 : dips[step]);
+        mesh.setMatrixAt(i, pose);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
     }
     balls.needsUpdate = true;
     glows.needsUpdate = true;
@@ -369,8 +697,9 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
     canvas.removeEventListener("pointerup", up);
     canvas.removeEventListener("pointercancel", up);
     stairs.dispose();
-    [skyGeometry, stepGeometry, ballGeometry].forEach((geometry) => geometry.dispose());
-    [skyMaterial, stepMaterial, ballMaterial].forEach((material) => material.dispose());
+    groups.forEach(({ mesh }) => mesh.dispose());
+    [skyGeometry, stepGeometry, ballGeometry, haloGeometry, ...Object.values(shapes)].forEach((geometry) => geometry.dispose());
+    [skyMaterial, stepMaterial, ballMaterial, propMaterial, haloMaterial].forEach((material) => material.dispose());
     renderer.dispose();
   };
 }

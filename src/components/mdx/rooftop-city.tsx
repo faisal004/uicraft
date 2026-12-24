@@ -21,6 +21,23 @@ const BUILDING = 0;
 const PLAIN = 1;
 const LAMP = 2;
 const TREE = 3;
+const POOL = 4;
+const SIGN = 5;
+const GLOW = 6;
+const WOOD = 7;
+const CAR = 8;
+const CABIN = 9;
+
+const CAR_GAP = 2;
+const CAR_SPEED = 0.46;
+const ROADS = [-5, -3, -1, 1, 3, 5];
+const TRAFFIC = ROADS.flatMap((road, index) =>
+  [0, 1].flatMap((vertical) =>
+    [1, -1].flatMap((side) =>
+      Array.from({ length: 6 }, (_, slot) => ({ road, vertical, side, slot, lane: index * 5 + vertical * 3 + (side > 0 ? 1 : 0) })),
+    ),
+  ),
+);
 
 type Box = { x: number; y: number; z: number; w: number; h: number; d: number; kind: number; seed: number };
 
@@ -38,11 +55,56 @@ function planCity() {
   const random = createRandom(41);
   const boxes: Box[] = [];
   const trees: Box[] = [];
+  const tubes: Box[] = [];
+  const cones: Box[] = [];
   const add = (x: number, y: number, z: number, w: number, h: number, d: number, kind: number) =>
     boxes.push({ x, y, z, w, h, d, kind, seed: random() });
 
+  const tank = (x: number, y: number, z: number) => {
+    for (const lx of [-1, 1]) for (const lz of [-1, 1]) add(x + lx * 0.045, y, z + lz * 0.045, 0.014, 0.1, 0.014, PLAIN);
+    tubes.push({ x, y: y + 0.1, z, w: 0.17, h: 0.17, d: 0.17, kind: WOOD, seed: random() });
+    cones.push({ x, y: y + 0.27, z, w: 0.19, h: 0.08, d: 0.19, kind: WOOD, seed: 0.1 });
+  };
+
+  const billboard = (x: number, y: number, z: number, wide: number) => {
+    for (const leg of [-1, 1]) add(x + leg * wide * 0.36, y, z, 0.016, 0.13, 0.016, PLAIN);
+    add(x, y + 0.12, z, wide, 0.26, 0.03, SIGN);
+  };
+
   const dress = (x: number, y: number, z: number, w: number, d: number, tall: boolean) => {
-    add(x, y, z, w * 0.94, 0.035, d * 0.94, PLAIN);
+    for (const side of [-1, 1]) {
+      add(x + side * (w * 0.5 - 0.014), y, z, 0.028, 0.05, d, PLAIN);
+      add(x, y, z + side * (d * 0.5 - 0.014), w - 0.056, 0.05, 0.028, PLAIN);
+    }
+    const feature = random();
+    if (!tall && w > 1 && d > 1) {
+      if (feature < 0.55) {
+        add(x + 0.12, y, z + 0.16, 0.66, 0.035, 0.42, WOOD);
+        add(x + 0.12, y + 0.004, z + 0.16, 0.54, 0.04, 0.3, POOL);
+        for (let bed = 0; bed < 4; bed++) add(x - 0.12 + bed * 0.16, y, z - 0.18, 0.06, 0.03, 0.13, GLOW);
+        tank(x - 0.42, y, z - 0.4);
+        return;
+      }
+      tank(x + 0.38, y, z - 0.36);
+      billboard(x - 0.1, y, z + 0.44, 0.7);
+    } else if (!tall && w > 0.5 && feature < 0.4) {
+      tank(x + w * 0.18, y, z - d * 0.2);
+    } else if (!tall && w > 0.5 && feature < 0.6) {
+      billboard(x, y, z + d * 0.32, w * 0.72);
+    } else if (!tall && w > 0.5 && feature < 0.8) {
+      for (let bush = 0; bush < 5; bush++) {
+        trees.push({
+          x: x - w * 0.34 + bush * w * 0.17,
+          y: y + 0.05,
+          z: z + d * 0.34,
+          w: 0.1,
+          h: 0.1,
+          d: 0.1,
+          kind: TREE,
+          seed: random(),
+        });
+      }
+    }
     const count = 1 + Math.floor(random() * 3);
     for (let i = 0; i < count; i++) {
       const size = 0.07 + random() * 0.1;
@@ -70,7 +132,18 @@ function planCity() {
     let depth = d;
     for (let tier = 0; tier < tiers; tier++) {
       const share = tiers === 1 ? 1 : tier === 0 ? 0.55 : 0.45 / (tiers - 1);
-      add(x, y, z, width, height * share, depth, BUILDING);
+      const tierHeight = height * share;
+      add(x, y, z, width, tierHeight, depth, BUILDING);
+      if (random() < 0.5 && tierHeight > 0.5) {
+        const floors = Math.max(1, Math.floor(tierHeight / 0.165));
+        for (let level = 2; level < floors; level += 2) {
+          const at = y + (level * tierHeight) / floors - 0.012;
+          for (const side of [-1, 1]) {
+            add(x + side * (width * 0.5 + 0.02), at, z, 0.045, 0.02, depth * 0.42, PLAIN);
+            add(x + side * (width * 0.5 + 0.039), at + 0.02, z, 0.007, 0.035, depth * 0.42, PLAIN);
+          }
+        }
+      }
       y += height * share;
       if (tier < tiers - 1) {
         width *= 0.78;
@@ -82,6 +155,24 @@ function planCity() {
 
   for (let column = -2; column <= 2; column++) {
     for (let row = -2; row <= 2; row++) {
+      for (const side of [-1, 1]) {
+        for (const post of [-0.42, 0.42]) {
+          for (const [px, pz, ax, az] of [
+            [side * 0.8, post, side * 0.05, 0],
+            [post, side * 0.8, 0, side * 0.05],
+          ]) {
+            const x = column * 2 + px;
+            const z = row * 2 + pz;
+            add(x, 0, z, 0.012, 0.2, 0.012, PLAIN);
+            add(x + ax, 0.195, z + az, 0.03 + Math.abs(ax) * 1.4, 0.014, 0.03 + Math.abs(az) * 1.4, GLOW);
+          }
+        }
+      }
+    }
+  }
+
+  for (let column = -2; column <= 2; column++) {
+    for (let row = -2; row <= 2; row++) {
       if (!column && !row) continue;
       const x = column * 2;
       const z = row * 2;
@@ -90,10 +181,12 @@ function planCity() {
       if (park) {
         for (let i = 0; i < 26; i++) {
           const size = 0.13 + random() * 0.14;
+          const angle = random() * Math.PI * 2;
+          const reach = 0.46 + random() * 0.24;
           trees.push({
-            x: x + (random() - 0.5) * 1.3,
+            x: x + Math.cos(angle) * reach,
             y: size * 0.75,
-            z: z + (random() - 0.5) * 1.3,
+            z: z + Math.sin(angle) * reach,
             w: size,
             h: size * 1.25,
             d: size,
@@ -103,6 +196,8 @@ function planCity() {
         }
         continue;
       }
+      add(x, 0, z + 0.74, 0.16, 0.035, 0.05, WOOD);
+      add(x + 0.74, 0, z + 0.2, 0.05, 0.035, 0.16, WOOD);
       const reach = ring === 1 ? 1.35 + random() * 1.75 : 0.55 + random() * 1.5;
       const plan = random();
       if (plan < 0.3) {
@@ -141,13 +236,21 @@ function planCity() {
     }
   }
 
+  for (let band = 1; band < 6; band++) {
+    add(0, band * 0.72, 0, TOWER * 2 + 0.05, 0.035, TOWER * 2 + 0.05, PLAIN);
+  }
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      add(sx * TOWER, 0, sz * TOWER, 0.07, DROP * (1 - SCALE) - 0.03, 0.07, PLAIN);
+    }
+  }
   add(0, 0, 0, TOWER * 2, DROP * (1 - SCALE) - 0.012, TOWER * 2, BUILDING);
   for (const side of [-1, 1]) {
     add(side * (EDGE - 0.06), 0, 0, 0.12, 0.22, EDGE * 2, PLAIN);
     add(0, 0, side * (EDGE - 0.06), EDGE * 2 - 0.24, 0.22, 0.12, PLAIN);
     for (const other of [-1, 1]) add(side * (EDGE - 0.06), 0.22, other * (EDGE - 0.06), 0.12, 0.1, 0.12, LAMP);
   }
-  return { boxes, trees };
+  return { boxes, trees, tubes, cones };
 }
 
 const SKY = `
@@ -232,7 +335,36 @@ const BLOCK_FRAGMENT = `
     float facing = n.x * 0.62 + n.z * 0.3;
     vec3 color = tone * (0.78 + facing * 0.55);
 
-    if (vKind > 2.5) {
+    if (vKind > 8.5) {
+      color = mix(vec3(0.060, 0.080, 0.150), vec3(0.420, 0.400, 0.520), step(0.5, n.y));
+    } else if (vKind > 7.5) {
+      vec3 paint = vSeed < 0.25 ? vec3(0.920, 0.700, 0.240) : vSeed < 0.5 ? vec3(0.780, 0.250, 0.220) : vSeed < 0.75 ? vec3(0.820, 0.800, 0.780) : vec3(0.200, 0.400, 0.520);
+      color = paint * (0.5 + 0.35 * n.y + facing * 0.3);
+      float lamps = step(0.02, abs(vSpot.x)) * step(vSpot.y, 0.05) * step(0.02, vSpot.y);
+      if (n.z > 0.5) color = mix(color, vec3(1.0, 0.950, 0.800), lamps);
+      if (n.z < -0.5) color = mix(color, vec3(1.0, 0.140, 0.120), lamps);
+    } else if (vKind > 6.5) {
+      float plank = step(0.12, fract((abs(n.x) > 0.5 ? vSpot.z : vSpot.x) * 34.0));
+      color = mix(vec3(0.330, 0.175, 0.170), vec3(0.480, 0.265, 0.220), vSeed) * (0.72 + facing * 0.5 + 0.25 * n.y) * (0.82 + 0.18 * plank);
+    } else if (vKind > 5.5) {
+      color = vec3(1.0, 0.830, 0.560);
+    } else if (vKind > 4.5) {
+      color = vec3(0.070, 0.070, 0.130);
+      if (abs(n.z) > 0.5) {
+        vec2 q = vec2(vSpot.x / vSize.x + 0.5, vSpot.y / vSize.y);
+        float inside = step(0.04, q.x) * step(q.x, 0.96) * step(0.09, q.y) * step(q.y, 0.91);
+        float slide = floor(uTime * 0.25 + vSeed * 6.0);
+        float pick = hash(vec2(slide, vSeed * 71.0));
+        vec3 a = pick < 0.34 ? vec3(0.980, 0.300, 0.420) : pick < 0.67 ? vec3(0.150, 0.720, 0.740) : vec3(0.980, 0.640, 0.220);
+        vec3 b = pick < 0.34 ? vec3(1.0, 0.800, 0.620) : pick < 0.67 ? vec3(0.880, 1.0, 0.920) : vec3(0.420, 0.150, 0.420);
+        float disc = step(length((q - vec2(0.27, 0.5)) * vec2(vSize.x / vSize.y, 1.0)), 0.27);
+        float words = step(0.5, q.x) * step(q.x, 0.9 - 0.18 * step(q.y, 0.45)) * step(0.45, fract(q.y * 3.6 + 0.1)) * step(0.2, q.y) * step(q.y, 0.8);
+        color = mix(color, mix(a, b, max(disc, words)), inside);
+      }
+    } else if (vKind > 3.5) {
+      float ripple = sin(vSpot.x * 46.0 + uTime * 1.6 + sin(vSpot.z * 38.0 - uTime)) * sin(vSpot.z * 52.0 + uTime * 1.1);
+      color = vec3(0.120, 0.700, 0.760) + vec3(0.300, 0.300, 0.240) * smoothstep(0.35, 1.0, ripple);
+    } else if (vKind > 2.5) {
       color = mix(vec3(0.050, 0.125, 0.180), vec3(0.150, 0.330, 0.310), n.y * 0.5 + 0.5) * (0.8 + vSeed * 0.4);
     } else if (vKind > 1.5) {
       color = vec3(1.0, 0.330, 0.260) * (0.75 + 0.35 * sin(uTime * 2.4 + vSeed * 40.0));
@@ -240,18 +372,25 @@ const BLOCK_FRAGMENT = `
       color = tone * 1.3 + vec3(0.075, 0.060, 0.100);
       vec2 rim = vSize.xz * 0.5 - abs(vSpot.xz);
       float edge = min(rim.x, rim.y);
-      color += vec3(0.300, 0.190, 0.220) * (1.0 - smoothstep(0.018, 0.03, edge));
+      color += vec3(0.300, 0.190, 0.220) * step(0.3, min(vSize.x, vSize.z)) * (1.0 - smoothstep(0.018, 0.03, edge));
     } else if (vKind < 0.5) {
       bool side = abs(n.x) > 0.5;
       float width = side ? vSize.z : vSize.x;
       float along = (side ? vSpot.z : vSpot.x) + width * 0.5;
-      vec2 count = max(floor(vec2(width / 0.135, vSize.y / 0.165)), vec2(1.0));
+      float style = fract(vSeed * 13.7);
+      vec2 module = style < 0.45 ? vec2(0.135, 0.165) : style < 0.72 ? vec2(0.3, 0.165) : vec2(0.1, 0.33);
+      vec2 open = style < 0.45 ? vec2(0.27, 0.3) : style < 0.72 ? vec2(0.44, 0.26) : vec2(0.3, 0.43);
+      if (vSize.y > 3.5) {
+        module = vec2(0.135, 0.165);
+        open = vec2(0.27, 0.3);
+      }
+      vec2 count = max(floor(vec2(width / module.x, vSize.y / module.y)), vec2(1.0));
       vec2 grid = vec2(along / width, vSpot.y / vSize.y) * count;
       vec2 cell = floor(grid);
       vec2 p = fract(grid) - 0.5;
       vec2 pixel = fwidth(grid);
       float blur = max(pixel.x, pixel.y);
-      vec2 mask = 1.0 - smoothstep(vec2(0.27, 0.3) - pixel, vec2(0.27, 0.3) + pixel, abs(p));
+      vec2 mask = 1.0 - smoothstep(open - pixel, open + pixel, abs(p));
       float pane = mix(mask.x * mask.y, 0.5, smoothstep(0.25, 0.65, blur));
       vec2 key = cell + floor(vSeed * 917.0) + (side ? 57.0 : 0.0) + (n.x + n.z > 0.0 ? 0.0 : 131.0);
       float pick = hash(key);
@@ -263,10 +402,32 @@ const BLOCK_FRAGMENT = `
       vec3 warm = mix(vec3(1.0, 0.640, 0.270), vec3(1.0, 0.860, 0.590), hash(key + 11.0));
       warm = mix(warm, vec3(0.560, 0.820, 1.0), step(0.9, hash(key + 23.0)));
       vec3 glass = mix(tone * 0.55, warm * (0.8 + 0.4 * hash(key + 5.0)), lit);
+      float close = 1.0 - smoothstep(0.035, 0.12, blur);
+      float blind = hash(key + 41.0) * 0.6;
+      float drawn = smoothstep(-0.01, 0.01, p.y - open.y + blind * open.y * 2.0);
+      glass *= 1.0 - close * drawn * 0.28 * lit;
+      float mullion = 1.0 - smoothstep(0.012, 0.012 + pixel.x, abs(p.x));
+      glass *= 1.0 - close * mullion * 0.45;
+      glass += close * (1.0 - lit) * vec3(0.110, 0.090, 0.160) * smoothstep(0.1, 0.5, p.x + p.y + 0.2);
+      float sill = step(abs(p.x), open.x + 0.05) * step(-open.y - 0.07, p.y) * step(p.y, -open.y);
+      color += close * sill * vec3(0.200, 0.140, 0.180);
+      float brick = step(0.86, fract(vSpot.y * 48.0));
+      color *= 1.0 - close * brick * 0.14;
       color = mix(color, glass, pane);
+      if (vHigh < 0.2 && vSpot.y < 0.2) {
+        float shop = floor(along / 0.3 + vSeed * 40.0);
+        float bay = fract(along / 0.3 + vSeed * 40.0);
+        vec3 front = mix(vec3(1.0, 0.700, 0.360), vec3(1.0, 0.880, 0.680), hash(vec2(shop, 3.0)));
+        float goods = step(0.5, hash(vec2(floor(bay * 7.0), shop))) * step(vSpot.y, 0.07);
+        front *= 1.0 - goods * 0.45;
+        color = mix(tone * 0.6, front, step(0.06, bay) * step(0.02, vSpot.y) * step(vSpot.y, 0.125));
+        vec3 cloth = hash(vec2(shop, 9.0)) < 0.5 ? vec3(0.160, 0.500, 0.530) : vec3(0.780, 0.250, 0.270);
+        cloth = mix(cloth, vec3(0.960, 0.880, 0.780), step(0.5, fract(bay * 5.0)));
+        color = mix(color, cloth, step(0.125, vSpot.y) * step(vSpot.y, 0.175) * step(0.06, bay));
+      }
     }
 
-    if (n.y < 0.5 && vKind < 1.5) {
+    if (n.y < 0.5 && vKind < 0.5) {
       color += vec3(0.780, 0.350, 0.130) * exp(-vHigh * 3.0) * 0.72;
     }
     gl_FragColor = vec4(haze(color), 1.0);
@@ -296,19 +457,18 @@ const GROUND_FRAGMENT = `
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
   }
 
-  vec3 cars(float across, float along, float road) {
+  vec3 cars(float across, float along, float lane, float shift) {
     vec3 light = vec3(0.0);
     for (int i = 0; i < 2; i++) {
       float side = i == 0 ? 1.0 : -1.0;
-      float lane = exp(-pow((across - side * 0.095) / 0.035, 2.0));
-      float speed = 0.42 + hash(vec2(road, side + 3.0)) * 0.3;
-      float path = along * side - uTime * speed;
-      float slot = floor(path / 1.15);
-      float exists = step(0.3, hash(vec2(slot, road * 13.0 + side)));
-      float at = fract(path / 1.15) - 0.75;
-      float trail = smoothstep(-0.42, 0.0, at) * (1.0 - smoothstep(0.0, 0.03, at));
-      vec3 color = i == 0 ? vec3(1.0, 0.880, 0.640) : vec3(1.0, 0.210, 0.170);
-      light += color * lane * trail * trail * exists;
+      float path = along * side - uTime * ${CAR_SPEED.toFixed(3)} - shift;
+      float slot = floor(path / ${CAR_GAP.toFixed(1)} + 0.5);
+      float at = path - slot * ${CAR_GAP.toFixed(1)};
+      float exists = step(0.5, mod(slot * 2.0 + lane + (i == 0 ? 1.0 : 0.0), 5.0));
+      float off = across - side * 0.095;
+      float ahead = smoothstep(0.06, 0.13, at) * (1.0 - smoothstep(0.13, 0.5, at)) * exp(-pow(off / (0.035 + at * 0.12), 2.0));
+      float behind = smoothstep(-0.34, -0.1, at) * step(at, -0.08) * exp(-pow(off / 0.045, 2.0));
+      light += (vec3(1.0, 0.860, 0.600) * ahead * 0.8 + vec3(1.0, 0.180, 0.150) * behind * 0.5) * exists;
     }
     return light;
   }
@@ -325,6 +485,16 @@ const GROUND_FRAGMENT = `
     vec3 road = vec3(0.080, 0.075, 0.150);
     vec3 walk = vec3(0.255, 0.225, 0.370);
     if (park) walk = mix(walk, vec3(0.085, 0.215, 0.225), 1.0 - smoothstep(-0.08 - pixel, -0.08 + pixel, curb));
+    vec2 slab = abs(fract(vPlace * 8.0) - 0.5);
+    float seams = smoothstep(0.5 - pixel * 8.0 - 0.02, 0.5, max(slab.x, slab.y)) * (1.0 - smoothstep(0.01, 0.03, pixel));
+    if (!park) walk *= 1.0 - seams * 0.22;
+    if (park) {
+      float pond = length(p * vec2(1.0, 1.25)) - 0.33 - 0.03 * sin(atan(p.y, p.x) * 3.0);
+      float path = abs(length(p) - 0.45);
+      walk = mix(walk, vec3(0.420, 0.330, 0.390), 1.0 - smoothstep(0.03 - pixel, 0.03 + pixel, path));
+      vec3 water = vec3(0.110, 0.290, 0.430) + vec3(0.520, 0.300, 0.260) * smoothstep(0.55, 1.0, sin(p.y * 60.0 + sin(p.x * 21.0 + uTime) * 1.6 + uTime * 0.8));
+      walk = mix(walk, water, 1.0 - smoothstep(-pixel, pixel, pond));
+    }
     vec3 color = mix(road, walk, pave);
     if (outside) color = vec3(0.255, 0.225, 0.370);
 
@@ -335,8 +505,14 @@ const GROUND_FRAGMENT = `
       float dash = step(0.5, fract(vPlace.y * 4.0)) * (1.0 - smoothstep(0.008, 0.008 + pixel, abs(off.x))) * step(abs(p.y), 0.74);
       dash += step(0.5, fract(vPlace.x * 4.0)) * (1.0 - smoothstep(0.008, 0.008 + pixel, abs(off.y))) * step(abs(p.x), 0.74);
       color += vec3(0.420, 0.390, 0.500) * dash * (1.0 - pave) * 0.6;
-      color += cars(off.x, vPlace.y, roads.x) * (1.0 - pave);
-      color += cars(off.y, vPlace.x, roads.y + 40.0) * (1.0 - pave);
+      float bay = max(step(0.8, abs(p.x)) * step(0.62, abs(p.y)) * step(abs(p.y), 0.76), 0.0);
+      float walkY = bay * step(0.5, fract(vPlace.x * 14.0));
+      float walkX = step(0.8, abs(p.y)) * step(0.62, abs(p.x)) * step(abs(p.x), 0.76) * step(0.5, fract(vPlace.y * 14.0));
+      float crisp = 1.0 - smoothstep(0.012, 0.045, pixel);
+      color = mix(color, vec3(0.560, 0.500, 0.590), max(walkX, walkY) * (1.0 - pave) * mix(0.35, 0.8, crisp));
+      float index = (roads.x + 5.0) * 0.5;
+      color += cars(off.x, vPlace.y, index * 5.0 + 3.0, 0.0) * (1.0 - pave);
+      color += cars(off.y, vPlace.x, (roads.y + 5.0) * 2.5, 1.0) * (1.0 - pave);
     }
     if (!outside) {
       vec2 lamp = vec2(abs(abs(p.x) - 0.42), abs(abs(p.y) - 0.42));
@@ -385,12 +561,30 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
   const groundGeometry = new THREE.PlaneGeometry(EDGE * 2, EDGE * 2).rotateX(-Math.PI / 2);
   const boxGeometry = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   const treeGeometry = new THREE.IcosahedronGeometry(0.6, 1);
+  const tubeGeometry = new THREE.CylinderGeometry(0.5, 0.5, 1, 12).translate(0, 0.5, 0);
+  const coneGeometry = new THREE.ConeGeometry(0.5, 1, 12).translate(0, 0.5, 0);
+  const carGeometry = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 
-  const { boxes, trees } = planCity();
+  const { boxes, trees, tubes, cones } = planCity();
+  const cars: Box[] = TRAFFIC.flatMap(({ lane, slot }) =>
+    [CAR, CABIN].map((kind) => ({
+      x: 0,
+      y: 0,
+      z: 0,
+      w: 0.001,
+      h: 0.001,
+      d: 0.001,
+      kind,
+      seed: ((lane * 7 + slot * 3) % 11) / 11,
+    })),
+  );
   const matrix = new THREE.Matrix4();
   const parts = [
     { geometry: boxGeometry, items: boxes },
     { geometry: treeGeometry, items: trees },
+    { geometry: tubeGeometry, items: tubes },
+    { geometry: coneGeometry, items: cones },
+    { geometry: carGeometry, items: cars },
   ].map(({ geometry, items }) => {
     geometry.setAttribute(
       "aInfo",
@@ -425,6 +619,30 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
     scene.add(city);
   });
 
+  const carMatrices = parts[4].matrices;
+  const turned = new THREE.Matrix4();
+
+  function drive() {
+    const travel = uniforms.uTime.value * CAR_SPEED;
+    TRAFFIC.forEach(({ road, vertical, side, slot, lane }, i) => {
+      const shift = vertical ? 0 : 1;
+      const first = Math.ceil((-5.2 - travel - shift) / CAR_GAP);
+      const index = first + slot;
+      const at = index * CAR_GAP + travel + shift;
+      const real = (((index * 2 + lane) % 5) + 5) % 5 >= 0.5 && at < 5.2;
+      const x = vertical ? road + side * 0.095 : at * side;
+      const z = vertical ? at * side : road + side * 0.095;
+      const heading = vertical ? (side > 0 ? 0 : Math.PI) : (side * Math.PI) / 2;
+      const size = real ? Math.min(1, (5.2 - Math.abs(at)) * 6) : 0;
+      turned.makeRotationY(heading);
+      matrix.makeScale(0.095 * size + 1e-5, 0.055 * size + 1e-5, 0.21 * size + 1e-5).premultiply(turned).setPosition(x, 0.018, z);
+      matrix.toArray(carMatrices.array, i * 32);
+      matrix.makeScale(0.08 * size + 1e-5, 0.042 * size + 1e-5, 0.11 * size + 1e-5).premultiply(turned).setPosition(x, 0.018 + 0.055 * size, z);
+      matrix.toArray(carMatrices.array, i * 32 + 16);
+    });
+    carMatrices.needsUpdate = true;
+  }
+
   const pointer = { x: 0, y: 0 };
   const lean = { x: 0, y: 0 };
   let phase = still ? STILL : 0;
@@ -436,6 +654,7 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
   let visible = true;
 
   function draw() {
+    drive();
     const zoom = SCALE ** phase;
     const azimuth = AZIMUTH + QUARTER * phase + lean.x * 0.16;
     const elevation = ELEVATION - lean.y * 0.07;
@@ -525,7 +744,7 @@ function createScene(canvas: HTMLCanvasElement, stage: HTMLElement, still: boole
     window.removeEventListener("pointerup", release);
     window.removeEventListener("pointercancel", release);
     meshes.forEach((mesh) => mesh.dispose());
-    [skyGeometry, groundGeometry, boxGeometry, treeGeometry].forEach((geometry) => geometry.dispose());
+    [skyGeometry, groundGeometry, ...parts.map(({ geometry }) => geometry)].forEach((geometry) => geometry.dispose());
     [skyMaterial, blockMaterial, groundMaterial].forEach((material) => material.dispose());
     renderer.dispose();
   };
