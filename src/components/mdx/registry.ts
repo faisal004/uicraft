@@ -51,6 +51,8 @@ import {
 } from "@/components/library/demos";
 import { PortraitMorph } from "@/components/mdx/portrait-morph";
 import { LookbookHover } from "@/components/mdx/lookbook-hover";
+import { MercuryMaze } from "@/components/mdx/mercury-maze";
+import { MercuryThermometer } from "@/components/mdx/mercury-thermometer";
 import { PinchFrame } from "@/components/mdx/pinch-frame";
 import { GradientAvatarDemo } from "@/components/mdx/gradient-avatar";
 import { BlobCarousel } from "@/components/mdx/blob-carousel";
@@ -212,6 +214,8 @@ export const mdxComponents = {
   TimezoneEventExample,
   PortraitMorph,
   LookbookHover,
+  MercuryMaze,
+  MercuryThermometer,
   PinchFrame,
   GradientAvatarDemo,
   BlobCarousel,
@@ -290,6 +294,8 @@ export const mdxComponents = {
 export const previewCrafts: Record<string, React.ComponentType> = {
   "portrait-morph": () => createElement(PortraitMorph, { thumbnail: true }),
   "lookbook-hover": () => createElement(LookbookHover, { thumbnail: true }),
+  "mercury-maze": () => createElement(MercuryMaze, { thumbnail: true }),
+  "mercury-thermometer": () => createElement(MercuryThermometer, { thumbnail: true }),
   "pinch-frame": () => createElement(PinchFrame, { thumbnail: true }),
   "gradient-avatar": () => createElement(GradientAvatarDemo, { thumbnail: true }),
   "blob-carousel": () => createElement(BlobCarousel, { thumbnail: true }),
