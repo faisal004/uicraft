@@ -100,6 +100,7 @@ import {
 import { DigitZoomDemo } from "@/components/mdx/digit-zoom";
 import { MultiWindowParticlesCraft } from "@/components/mdx/multi-window-particles";
 import { MultiWindowThumbnail } from "@/components/mdx/thumbnails/multi-window-particles";
+import { CertificateUnrollDemo, CertificateUnrollThumbnail } from "@/components/mdx/certificate-unroll";
 import { EndlessStaircase } from "@/components/mdx/endless-staircase";
 import { DigitZoomThumbnail } from "@/components/mdx/thumbnails/digit-zoom";
 import { RooftopCity } from "@/components/mdx/rooftop-city";
@@ -248,6 +249,7 @@ export const mdxComponents = {
   EndlessStaircase,
   DigitZoomDemo,
   MultiWindowParticlesCraft,
+  CertificateUnrollDemo,
   RooftopCity,
   ThemeToggle,
   SvgClawDemo,
@@ -331,5 +333,6 @@ export const previewCrafts: Record<string, React.ComponentType> = {
   "endless-staircase": () => createElement(EndlessStaircase, { thumbnail: true }),
   "digit-zoom": DigitZoomThumbnail,
   "multi-window-particles": MultiWindowThumbnail,
+  "certificate-unroll": CertificateUnrollThumbnail,
   "rooftop-city": () => createElement(RooftopCity, { thumbnail: true }),
 };
