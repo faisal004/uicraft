@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-const COUNT = 124;
+const COUNT = 144;
 const GRAIN = 36;
 const EXTENT = 1.16;
 const TAU = Math.PI * 2;
@@ -53,6 +53,121 @@ function wallAt(x: number, y: number) {
     near(cx * along, cy * along);
   }
   return { distance, nx, ny };
+}
+
+function createMercury() {
+  const x = new Float32Array(COUNT);
+  const y = new Float32Array(COUNT);
+  const ox = new Float32Array(COUNT);
+  const oy = new Float32Array(COUNT);
+  const vx = new Float32Array(COUNT);
+  const vy = new Float32Array(COUNT);
+  const pairA = new Int32Array(COUNT * COUNT);
+  const pairB = new Int32Array(COUNT * COUNT);
+  const density = new Float32Array(COUNT);
+  const crowd = new Float32Array(COUNT);
+
+  function pour(kick: number) {
+    const across = 6;
+    for (let i = 0; i < COUNT; i++) {
+      const row = i % across;
+      const column = Math.floor(i / across) - COUNT / across / 2;
+      const r = (0.883 + (row - (across - 1) / 2) * 0.029) * GRAIN;
+      const a = deg(80) + (column * 1.02) / (0.883 * GRAIN) + (row % 2) * 0.014;
+      x[i] = Math.cos(a) * r;
+      y[i] = Math.sin(a) * r;
+      vx[i] = (Math.random() - 0.5) * kick;
+      vy[i] = (Math.random() - 0.5) * kick;
+    }
+  }
+
+  const REACH = 2.6;
+  const REST = 2.7;
+  const STIFF = 4000;
+  function step(dt: number, tiltX: number, tiltY: number) {
+    const drag = Math.exp(-dt * 0.55);
+    for (let i = 0; i < COUNT; i++) {
+      const r = Math.hypot(x[i], y[i]);
+      const dish = r < (CUP - 0.01) * GRAIN ? 15 : 0;
+      vx[i] = (vx[i] + (tiltX * 118 - x[i] * dish) * dt) * drag;
+      vy[i] = (vy[i] + (tiltY * 118 - y[i] * dish) * dt) * drag;
+    }
+    let pairs = 0;
+    for (let i = 0; i < COUNT; i++) {
+      for (let j = i + 1; j < COUNT; j++) {
+        const dx = x[j] - x[i];
+        if (dx > REACH || dx < -REACH) continue;
+        const dy = y[j] - y[i];
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= REACH * REACH || d2 < 1e-8) continue;
+        pairA[pairs] = i;
+        pairB[pairs++] = j;
+        const q = 1 - Math.sqrt(d2) / REACH;
+        const shareX = (vx[j] - vx[i]) * q * dt * 2.2;
+        const shareY = (vy[j] - vy[i]) * q * dt * 2.2;
+        vx[i] += shareX;
+        vy[i] += shareY;
+        vx[j] -= shareX;
+        vy[j] -= shareY;
+      }
+    }
+    density.fill(0);
+    crowd.fill(0);
+    for (let i = 0; i < COUNT; i++) {
+      ox[i] = x[i];
+      oy[i] = y[i];
+      x[i] += vx[i] * dt;
+      y[i] += vy[i] * dt;
+    }
+    for (let k = 0; k < pairs; k++) {
+      const i = pairA[k];
+      const j = pairB[k];
+      const q = Math.max(0, 1 - Math.hypot(x[j] - x[i], y[j] - y[i]) / REACH);
+      density[i] += q * q;
+      density[j] += q * q;
+      crowd[i] += q * q * q;
+      crowd[j] += q * q * q;
+    }
+    for (let k = 0; k < pairs; k++) {
+      const i = pairA[k];
+      const j = pairB[k];
+      const dx = x[j] - x[i];
+      const dy = y[j] - y[i];
+      const length = Math.hypot(dx, dy) || 1e-6;
+      const q = Math.max(0, 1 - length / REACH);
+      const pressure = STIFF * ((density[i] + density[j]) / 2 - REST);
+      const push = STIFF * ((crowd[i] + crowd[j]) / 2);
+      const force = clamp(dt * dt * (pressure * q + push * q * q) * 0.5, -0.06, 0.06) / length;
+      x[i] -= dx * force;
+      y[i] -= dy * force;
+      x[j] += dx * force;
+      y[j] += dy * force;
+    }
+    for (let i = 0; i < COUNT; i++) {
+      for (let pass = 0; pass < 2; pass++) {
+        const wall = wallAt(x[i] / GRAIN, y[i] / GRAIN);
+        const depth = 0.021 - wall.distance;
+        if (depth <= 0) break;
+        x[i] += wall.nx * depth * GRAIN;
+        y[i] += wall.ny * depth * GRAIN;
+      }
+      vx[i] = (x[i] - ox[i]) / dt;
+      vy[i] = (y[i] - oy[i]) / dt;
+      const speed = Math.hypot(vx[i], vy[i]);
+      if (speed > 95) {
+        vx[i] *= 95 / speed;
+        vy[i] *= 95 / speed;
+      }
+    }
+  }
+
+  function inCup() {
+    let inside = 0;
+    for (let i = 0; i < COUNT; i++) if (Math.hypot(x[i], y[i]) < CUP * GRAIN) inside++;
+    return inside;
+  }
+
+  return { x, y, pour, step, inCup };
 }
 
 const SPLAT_VS = `#version 300 es
@@ -115,7 +230,7 @@ vec3 room(vec3 r) {
 }
 float dome(vec2 p) {
   vec2 f = fluid(p);
-  float t = clamp((f.x - 0.5) / 0.62, 0.0, 1.0);
+  float t = clamp((f.x - 0.5) / 0.4, 0.0, 1.0);
   return 0.034 * sqrt(t * (2.0 - t)) + 0.075 * smoothstep(0.0, 1.15, f.y);
 }
 float star(vec2 p, float r) {
@@ -287,15 +402,7 @@ function createToy(canvas: HTMLCanvasElement, stage: HTMLElement, body: HTMLElem
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-  const x = new Float32Array(COUNT);
-  const y = new Float32Array(COUNT);
-  const ox = new Float32Array(COUNT);
-  const oy = new Float32Array(COUNT);
-  const vx = new Float32Array(COUNT);
-  const vy = new Float32Array(COUNT);
-  const pairA = new Int32Array(COUNT * COUNT);
-  const pairB = new Int32Array(COUNT * COUNT);
-
+  const mercury = createMercury();
   const tilt = { x: 0, y: 0, vx: 0, vy: 0 };
   const wish = { x: 0, y: 0 };
   let guided = auto;
@@ -307,107 +414,17 @@ function createToy(canvas: HTMLCanvasElement, stage: HTMLElement, body: HTMLElem
   let share = -1;
   let shownSecond = -1;
 
-  function pour(kick: number) {
-    const across = 6;
-    for (let i = 0; i < COUNT; i++) {
-      const row = i % across;
-      const column = Math.floor(i / across) - COUNT / across / 2;
-      const r = (0.883 + (row - (across - 1) / 2) * 0.029) * GRAIN;
-      const a = deg(80) + (column * 1.02) / (0.883 * GRAIN) + (row % 2) * 0.014;
-      x[i] = Math.cos(a) * r;
-      y[i] = Math.sin(a) * r;
-      vx[i] = (Math.random() - 0.5) * kick;
-      vy[i] = (Math.random() - 0.5) * kick;
-    }
+  function restart() {
+    mercury.pour(60);
     playing = settled = 0;
     won = false;
     share = shownSecond = -1;
   }
 
-  const REACH = 2.6;
-  const REST = 4.35;
-  const STIFF = 1500;
-  function step(dt: number) {
-    const drag = Math.exp(-dt * 0.55);
-    for (let i = 0; i < COUNT; i++) {
-      const r = Math.hypot(x[i], y[i]);
-      const dish = r < (CUP - 0.03) * GRAIN ? 9 : 0;
-      vx[i] = (vx[i] + (tilt.x * 118 - x[i] * dish) * dt) * drag;
-      vy[i] = (vy[i] + (tilt.y * 118 - y[i] * dish) * dt) * drag;
-    }
-    let pairs = 0;
-    for (let i = 0; i < COUNT; i++) {
-      for (let j = i + 1; j < COUNT; j++) {
-        const dx = x[j] - x[i];
-        if (dx > REACH || dx < -REACH) continue;
-        const dy = y[j] - y[i];
-        const d2 = dx * dx + dy * dy;
-        if (d2 >= REACH * REACH || d2 < 1e-8) continue;
-        pairA[pairs] = i;
-        pairB[pairs++] = j;
-        const q = 1 - Math.sqrt(d2) / REACH;
-        const shareX = (vx[j] - vx[i]) * q * dt * 2.2;
-        const shareY = (vy[j] - vy[i]) * q * dt * 2.2;
-        vx[i] += shareX;
-        vy[i] += shareY;
-        vx[j] -= shareX;
-        vy[j] -= shareY;
-      }
-    }
-    const density = new Float32Array(COUNT);
-    const crowd = new Float32Array(COUNT);
-    for (let i = 0; i < COUNT; i++) {
-      ox[i] = x[i];
-      oy[i] = y[i];
-      x[i] += vx[i] * dt;
-      y[i] += vy[i] * dt;
-    }
-    for (let k = 0; k < pairs; k++) {
-      const i = pairA[k];
-      const j = pairB[k];
-      const q = Math.max(0, 1 - Math.hypot(x[j] - x[i], y[j] - y[i]) / REACH);
-      density[i] += q * q;
-      density[j] += q * q;
-      crowd[i] += q * q * q;
-      crowd[j] += q * q * q;
-    }
-    for (let k = 0; k < pairs; k++) {
-      const i = pairA[k];
-      const j = pairB[k];
-      const dx = x[j] - x[i];
-      const dy = y[j] - y[i];
-      const length = Math.hypot(dx, dy) || 1e-6;
-      const q = Math.max(0, 1 - length / REACH);
-      const pressure = STIFF * ((density[i] + density[j]) / 2 - REST);
-      const push = STIFF * ((crowd[i] + crowd[j]) / 2);
-      const force = clamp(dt * dt * (pressure * q + push * q * q) * 0.5, -0.06, 0.06) / length;
-      x[i] -= dx * force;
-      y[i] -= dy * force;
-      x[j] += dx * force;
-      y[j] += dy * force;
-    }
-    for (let i = 0; i < COUNT; i++) {
-      for (let pass = 0; pass < 2; pass++) {
-        const wall = wallAt(x[i] / GRAIN, y[i] / GRAIN);
-        const depth = 0.021 - wall.distance;
-        if (depth <= 0) break;
-        x[i] += wall.nx * depth * GRAIN;
-        y[i] += wall.ny * depth * GRAIN;
-      }
-      vx[i] = (x[i] - ox[i]) / dt;
-      vy[i] = (y[i] - oy[i]) / dt;
-      const speed = Math.hypot(vx[i], vy[i]);
-      if (speed > 95) {
-        vx[i] *= 95 / speed;
-        vy[i] *= 95 / speed;
-      }
-    }
-  }
-
   function draw() {
     for (let i = 0; i < COUNT; i++) {
-      points[i * 2] = x[i] / GRAIN;
-      points[i * 2 + 1] = y[i] / GRAIN;
+      points[i * 2] = mercury.x[i] / GRAIN;
+      points[i * 2 + 1] = mercury.y[i] / GRAIN;
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, target);
     gl.viewport(0, 0, FIELD, FIELD);
@@ -420,7 +437,7 @@ function createToy(canvas: HTMLCanvasElement, stage: HTMLElement, body: HTMLElem
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, points);
     gl.uniform1f(uPixels, FIELD);
-    for (const [radius, red, green] of [[2.5, 1, 0], [5.6, 0, 1]]) {
+    for (const [radius, red, green] of [[2.8, 1, 0], [5.6, 0, 1]]) {
       const weight = 3 / (Math.PI * radius * radius);
       gl.uniform1f(uRadius, radius / GRAIN);
       gl.uniform4f(uWeight, red * weight, green * weight, 0, 0);
@@ -455,12 +472,14 @@ function createToy(canvas: HTMLCanvasElement, stage: HTMLElement, body: HTMLElem
     tilt.vy += ((wish.y - tilt.y) * 120 - tilt.vy * 17) * dt;
     tilt.x += tilt.vx * dt;
     tilt.y += tilt.vy * dt;
-    for (let k = 0; k < 6; k++) step(dt / 6);
-    let inside = 0;
-    for (let i = 0; i < COUNT; i++) if (Math.hypot(x[i], y[i]) < CUP * GRAIN) inside++;
+    for (let k = 0; k < 6; k++) mercury.step(dt / 6, tilt.x, tilt.y);
+    const inside = mercury.inCup();
     settled = inside === COUNT ? settled + dt : 0;
     if (!won && !guided) playing += dt;
-    if (settled > 0.5) won = true;
+    if (settled > 0.5 && !won) {
+      won = true;
+      share = -1;
+    }
     glow += ((won ? 1 : 0) - glow) * (1 - Math.exp(-dt * 4));
     const percent = Math.floor((inside / COUNT) * 100);
     const second = Math.floor(playing);
@@ -492,8 +511,8 @@ function createToy(canvas: HTMLCanvasElement, stage: HTMLElement, body: HTMLElem
     last = performance.now();
     if (visible) frame = requestAnimationFrame(tick);
   });
-  pour(0);
-  for (let i = 0; i < 120; i++) step(1 / 360);
+  mercury.pour(0);
+  for (let i = 0; i < 120; i++) mercury.step(1 / 360, 0, 0);
   sizes.observe(body);
   views.observe(stage);
 
@@ -504,7 +523,7 @@ function createToy(canvas: HTMLCanvasElement, stage: HTMLElement, body: HTMLElem
       wish.x = tx / length;
       wish.y = ty / length;
     },
-    pour: () => pour(60),
+    pour: restart,
     stop() {
       cancelAnimationFrame(frame);
       sizes.disconnect();
